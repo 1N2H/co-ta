@@ -333,3 +333,4 @@ label.inline { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 8
 .challenge-pop .modal { text-align: center; }
 .modal label { display: flex; flex-direction: column; gap: 4px; font-size: 0.9rem; }
 .modal select, .modal input, .modal textarea { font: inherit; font-size: 16px; padding: 8px; border-radius: 10px; border: 1px solid #c9b48a; background: #fffaf0; }
+.your-turn { color: #b35c00; }

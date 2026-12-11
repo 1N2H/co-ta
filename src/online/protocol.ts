@@ -8,7 +8,11 @@ import type { GameResult, GameState, Move, PieceType, Placement, Side } from '..
 // (Quick, Normal) or per turn 15 / 30 s (Swift, Typical). Higher tiers later.
 // ---------------------------------------------------------------------------
 
-export type ClockConfig = { kind: 'match'; minutes: number; increment: number } | { kind: 'turn'; seconds: number };
+export type ClockConfig =
+  | { kind: 'match'; minutes: number; increment: number }
+  | { kind: 'turn'; seconds: number }
+  /** Correspondence ("slow") play: days per move; running out loses the game. */
+  | { kind: 'corr'; days: number };
 
 export interface ClockPreset {
   id: string;
@@ -21,7 +25,18 @@ export const CLOCK_PRESETS: ClockPreset[] = [
   { id: 'm15', clock: { kind: 'match', minutes: 15, increment: 0 } },
   { id: 't15', clock: { kind: 'turn', seconds: 15 } },
   { id: 't30', clock: { kind: 'turn', seconds: 30 } },
+  { id: 'c1', clock: { kind: 'corr', days: 1 } },
+  { id: 'c3', clock: { kind: 'corr', days: 3 } },
 ];
+
+export const isCorr = (c: ClockConfig) => c.kind === 'corr';
+
+/** Time allowed for the current decision (ms), or null for whole-match clocks. */
+export function moveLimitMs(c: ClockConfig): number | null {
+  if (c.kind === 'turn') return c.seconds * 1000;
+  if (c.kind === 'corr') return c.days * 86_400_000;
+  return null;
+}
 
 export const presetById = (id: string) => CLOCK_PRESETS.find((p) => p.id === id);
 
@@ -111,6 +126,8 @@ export interface PublicGame {
   /** Incremented on every accepted action; clients send it back to avoid double submits. */
   version: number;
   result: GameResult | null;
+  /** Correspondence games: when the player to move runs out of time (ms). Used by the hourly sweep. */
+  deadline?: number | null;
   /** Rating change per side once a rated game ends. */
   ratingDelta?: Partial<Record<Side, number>>;
   createdAt: number;

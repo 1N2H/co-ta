@@ -29,6 +29,7 @@ import {
   decodeState,
   encodeState,
   moveKey,
+  moveLimitMs,
   publicView,
   sameKey,
   type Action,
@@ -128,6 +129,7 @@ export function setRangers(d: Docs, uid: string, cols: number[], now: number): D
       status: 'active',
       state: encodeState(publicView(state)),
       clock: { ...pub.clock, turnStartedAt: now },
+      deadline: pub.clock.config.kind === 'corr' ? now + moveLimitMs(pub.clock.config)! : null,
       version: pub.version + 1,
       updatedAt: now,
     },
@@ -199,6 +201,7 @@ export function act(d: Docs, uid: string, action: Action, now: number): ActResul
       version: pub.version + 1,
       updatedAt: now,
     };
+    if (cfg.kind === 'corr') next.deadline = state.result ? null : clock.turnStartedAt + moveLimitMs(cfg)!;
     const done = state.result ? finish(next, state.result) : next;
     return { pub: done, priv: { ...d.priv, state: encodeState(state) }, finished: !!state.result };
   };
@@ -213,7 +216,9 @@ export function act(d: Docs, uid: string, action: Action, now: number): ActResul
       clock.remaining[actor] = 0;
       return out({ ...s, result: { winner: other(actor), reason: 'timeout' } }, pub);
     }
-    if (elapsed <= cfg.seconds * 1000) throw new GameError('not-timeout');
+    if (elapsed <= moveLimitMs(cfg)!) throw new GameError('not-timeout');
+    // Correspondence: running out of days loses the game.
+    if (cfg.kind === 'corr') return out({ ...s, result: { winner: other(actor), reason: 'timeout' } }, pub);
     // Per-turn clock: a player who cannot move in time skips the ply.
     s = s.pending ? autoSacrifice(s) : applyMove(s, skipMove()).state;
     clock.turnStartedAt = now;
@@ -230,7 +235,7 @@ export function act(d: Docs, uid: string, action: Action, now: number): ActResul
       return out({ ...s, result: { winner: other(actor), reason: 'timeout' } }, pub);
     }
     clock.turnStartedAt = now;
-  } else if (elapsed > cfg.seconds * 1000 + 1500) {
+  } else if (elapsed > moveLimitMs(cfg)! + 1500) {
     throw new GameError('timeout');
   }
 

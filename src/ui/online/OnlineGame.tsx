@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Side } from '../../engine';
-import type { PublicGame } from '../../online/protocol';
+import { moveLimitMs, type PublicGame } from '../../online/protocol';
 import { GameView } from '../Game';
 import type { Lang } from '../i18n';
 import type { IconSets } from '../PieceSvg';
@@ -15,8 +15,16 @@ interface Props {
   onExit: () => void;
 }
 
-const fmt = (ms: number) => {
+/** mm:ss for short clocks; days and hours for correspondence games. */
+export const fmt = (ms: number, lang: Lang = 'vi') => {
   const total = Math.max(0, Math.ceil(ms / 1000));
+  if (total >= 3600) {
+    const d = Math.floor(total / 86400);
+    const h = Math.floor((total % 86400) / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const [dd, hh, mm] = lang === 'vi' ? ['ngày', 'giờ', 'phút'] : ['d', 'h', 'm'];
+    return d > 0 ? `${d} ${dd} ${h} ${hh}` : `${h} ${hh} ${m} ${mm}`;
+  }
   const m = Math.floor(total / 60);
   const sec = total % 60;
   return `${m}:${sec.toString().padStart(2, '0')}`;
@@ -33,7 +41,7 @@ export function timeLeft(pub: PublicGame, actor: Side, now: number): Record<Side
       green: c.remaining.green - (actor === 'green' ? elapsed : 0),
     };
   }
-  const per = c.config.seconds * 1000;
+  const per = moveLimitMs(c.config)!;
   return { red: actor === 'red' ? per - elapsed : per, green: actor === 'green' ? per - elapsed : per };
 }
 
@@ -77,7 +85,7 @@ export function OnlineGame({ gameId, uid, lang, iconSets, onExit }: Props) {
         <span className="prating">{p ? p.rating : ''}</span>
         {delta !== undefined && <span className={`pdelta ${delta >= 0 ? 'up' : 'down'}`}>{delta >= 0 ? `+${delta}` : delta}</span>}
         <span className={`clock ${left[side] < 10_000 && active ? 'low' : ''}`}>
-          {pub?.clock.config.kind === 'turn' && !active ? `${pub.clock.config.seconds}s ${s.perTurn}` : fmt(left[side])}
+          {pub && pub.clock.config.kind !== 'match' && !active ? `${fmt(moveLimitMs(pub.clock.config)!, lang)} ${s.perTurn}` : fmt(left[side], lang)}
         </span>
       </div>
     );

@@ -18,6 +18,7 @@ import { Avatar } from './Avatar';
 import { CommunityPage, type CommunityTab } from './CommunityPage';
 import { communityStrings } from './communityStrings';
 import { useBlocked, useChallenges, useChats, useRequests } from './useCommunity';
+import { useGames } from './data';
 
 type View = { kind: 'lobby' } | { kind: 'profile'; uid: string } | { kind: 'history' } | { kind: 'search' } | { kind: 'community' } | { kind: 'replay'; id: string };
 
@@ -179,6 +180,8 @@ function SignedIn({ lang, iconSets, uid, profile, gameId, setGameId, view, setVi
   const challenges = useChallenges(uid);
   const unread = chats.reduce((n, ch) => n + (ch.unread?.[uid] ?? 0), 0);
   const badge = unread + requests.length;
+  const myGames = useGames(uid) ?? [];
+  const yourMove = myGames.filter((r) => r.yourMove).length;
   const opened = useRef(new Set<string>());
 
   // A challenge we sent was accepted: go to the game.
@@ -247,6 +250,7 @@ function SignedIn({ lang, iconSets, uid, profile, gameId, setGameId, view, setVi
     >
       {k === 'community' ? c.tab : p.tabs[k]}
       {k === 'community' && badge > 0 && <span className="badge">{badge}</span>}
+      {k === 'lobby' && yourMove > 0 && <span className="badge">{yourMove}</span>}
     </button>
   );
   return (

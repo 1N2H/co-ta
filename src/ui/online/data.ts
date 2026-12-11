@@ -37,7 +37,12 @@ export interface GameRow {
   side: Side;
   outcome: 'win' | 'loss' | 'draw' | null;
   opponent?: { uid: string; name: string; rating: number };
+  /** Active game waiting for this player's decision. */
+  yourMove: boolean;
 }
+
+const actorOf = (s: ReturnType<typeof decodeState>): Side =>
+  s.pending ? (s.pending.stage === 'opponent' ? (s.pending.side === 'red' ? 'green' : 'red') : s.pending.side) : s.turn;
 
 /** Last 100 games of a player (newest first). */
 export function useGames(uid: string) {
@@ -53,7 +58,8 @@ export function useGames(uid: string) {
               const side: Side = g.players.red?.uid === uid ? 'red' : 'green';
               const opp = side === 'red' ? g.players.green : g.players.red;
               const outcome = g.result ? (g.result.winner === null ? 'draw' : g.result.winner === side ? 'win' : 'loss') : null;
-              return { id: d.id, g, side, outcome, opponent: opp };
+              const yourMove = g.status === 'active' && actorOf(decodeState(g.state)) === side;
+              return { id: d.id, g, side, outcome, opponent: opp, yourMove };
             }),
           ),
         () => setRows([]),

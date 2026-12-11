@@ -141,4 +141,29 @@ describe('online play through the emulators', () => {
     expect(again.gameId).toBe(second.gameId);
     expect((await game(carol, second.gameId!)).status).toBe('setup');
   });
+
+  it('the hourly sweep ends correspondence games whose player ran out of days', async () => {
+    const { gameId: id } = await alice.call<{ gameId: string }>('createGame', { preset: 'c1', rated: false });
+    await bob.call('joinGame', { gameId: id });
+    await alice.call('chooseRangers', { gameId: id, cols: [0, 2] });
+    await bob.call('chooseRangers', { gameId: id, cols: [0, 2] });
+    const g = await game(alice, id);
+    expect(g.deadline).toBeGreaterThan(Date.now() + 23 * 3600_000);
+    // Pretend the player to move has been away for two days (emulator admin write).
+    const past = Date.now() - 2 * 86_400_000;
+    const url = (path: string, fields: string[]) =>
+      `http://127.0.0.1:8080/v1/projects/demo-cota/databases/(default)/documents/${path}?${fields.map((f) => `updateMask.fieldPaths=${f}`).join('&')}`;
+    const patch = (path: string, fields: string[], body: object) =>
+      fetch(url(path, fields), { method: 'PATCH', headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    await patch(`games/${id}`, ['deadline', 'clock.turnStartedAt'], {
+      fields: { deadline: { integerValue: String(past + 86_400_000) }, clock: { mapValue: { fields: { turnStartedAt: { integerValue: String(past) } } } } },
+    });
+    await patch(`users/${alice.auth.currentUser!.uid}`, ['role'], { fields: { role: { stringValue: 'admin' } } });
+    const r = await alice.call<{ ended: number }>('sweepNow', {});
+    expect(r.ended).toBeGreaterThanOrEqual(1);
+    const done = await game(bob, id);
+    expect(done.status).toBe('finished');
+    expect(done.result?.reason).toBe('timeout');
+    expect(done.result?.winner).toBe('green'); // Red was to move
+  });
 });

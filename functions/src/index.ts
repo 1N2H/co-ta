@@ -2,11 +2,14 @@
 // Built with esbuild into functions/lib/index.js (see package.json "build:functions").
 
 import { onCall } from 'firebase-functions/v2/https';
+import { onSchedule } from 'firebase-functions/v2/scheduler';
+import type { Transaction } from 'firebase-admin/firestore';
 import {
   NEW_PLAYER,
   USERNAME_RE,
   presetById,
   type Action,
+  type PublicGame,
   type RatingPoint,
   type UserProfile,
 } from '../../src/online/protocol';
@@ -151,6 +154,7 @@ export const joinGame = onCall(async (req) =>
 const WINDOW = 50;
 const WAIT_ANYONE_MS = 20_000;
 const STALE_MS = 30_000;
+const CORR_STALE_MS = 24 * 3600_000;
 
 interface QueueEntry {
   uid: string;
@@ -180,7 +184,7 @@ export const findMatch = onCall(async (req) =>
       const since = mine && mine.preset === presetId ? mine.createdAt : now;
       const candidates = waiting.docs
         .map((d) => d.data() as QueueEntry)
-        .filter((e) => e.uid !== uid && !e.gameId && now - e.heartbeat < STALE_MS)
+        .filter((e) => e.uid !== uid && !e.gameId && now - e.heartbeat < (preset.clock.kind === 'corr' ? CORR_STALE_MS : STALE_MS))
         .sort((a, b) => a.createdAt - b.createdAt);
       const pick = candidates.find(
         (e) => Math.abs(e.rating - me.rating) <= WINDOW || now - e.createdAt > WAIT_ANYONE_MS || now - since > WAIT_ANYONE_MS,
@@ -230,6 +234,56 @@ export const chooseRangers = onCall(async (req) =>
   }),
 );
 
+/**
+ * Apply one action inside a transaction: validate it with the game service,
+ * then update statistics and ratings when the game ends.
+ */
+async function applyAction(tx: Transaction, gameId: string, uid: string, action: Action, version: number | null) {
+  const d = await loadGame(tx, gameId);
+  if (d.pub.status !== 'active') throw new GameError('not-active');
+  if (version !== null && version !== d.pub.version) throw new GameError('stale');
+  // Read both profiles first: a transaction must do all reads before writes.
+  const red = d.pub.players.red!.uid;
+  const green = d.pub.players.green!.uid;
+  const [pr, pg] = await Promise.all([tx.get(users.doc(red)), tx.get(users.doc(green))]);
+  const r = act(d, uid, action, Date.now());
+  if (r.finished && r.pub.result) {
+    const res = r.pub.result;
+    const a = pr.data() as UserProfile;
+    const b = pg.data() as UserProfile;
+    const stat = (p: UserProfile, side: 'red' | 'green') => ({
+      games: p.games + 1,
+      wins: p.wins + (res.winner === side ? 1 : 0),
+      losses: p.losses + (res.winner && res.winner !== side ? 1 : 0),
+      draws: p.draws + (res.winner ? 0 : 1),
+    });
+    let ra = {};
+    let rb = {};
+    if (d.pub.rated) {
+      const u = ratingUpdate(a, b, res, d.pub.challenge ? CHALLENGE_MULTIPLIER : 1);
+      const dr = Math.round(u.red.rating - a.rating);
+      const dg = Math.round(u.green.rating - b.rating);
+      ra = { ...u.red, peak: Math.max(a.peak ?? a.rating, u.red.rating) };
+      rb = { ...u.green, peak: Math.max(b.peak ?? b.rating, u.green.rating) };
+      r.pub.ratingDelta = { red: dr, green: dg };
+      const now = Date.now();
+      const outcome = (side: 'red' | 'green'): RatingPoint['result'] => (!res.winner ? 'draw' : res.winner === side ? 'win' : 'loss');
+      const pt = (rating: number, delta: number, opponent: string, side: 'red' | 'green'): RatingPoint => ({
+        at: now,
+        rating: Math.round(rating),
+        delta,
+        opponent,
+        result: outcome(side),
+      });
+      tx.set(users.doc(red).collection('ratings').doc(gameId), pt(u.red.rating, dr, b.username, 'red'));
+      tx.set(users.doc(green).collection('ratings').doc(gameId), pt(u.green.rating, dg, a.username, 'green'));
+    }
+    tx.update(users.doc(red), { ...stat(a, 'red'), ...ra });
+    tx.update(users.doc(green), { ...stat(b, 'green'), ...rb });
+  }
+  saveGame(tx, gameId, r);
+}
+
 export const play = onCall(async (req) =>
   guard(async () => {
     const uid = uidOf(req);
@@ -237,51 +291,42 @@ export const play = onCall(async (req) =>
     const version = Number(req.data?.version);
     const action = req.data?.action as Action;
     if (!action || typeof action.type !== 'string') throw new GameError('bad-action');
-    await db.runTransaction(async (tx) => {
-      const d = await loadGame(tx, gameId);
-      if (d.pub.status !== 'active') throw new GameError('not-active');
-      if (action.type !== 'claimTimeout' && version !== d.pub.version) throw new GameError('stale');
-      // Read both profiles first: a transaction must do all reads before writes.
-      const red = d.pub.players.red!.uid;
-      const green = d.pub.players.green!.uid;
-      const [pr, pg] = await Promise.all([tx.get(users.doc(red)), tx.get(users.doc(green))]);
-      const r = act(d, uid, action, Date.now());
-      if (r.finished && r.pub.result) {
-        const res = r.pub.result;
-        const a = pr.data() as UserProfile;
-        const b = pg.data() as UserProfile;
-        const stat = (p: UserProfile, side: 'red' | 'green') => ({
-          games: p.games + 1,
-          wins: p.wins + (res.winner === side ? 1 : 0),
-          losses: p.losses + (res.winner && res.winner !== side ? 1 : 0),
-          draws: p.draws + (res.winner ? 0 : 1),
-        });
-        let ra = {};
-        let rb = {};
-        if (d.pub.rated) {
-          const u = ratingUpdate(a, b, res, d.pub.challenge ? CHALLENGE_MULTIPLIER : 1);
-          const dr = Math.round(u.red.rating - a.rating);
-          const dg = Math.round(u.green.rating - b.rating);
-          ra = { ...u.red, peak: Math.max(a.peak ?? a.rating, u.red.rating) };
-          rb = { ...u.green, peak: Math.max(b.peak ?? b.rating, u.green.rating) };
-          r.pub.ratingDelta = { red: dr, green: dg };
-          const now = Date.now();
-          const outcome = (side: 'red' | 'green'): RatingPoint['result'] => (!res.winner ? 'draw' : res.winner === side ? 'win' : 'loss');
-          const pt = (rating: number, delta: number, opponent: string, side: 'red' | 'green'): RatingPoint => ({
-            at: now,
-            rating: Math.round(rating),
-            delta,
-            opponent,
-            result: outcome(side),
-          });
-          tx.set(users.doc(red).collection('ratings').doc(gameId), pt(u.red.rating, dr, b.username, 'red'));
-          tx.set(users.doc(green).collection('ratings').doc(gameId), pt(u.green.rating, dg, a.username, 'green'));
-        }
-        tx.update(users.doc(red), { ...stat(a, 'red'), ...ra });
-        tx.update(users.doc(green), { ...stat(b, 'green'), ...rb });
-      }
-      saveGame(tx, gameId, r);
-    });
+    await db.runTransaction((tx) => applyAction(tx, gameId, uid, action, action.type === 'claimTimeout' ? null : version));
     return { ok: true };
+  }),
+);
+
+// ---------------------------------------------------------------------------
+// Correspondence games: every hour, end the games whose player to move ran out
+// of days (both players may be away, so nobody would claim the timeout).
+// ---------------------------------------------------------------------------
+
+async function sweepExpired(now: number): Promise<number> {
+  const due = await games.where('status', '==', 'active').where('deadline', '<=', now).limit(200).get();
+  let n = 0;
+  for (const g of due.docs) {
+    const pub = g.data() as PublicGame;
+    const claimant = pub.players.red!.uid; // any participant may claim; the service checks the clock
+    try {
+      await db.runTransaction((tx) => applyAction(tx, g.id, claimant, { type: 'claimTimeout' }, null));
+      n++;
+    } catch (e) {
+      if (!(e instanceof GameError)) throw e;
+    }
+  }
+  return n;
+}
+
+export const sweepTimeouts = onSchedule({ schedule: 'every 60 minutes', timeZone: 'Asia/Ho_Chi_Minh' }, async () => {
+  await sweepExpired(Date.now());
+});
+
+/** Admins can run the sweep on demand (also used by the emulator tests). */
+export const sweepNow = onCall(async (req) =>
+  guard(async () => {
+    const uid = uidOf(req);
+    const me = (await users.doc(uid).get()).data() as (UserProfile & { role?: string }) | undefined;
+    if (me?.role !== 'admin') throw new GameError('not-admin');
+    return { ended: await sweepExpired(Date.now() + Number(req.data?.aheadMs ?? 0)) };
   }),
 );

@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { collection, doc, limit, onSnapshot, orderBy, query, where } from 'firebase/firestore';
 import { call, errorCode, fb } from '../../firebase/client';
-import { CLOCK_PRESETS, type PublicGame, type UserProfile } from '../../online/protocol';
+import { CLOCK_PRESETS, decodeState, presetById, type PublicGame, type UserProfile } from '../../online/protocol';
+import { actorOf } from './useOnlineController';
 import { errorText, type OnlineStrings } from './strings';
 
 interface Props {
@@ -18,6 +19,7 @@ export function Lobby({ s, uid, profile, onOpen, onSignOut }: Props) {
   const [invitePreset, setInvitePreset] = useState('m10');
   const [rated, setRated] = useState(false);
   const [searching, setSearching] = useState(false);
+  const [queuedSlow, setQueuedSlow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [games, setGames] = useState<{ id: string; g: PublicGame }[]>([]);
@@ -71,8 +73,14 @@ export function Lobby({ s, uid, profile, onOpen, onSignOut }: Props) {
       }
     };
     await once();
-    // Polling doubles as a heartbeat and widens the rating window after a while.
     stopPolling();
+    if (presetById(preset)?.clock.kind === 'corr') {
+      // Slow games: no need to wait here; the match shows up in "Your games".
+      setSearching(false);
+      setQueuedSlow(true);
+      return;
+    }
+    // Polling doubles as a heartbeat and widens the rating window after a while.
     poll.current = setInterval(once, 5000);
   };
 
@@ -81,6 +89,15 @@ export function Lobby({ s, uid, profile, onOpen, onSignOut }: Props) {
     setSearching(false);
     call('cancelMatch', {}).catch(() => {});
   };
+
+  // Games waiting for your move first (decoded once per snapshot, not on every render).
+  const sortedGames = useMemo(
+    () =>
+      games
+        .map((x) => ({ ...x, mine: x.g.status === 'active' && actorOf(decodeState(x.g.state)) === (x.g.players.red?.uid === uid ? 'red' : 'green') }))
+        .sort((a, b) => Number(b.mine) - Number(a.mine)),
+    [games, uid],
+  );
 
   const create = () => {
     setBusy(true);
@@ -147,13 +164,14 @@ export function Lobby({ s, uid, profile, onOpen, onSignOut }: Props) {
         </button>
       </div>
 
+      {queuedSlow && <p className="card ok">{s.queuedSlow}</p>}
       {err && <p className="warn">{err}</p>}
 
       <div className="card">
         <h3>{s.myGames}</h3>
         {games.length === 0 && <p className="muted">{s.noGames}</p>}
         <ul className="game-list">
-          {games.map(({ id, g }) => {
+          {sortedGames.map(({ id, g, mine }) => {
             const opp = g.players.red?.uid === uid ? g.players.green : g.players.red;
             const res = g.result;
             const mySide = g.players.red?.uid === uid ? 'red' : 'green';
@@ -165,7 +183,8 @@ export function Lobby({ s, uid, profile, onOpen, onSignOut }: Props) {
                   {s.vs} {opp ? opp.name : '—'} {outcome}
                 </span>
                 <span className="muted">
-                  {s.presets[CLOCK_PRESETS.find((p) => JSON.stringify(p.clock) === JSON.stringify(g.clock.config))?.id ?? ''] ?? ''} · {s.status[g.status]}
+                  {s.presets[CLOCK_PRESETS.find((p) => JSON.stringify(p.clock) === JSON.stringify(g.clock.config))?.id ?? ''] ?? ''} ·{' '}
+                  {g.status === 'active' ? (mine ? <b className="your-turn">⏳ {s.yourTurn}</b> : s.theirTurn) : s.status[g.status]}
                 </span>
                 <button onClick={() => onOpen(id)}>{s.open}</button>
               </li>

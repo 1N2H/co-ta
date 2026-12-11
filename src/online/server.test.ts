@@ -71,6 +71,20 @@ describe('online game service', () => {
     expect(pub(r).history.at(-1)?.move.kind).toBe('skip');
   });
 
+  it('correspondence: deadline follows each move and running out of days loses', () => {
+    const c1 = CLOCK_PRESETS.find((p) => p.id === 'c1')!;
+    const { d } = started(c1);
+    expect(d.pub.deadline).toBe(3000 + 86_400_000);
+    const s0 = decodeState(d.priv.state);
+    const m = movesForPiece(s0, s0.board[parseTile('a1')]!).find((x) => tileName(x.to) === 'a3')!;
+    const r = act(d, 'alice', { type: 'move', key: moveKey(m) }, 3000 + 3600_000);
+    expect(r.pub.deadline).toBe(3000 + 3600_000 + 86_400_000);
+    expect(() => act(r, 'alice', { type: 'claimTimeout' }, 3000 + 3600_000 + 1000)).toThrow('not-timeout');
+    const t = act(r, 'alice', { type: 'claimTimeout' }, 3000 + 3600_000 + 86_400_001);
+    expect(t.pub.result).toEqual({ winner: 'red', reason: 'timeout' });
+    expect(t.pub.deadline).toBeNull();
+  });
+
   it('resigning ends the game, and the finished game reveals the Rangers', () => {
     const { d } = started();
     const r = act(d, 'bob', { type: 'resign' }, 4000);
