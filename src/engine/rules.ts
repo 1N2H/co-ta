@@ -54,40 +54,40 @@ export function timedStun(s: GameState, p: Piece) {
 }
 
 /** Find the strongest surround affecting piece p (0 if none). */
+/**
+ * Surround (author-confirmed): 4 enemies symmetric around the piece at the same
+ * distance k (1, 2 or 3) with clear lines to it, either orthogonally
+ * (up/down/left/right) or diagonally (the four diagonal corners). On the board
+ * edge only the orthogonal formation applies, and the edge replaces the missing
+ * enemy (3 needed on an edge, 2 in a corner).
+ */
+function formationAt(s: GameState, p: Piece, k: number, dirs: [number, number][], edgeCounts: boolean): boolean {
+  const c = colOf(p.pos!);
+  const r = rowOf(p.pos!);
+  let enemies = 0;
+  for (const [dc, dr] of dirs) {
+    const tc = c + dc * k;
+    const tr = r + dr * k;
+    if (!onBoard(tc, tr)) {
+      // The board edge stands in for a surrounding piece only when the
+      // surrounded piece is itself on that edge.
+      if (edgeCounts && !onBoard(c + dc, r + dr)) continue;
+      return false;
+    }
+    const q = at(s, idx(tc, tr));
+    if (!q || q.side === p.side) return false;
+    for (let i = 1; i < k; i++) if (s.board[idx(c + dc * i, r + dr * i)] !== null) return false;
+    enemies++;
+  }
+  return enemies >= 2;
+}
+
 export function surroundLevel(s: GameState, p: Piece): 0 | 1 | 2 | 3 {
   if (p.pos === null || p.zone !== 'board') return 0;
   // Invisible Spies cannot be surrounded.
   if (p.type === 'S' && !isHomeSoil(p.side, rowOf(p.pos)) && !timedStun(s, p)) return 0;
-  const c = colOf(p.pos);
-  const r = rowOf(p.pos);
   for (const k of [1, 2, 3] as const) {
-    let ok = true;
-    let enemies = 0;
-    for (const [dc, dr] of ORTHO) {
-      const tc = c + dc * k;
-      const tr = r + dr * k;
-      if (!onBoard(tc, tr)) {
-        // The board edge stands in for a surrounding piece only when the
-        // surrounded piece is itself on that edge.
-        const edge = !onBoard(c + dc, r + dr);
-        if (!edge) ok = false;
-        continue;
-      }
-      const q = at(s, idx(tc, tr));
-      if (!q || q.side === p.side) {
-        ok = false;
-        break;
-      }
-      for (let i = 1; i < k; i++) {
-        if (s.board[idx(c + dc * i, r + dr * i)] !== null) {
-          ok = false;
-          break;
-        }
-      }
-      if (!ok) break;
-      enemies++;
-    }
-    if (ok && enemies >= 2) return k;
+    if (formationAt(s, p, k, ORTHO, true) || formationAt(s, p, k, DIAG, false)) return k;
   }
   return 0;
 }
@@ -295,7 +295,8 @@ function lordMoves(s: GameState, a: Analysis, p: Piece): Move[] {
     for (const t of neighbours(p.pos!)) {
       const q = at(s, t);
       if (q && q.side === p.side && q.type === 'A' && inCastle(p.side, t)) {
-        if (a.stunned[p.id] && a.stunned[q.id]) continue;
+        // Not allowed while either piece is stunned (author-confirmed).
+        if (a.stunned[p.id] || a.stunned[q.id]) continue;
         moves.push({ ...blankMove(p, 'swap', t), swapWith: q.id });
       }
     }
@@ -325,7 +326,7 @@ function advisorSwaps(s: GameState, a: Analysis, p: Piece): Move[] {
   const out: Move[] = [];
   for (const t of neighbours(p.pos!)) {
     const q = at(s, t);
-    if (q && q.side === p.side && q.type === 'L' && !(a.stunned[p.id] && a.stunned[q.id])) {
+    if (q && q.side === p.side && q.type === 'L' && !a.stunned[p.id] && !a.stunned[q.id]) {
       out.push({ ...blankMove(p, 'swap', t), swapWith: q.id });
     }
   }
@@ -714,9 +715,6 @@ export function movesForPiece(s: GameState, pieceId: number, a: Analysis = analy
   if (p.zone === 'dais') return deployMoves(s, p);
   if (p.zone !== 'board' || p.pos === null) return [];
   if (a.stunned[p.id]) {
-    // A stunned Lord may still be swapped by a free Advisor (only both stunned blocks it).
-    if (p.type === 'L') return lordMoves(s, a, p).filter((m) => m.kind === 'swap');
-    if (p.type === 'A') return advisorSwaps(s, a, p);
     return [];
   }
   switch (p.type) {

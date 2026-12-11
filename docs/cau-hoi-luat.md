@@ -2,28 +2,26 @@
 
 Bản thử nghiệm hiện tại đã cài toàn bộ luật trong sách luật, kể cả Hiến tế và HURRAH bằng micro. Ở những chỗ sách luật chưa nói rõ, app đang chạy theo **cách hiểu tạm** ghi bên dưới. Tác giả chỉ cần trả lời "đúng" hoặc sửa lại; mỗi điểm sửa trong code chỉ mất vài phút.
 
-## A. Ảnh hưởng nhiều đến lối chơi
+## Đã xác nhận với tác giả (11/12/2026)
 
-1. **Vây (surround): 4 quân địch đứng theo hướng ngang/dọc hay theo đường chéo?**
-   Sách viết "hình vuông, quân bị vây ở giao điểm 2 đường chéo", và "ở biên chỉ cần 3 quân, ở góc chỉ cần 2". Nếu 4 quân đứng ở 4 góc chéo thì quân ở biên sẽ mất 2 vị trí chứ không phải 1. Vì vậy app hiểu là **4 quân đứng ngang/dọc** (trên, dưới, trái, phải), cách quân bị vây 1, 2 hoặc 3 ô, đường giữa phải trống.
-   - Phụ: vây ở khoảng cách 2–3 khi quân bị vây **không** nằm sát biên mà vị trí cần đứng lại rơi ra ngoài bàn → app coi là **không vây được**.
+- **Vây:** tính cả kiểu **4 góc chéo** (trên-trái, trên-phải, dưới-phải, dưới-trái) lẫn kiểu trên–dưới–trái–phải. Ở biên chỉ tính kiểu trên–dưới–trái–phải, cần 3 quân (ở góc 2). → **Đã sửa.**
+- **Quân nhạc:** bay tới cả 16 ô cách 2. → Đúng như app.
+- **Bồ câu chuyển quân:** quân được chuyển là quân ta đứng kề ô Bồ câu đáp. → Đúng như app.
+- **Chúa–Quân sư đổi chỗ:** tác giả trả lời "cả 2", app hiểu là chỉ cần **một trong hai** quân bị choáng là cấm. → **Đã sửa.** *(Nếu ý tác giả là "chỉ cấm khi cả hai cùng choáng" thì báo lại.)*
+- **Mảnh đạn Pháo:** hình quạt 3 ô phía trước. → Đúng như app.
+- **Màu ô:** a1 là ô **đen**. → **Đã sửa.**
+- **Pháo bắn ngay đầu ván** (ăn Ngựa cột b): đúng ý đồ. → Giữ nguyên.
 
-2. **Chúa – Quân sư đổi chỗ "không được khi cả hai bị choáng"**: nghĩa là chỉ cấm khi *cả hai* cùng choáng, hay cấm khi *một trong hai* bị choáng? App đang làm theo đúng câu chữ: chỉ cấm khi cả hai cùng choáng. Ngoài ra app không cho đổi chỗ nếu Chúa sẽ phải ra ngoài thành.
+## A. Còn chờ xác nhận
 
-3. **Quân nhạc bay "tới ô cách 2"**: app hiểu là bất kỳ ô trống nào cách đúng 2 ô theo kiểu vua đi (16 ô xung quanh), kể cả ô không thẳng hàng như b→d lệch 1 hàng. Hay chỉ 8 ô thẳng hàng (ngang/dọc/chéo)?
-
-4. **Pháo – vùng mảnh đạn**: app lấy 3 ô là ô ngay phía trước điểm rơi và 2 ô chéo phía trước (hình quạt 90°). Đúng chưa?
-
-5. **Diều – bay**: app hiểu ô đến phải cách Diều đúng *d* ô (d = khoảng cách tới quân điều khiển), theo 7 hướng còn lại, bay không bị cản. Nếu có nhiều quân điều khiển ở các khoảng cách khác nhau thì được chọn bất kỳ.
-
-6. **Bồ câu – chuyển phát nhanh (express)**:
-   - Quân được chuyển là bất kỳ quân ta nào **đứng kề** ô Bồ câu đáp xuống (8 ô xung quanh).
-   - Quân đi bộ bị cản bởi bất kỳ quân nào nằm giữa đường. Riêng Ngựa: app coi đường đi là đường thẳng.
-   - Voi khi được chuyển phát nhanh **không** xuyên phá được, chỉ ăn quân ở ô đích.
+6. **Bồ câu chuyển quân (chi tiết)**: quân đi bộ bị cản bởi bất kỳ quân nào nằm giữa đường. Riêng Ngựa: app coi đường đi là đường thẳng. Voi khi được chuyển phát nhanh **không** xuyên phá được, chỉ ăn quân ở ô đích.
 
 7. **Lính sang đất địch được đi ngang**: tính theo vị trí *đầu* nước đi. Khi "HURRAH" thêm bước, Lính đi thẳng một hướng, không rẽ, trừ bước chéo bắt buộc khi qua sông.
 
 8. **Biệt kích đã lộ diện**: đi chéo **tiến** được ở cả đất nhà lẫn đất địch; đi chéo lùi khi đã thành cựu binh. Đúng chưa?
+
+- **Vây ở khoảng cách 2–3** khi quân bị vây **không** nằm sát biên, mà vị trí cần đứng lại rơi ra ngoài bàn → app coi là **không vây được**.
+- **Diều**: ô đến cách Diều đúng *d* ô (d = khoảng cách tới quân điều khiển), theo 7 hướng còn lại, bay không bị cản.
 
 ## B. Chi tiết nhỏ
 
@@ -44,6 +42,3 @@ Bản thử nghiệm hiện tại đã cài toàn bộ luật trong sách luật
 
 Chưa làm: **đồng hồ trong lúc hiến tế** (đối phương có thời gian bằng 1 nước để chọn, ...). Sẽ làm cùng đồng hồ thi đấu ở giai đoạn chơi online.
 
-## D. Màu ô
-
-Ảnh render bàn cờ có a2 đen, a3 trắng (tức a1 trắng). Ảnh sơ đồ bàn trơn thì ngược lại (a1 đen). App làm theo ảnh render, vì ảnh này có toạ độ. Cần tác giả xác nhận.

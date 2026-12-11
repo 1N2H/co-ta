@@ -9,7 +9,7 @@ interface Entry {
 }
 
 const PIECES: Entry[] = [
-  { t: 'L', vi: ['Chúa {1-1}', 'Đi 1 ô ngang/dọc, luôn ở trong thành. Có thể đổi chỗ với Quân sư đứng kề (không được đổi hai lượt liên tiếp). Mất Chúa là thua — muốn thắng phải hạ Chúa đối phương.'], en: ['Lord {1-1}', 'Moves 1 tile orthogonally inside its castle. May swap with an adjacent Advisor (not on consecutive plies). Losing the Lord loses the game — you must kill the enemy Lord to win.'] },
+  { t: 'L', vi: ['Chúa {1-1}', 'Đi 1 ô ngang/dọc, luôn ở trong thành. Có thể đổi chỗ với Quân sư đứng kề (không được đổi hai lượt liên tiếp, không được đổi khi một trong hai quân bị choáng). Mất Chúa là thua — muốn thắng phải hạ Chúa đối phương.'], en: ['Lord {1-1}', 'Moves 1 tile orthogonally inside its castle. May swap with an adjacent Advisor (not on consecutive plies, nor while either is stunned). Losing the Lord loses the game — you must kill the enemy Lord to win.'] },
   { t: 'A', vi: ['Quân sư {1-1}', 'Đi chéo 1 ô trong thành. Khi phe mình đã mất 1 Xe, 1 Pháo, 1 Ngựa và 3 quân trong nhóm Thống chế/Diều/Voi/Gián điệp/Quân nhạc/Bồ câu, Quân sư được đi {1-2} và ra khỏi thành; vào thành địch thì có thể hoá thành bất kỳ quân nào trừ Chúa.'], en: ['Advisor {1-1}', 'Moves 1 tile diagonally inside the castle. Once a Chariot, a Gun, a Horse and 3 of Marshall/Kite/Elephant/Spy/Band/Pigeon are dead, it moves {1-2} and may leave; entering the enemy castle it may morph into any piece but the Lord.'] },
   { t: 'M', vi: ['Thống chế {1-2}', 'Đi 1–2 ô theo đường thẳng, ngang/dọc hoặc chéo.'], en: ['Marshall {1-2}', 'Moves 1–2 tiles in a straight line, orthogonally or diagonally.'] },
   { t: 'C', vi: ['Xe {1-7}', 'Đi ngang/dọc 1–7 bước. Là quân thường: qua sông tốn 2 bước.'], en: ['Chariot {1-7}', 'Moves 1–7 steps orthogonally. Common piece: crossing the river costs 2 steps.'] },
@@ -29,7 +29,7 @@ const GENERAL = {
     'Bàn 9×10 ô tròn; đỏ đi trước. Mỗi lượt của một bên gọi là “nước” (ply).',
     'Luật Sông: quân thường (Xe, Ngựa, Pháo, Lính) qua sông tốn 2 bước; nếu chỉ còn 1 bước, vẫn qua được khi ô đến còn trống.',
     'Choáng: không đi được trong 1 lượt đầy đủ. Trói: đi được nhưng không ăn được.',
-    'Vây: 4 quân địch đứng thẳng hàng quanh một quân (ở biên chỉ cần 3, ở góc 2). Cách 1 ô: bị bắt sống; cách 2 ô: bị tiêu diệt; cách 3 ô: bị choáng.',
+    'Vây: 4 quân địch đứng đối xứng quanh một quân, cùng khoảng cách, đường giữa trống: kiểu trên–dưới–trái–phải hoặc kiểu 4 góc chéo. Ở biên chỉ tính kiểu trên–dưới–trái–phải và cần 3 quân (ở góc 2). Cách 1 ô: bị bắt sống; cách 2 ô: bị tiêu diệt; cách 3 ô: bị choáng.',
     'Được phép bỏ lượt; nếu cả hai bên bỏ lượt hai lần liên tiếp thì hoà.',
     'HURRAH!!: mỗi bên có 3 lượt xung phong. Hô to vào micro để Lính thêm 1 bước (hô 3 lần: thêm 2 bước). Hô không đủ to vẫn mất lượt xung phong.',
     'Hiến tế: khi còn Diều hoặc Bồ câu và còn dưới 8 quân khác, có thể hiến chúng (và quân khác) để hồi sinh quân đã chết. Lính 1 mạng, sĩ quan 2, chỉ huy 3; số mạng hồi sinh = số mạng hiến − 1. Đối phương chọn trước: quân nào được về, hoặc đặt ở ô nào.',
@@ -38,7 +38,7 @@ const GENERAL = {
     '9×10 board of round tiles; Red moves first. One side’s action is a ply.',
     'River Law: common pieces (Chariot, Horse, Gun, Troop) pay 2 steps to cross; with 1 step left they may still cross onto a vacant tile.',
     'Stunned: cannot move for a full turn. Tied: can move but not kill.',
-    'Surround: 4 enemies in line around a piece (3 on the edge, 2 in a corner). At 1 tile it is captured, at 2 destroyed, at 3 stunned.',
+    'Surround: 4 enemies symmetric around a piece at the same distance with clear lines, either up/down/left/right or on the four diagonal corners. On the edge only the up/down/left/right form counts, with 3 pieces (2 in a corner). At 1 tile it is captured, at 2 destroyed, at 3 stunned.',
     'Skipping is allowed; if both sides skip twice in a row the game is drawn.',
     'HURRAH!!: each side has 3 charges. Shout into the microphone to give a soldier +1 step (shout 3 times for +2). A weak shout still spends the charge.',
     'Sacrifice: with a Kite or Pigeon alive and fewer than 8 other pieces, offer them (and other pieces) to bring back the dead. Soldier 1 life, officer 2, commander 3; lives back = lives offered − 1. The opponent chooses first: which pieces return, or where they go.',

@@ -37,8 +37,8 @@ export const inAnyCastle = (t: number) => inCastle('red', t) || inCastle('green'
 /** A castle wall lies between two adjacent tiles when exactly one is inside a castle. */
 export const wallBetween = (a: number, b: number) => inAnyCastle(a) !== inAnyCastle(b);
 
-/** Tile colour as printed on the board: true = white (a1 white when col+row even, 1-based). */
-export const isWhiteTile = (t: number) => (colOf(t) + rowOf(t)) % 2 === 0;
+/** Tile colour as printed on the board: a1 is black (author-confirmed). */
+export const isWhiteTile = (t: number) => (colOf(t) + rowOf(t)) % 2 === 1;
 
 export const ORTHO: [number, number][] = [
   [0, 1],

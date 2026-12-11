@@ -16,6 +16,8 @@ import {
   requiredLives,
   sacrificeEligible,
   startSacrifice,
+  isWhiteTile,
+  surroundLevel,
   tileName,
 } from './index';
 import type { GameState, PieceType, Side } from './index';
@@ -370,5 +372,57 @@ describe('sacrifice', () => {
     // Marshall (value 9) costs the bot less than Chariot + Troop (8 + 1.2).
     const st = botAnswerSacrifice(startSacrifice(s, [kite, spy]));
     expect(st.pending?.pieces).toEqual([deadM]);
+  });
+});
+
+describe('author-confirmed rules', () => {
+  it('a1 is a black tile; diagonal neighbours share the colour', () => {
+    expect(isWhiteTile(parseTile('a1'))).toBe(false);
+    expect(isWhiteTile(parseTile('a2'))).toBe(true);
+    expect(isWhiteTile(parseTile('b2'))).toBe(false);
+  });
+
+  it('surround also works with the four diagonal corners', () => {
+    const s = empty();
+    const victim = place(s, 'H', 'green', 'e5');
+    place(s, 'T', 'red', 'd4');
+    place(s, 'T', 'red', 'f4');
+    place(s, 'C', 'red', 'd6');
+    const c = place(s, 'C', 'red', 'f8');
+    expect(surroundLevel(s, s.pieces[victim])).toBe(0);
+    const m = movesForPiece(s, c).find((x) => tileName(x.to) === 'f6')!;
+    const { state, events } = applyMove(s, m);
+    expect(events.captured).toContain(victim);
+    expect(state.pieces[victim].side).toBe('red');
+  });
+
+  it('diagonal surround at distance 2 destroys; a blocked diagonal does not count', () => {
+    const s = empty();
+    const victim = place(s, 'H', 'green', 'e6');
+    for (const t of ['c4', 'g4', 'c8', 'g8']) place(s, 'C', 'red', t);
+    expect(surroundLevel(s, s.pieces[victim])).toBe(2);
+    place(s, 'T', 'green', 'd7');
+    expect(surroundLevel(s, s.pieces[victim])).toBe(0);
+  });
+
+  it('on the edge only the orthogonal formation applies (3 pieces)', () => {
+    const s = empty();
+    const victim = place(s, 'H', 'green', 'a5');
+    place(s, 'C', 'red', 'b4');
+    place(s, 'C', 'red', 'b6');
+    expect(surroundLevel(s, s.pieces[victim])).toBe(0);
+    place(s, 'C', 'red', 'a4');
+    place(s, 'C', 'red', 'a6');
+    place(s, 'C', 'red', 'b5');
+    expect(surroundLevel(s, s.pieces[victim])).toBe(1);
+  });
+
+  it('lord and advisor cannot swap while either one is stunned', () => {
+    const s = empty();
+    const a = place(s, 'A', 'red', 'd2');
+    s.pieces[a].stunUntil = 5;
+    expect(movesForPiece(s, 0).some((m) => m.kind === 'swap')).toBe(false);
+    s.pieces[a].stunUntil = 0;
+    expect(movesForPiece(s, 0).some((m) => m.kind === 'swap')).toBe(true);
   });
 });
