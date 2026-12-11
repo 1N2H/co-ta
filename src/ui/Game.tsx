@@ -423,6 +423,11 @@ export function Game({ config, lang, iconSets, onExit }: Props) {
                   </span>
                 </div>
               ))}
+              {game.charges[game.turn] > 0 && humanTurn && (
+                <p className={`hint ${[...targets.values()].includes('charge') ? 'charge-now' : ''}`}>
+                  {[...targets.values()].includes('charge') ? t.chargeHere : t.chargeHowTo}
+                </p>
+              )}
             </div>
             <div className="actions">
               <button onClick={() => humanTurn && commit(skipMove())} disabled={!humanTurn}>
