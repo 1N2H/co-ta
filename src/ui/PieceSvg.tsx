@@ -1,6 +1,8 @@
 import type { Piece, PieceType, Side } from '../engine';
 
 export type IconSet = 'vn' | 'intl';
+/** Each side may use its own symbol set (Asian vs European version); only colour marks the side. */
+export type IconSets = Record<Side, IconSet>;
 
 export const SIDE_COLOR: Record<Side, string> = { red: '#d8232a', green: '#1d8a3c' };
 

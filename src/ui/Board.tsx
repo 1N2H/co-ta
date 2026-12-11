@@ -1,14 +1,14 @@
 import { COLS, FILES, ROWS, colOf, idx, isWhiteTile, rowOf } from '../engine';
 import type { Analysis } from '../engine/rules';
 import type { GameState, Side } from '../engine';
-import { IconDefs, PieceSvg, lookOf, type IconSet } from './PieceSvg';
+import { IconDefs, PieceSvg, lookOf, type IconSets } from './PieceSvg';
 
 export type TargetKind = 'move' | 'kill' | 'charge' | 'reveal' | 'deploy';
 
 interface Props {
   state: GameState;
   analysis: Analysis;
-  set: IconSet;
+  sets: IconSets;
   flipped: boolean;
   selectedTile: number | null;
   targets: Map<number, TargetKind>;
@@ -30,7 +30,7 @@ export function tileXY(t: number, flipped: boolean): [number, number] {
   return [M + x + 0.5, M + y + 0.5];
 }
 
-export function Board({ state, analysis, set, flipped, selectedTile, targets, lastMove, secretSide, setupPick, onTileClick }: Props) {
+export function Board({ state, analysis, sets, flipped, selectedTile, targets, lastMove, secretSide, setupPick, onTileClick }: Props) {
   const xy = (t: number) => tileXY(t, flipped);
   const lineColor = '#f1d34a';
   // River sits between ranks 5 and 6 (centre line is the same when flipped).
@@ -127,7 +127,7 @@ export function Board({ state, analysis, set, flipped, selectedTile, targets, la
       const picked = setupPick?.has(p.id);
       return (
         <g key={p.id} className="piece" style={{ transform: `translate(${x}px, ${y}px)` }}>
-          <PieceSvg look={{ ...look, secretRanger: look.secretRanger || picked }} set={set} />
+          <PieceSvg look={{ ...look, secretRanger: look.secretRanger || picked }} set={sets[p.side]} />
         </g>
       );
     });
@@ -154,7 +154,9 @@ export function Board({ state, analysis, set, flipped, selectedTile, targets, la
 
   return (
     <svg className="board" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Cota board">
-      <IconDefs set={set} />
+      {[...new Set([sets.red, sets.green])].map((s) => (
+        <IconDefs key={s} set={s} />
+      ))}
       <rect x={0} y={0} width={W} height={H} rx={0.2} fill="#e9d8b4" />
       <rect x={M - 0.1} y={M - 0.1} width={COLS + 0.2} height={ROWS + 0.2} fill="#c9935a" stroke="#8d6136" strokeWidth={0.05} />
       <rect x={M - 0.1} y={riverY - 0.3} width={COLS + 0.2} height={0.6} fill="#1666d6" />

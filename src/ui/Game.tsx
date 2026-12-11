@@ -18,7 +18,7 @@ import {
   type Side,
 } from '../engine';
 import { Board, type TargetKind } from './Board';
-import { IconDefs, PieceSvg, lookOf, type IconSet } from './PieceSvg';
+import { IconDefs, PieceSvg, lookOf, type IconSets } from './PieceSvg';
 import { PIECE_NAMES, strings, type Lang } from './i18n';
 
 export interface GameConfig {
@@ -30,7 +30,7 @@ export interface GameConfig {
 interface Props {
   config: GameConfig;
   lang: Lang;
-  iconSet: IconSet;
+  iconSets: IconSets;
   onExit: () => void;
 }
 
@@ -45,7 +45,7 @@ type Phase = { kind: 'setup'; side: Side; picks: Set<number> } | { kind: 'play' 
 
 const MORPHS: PieceType[] = ['M', 'C', 'E', 'K', 'H', 'G', 'S', 'B', 'P', 'T'];
 
-export function Game({ config, lang, iconSet, onExit }: Props) {
+export function Game({ config, lang, iconSets, onExit }: Props) {
   const t = strings(lang);
   const names = PIECE_NAMES[lang];
   const sideName = (s: Side) => (s === 'red' ? t.red : t.green);
@@ -220,8 +220,8 @@ export function Game({ config, lang, iconSet, onExit }: Props) {
               disabled={!humanTurn || p.side !== game.turn}
             >
               <svg viewBox="-0.5 -0.5 1 1">
-                <IconDefs set={iconSet} />
-                <PieceSvg look={lookOf(p, false, false)} set={iconSet} />
+                <IconDefs set={iconSets[p.side]} />
+                <PieceSvg look={lookOf(p, false, false)} set={iconSets[p.side]} />
               </svg>
             </button>
           ))}
@@ -230,8 +230,8 @@ export function Game({ config, lang, iconSet, onExit }: Props) {
         <div className="grave">
           {grave.map((p) => (
             <svg key={p.id} viewBox="-0.5 -0.5 1 1" className="grave-piece" aria-label={names[p.type]}>
-              <IconDefs set={iconSet} />
-              <PieceSvg look={{ ...lookOf(p, true, false), side: p.diedAs ?? p.side }} set={iconSet} />
+              <IconDefs set={iconSets[p.diedAs ?? p.side]} />
+              <PieceSvg look={{ ...lookOf(p, true, false), side: p.diedAs ?? p.side }} set={iconSets[p.diedAs ?? p.side]} />
             </svg>
           ))}
         </div>
@@ -270,7 +270,7 @@ export function Game({ config, lang, iconSet, onExit }: Props) {
           <Board
             state={game}
             analysis={analysis}
-            set={iconSet}
+            sets={iconSets}
             flipped={flipped}
             selectedTile={selected !== null ? game.pieces[selected].pos : null}
             targets={targets}
@@ -398,8 +398,8 @@ export function Game({ config, lang, iconSet, onExit }: Props) {
                   {MORPHS.map((pt) => (
                     <button key={pt} onClick={() => commit(modal.move, pt)}>
                       <svg viewBox="-0.5 -0.5 1 1" width={44} height={44}>
-                        <IconDefs set={iconSet} />
-                        <PieceSvg look={{ type: pt, side: game.turn }} set={iconSet} />
+                        <IconDefs set={iconSets[game.turn]} />
+                        <PieceSvg look={{ type: pt, side: game.turn }} set={iconSets[game.turn]} />
                       </svg>
                       {names[pt]}
                     </button>

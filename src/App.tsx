@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Game, type GameConfig } from './ui/Game';
 import { Rules } from './ui/Rules';
 import { strings, type Lang } from './ui/i18n';
-import { IconDefs, PieceSvg, type IconSet } from './ui/PieceSvg';
+import { IconDefs, PieceSvg, type IconSet, type IconSets } from './ui/PieceSvg';
 import type { Side } from './engine';
 
 type Screen = { kind: 'menu' } | { kind: 'rules' } | { kind: 'game'; config: GameConfig; key: number };
@@ -19,23 +19,35 @@ const load = <T,>(k: string, d: T): T => {
 export default function App() {
   const [screen, setScreen] = useState<Screen>({ kind: 'menu' });
   const [lang, setLangState] = useState<Lang>(() => load('cota.lang', 'vi'));
-  const [iconSet, setIconSetState] = useState<IconSet>(() => load('cota.icons', 'vn'));
+  const [iconSets, setIconSetsState] = useState<IconSets>(() => {
+    const old = load<IconSet>('cota.icons', 'vn');
+    return load<IconSets>('cota.iconSets', { red: old, green: old });
+  });
   const [humanSide, setHumanSide] = useState<Side>('red');
   const [level, setLevel] = useState<'easy' | 'normal'>('normal');
   const t = strings(lang);
 
   const setLang = (l: Lang) => {
     setLangState(l);
-    localStorage.setItem('cota.lang', JSON.stringify(l));
+    try {
+      localStorage.setItem('cota.lang', JSON.stringify(l));
+    } catch {
+      /* storage unavailable */
+    }
   };
-  const setIconSet = (s: IconSet) => {
-    setIconSetState(s);
-    localStorage.setItem('cota.icons', JSON.stringify(s));
+  const setIconSet = (side: Side, s: IconSet) => {
+    const next = { ...iconSets, [side]: s };
+    setIconSetsState(next);
+    try {
+      localStorage.setItem('cota.iconSets', JSON.stringify(next));
+    } catch {
+      /* storage unavailable */
+    }
   };
 
   if (screen.kind === 'game')
-    return <Game key={screen.key} config={screen.config} lang={lang} iconSet={iconSet} onExit={() => setScreen({ kind: 'menu' })} />;
-  if (screen.kind === 'rules') return <Rules lang={lang} iconSet={iconSet} onBack={() => setScreen({ kind: 'menu' })} />;
+    return <Game key={screen.key} config={screen.config} lang={lang} iconSets={iconSets} onExit={() => setScreen({ kind: 'menu' })} />;
+  if (screen.kind === 'rules') return <Rules lang={lang} iconSet={iconSets.red} onBack={() => setScreen({ kind: 'menu' })} />;
 
   const start = (config: GameConfig) => setScreen({ kind: 'game', config, key: Date.now() });
 
@@ -44,8 +56,8 @@ export default function App() {
       <div className="logo">
         {(['L', 'M', 'K'] as const).map((p, i) => (
           <svg key={p} viewBox="-0.5 -0.5 1 1" width={72} height={72}>
-            <IconDefs set={iconSet} />
-            <PieceSvg look={{ type: p, side: i === 1 ? 'green' : 'red' }} set={iconSet} />
+            <IconDefs set={iconSets[i === 1 ? 'green' : 'red']} />
+            <PieceSvg look={{ type: p, side: i === 1 ? 'green' : 'red' }} set={iconSets[i === 1 ? 'green' : 'red']} />
           </svg>
         ))}
       </div>
@@ -83,13 +95,15 @@ export default function App() {
       </div>
 
       <div className="settings">
-        <label>
-          {t.iconSet}
-          <select value={iconSet} onChange={(e) => setIconSet(e.target.value as IconSet)}>
-            <option value="vn">{t.iconVn}</option>
-            <option value="intl">{t.iconIntl}</option>
-          </select>
-        </label>
+        {(['red', 'green'] as Side[]).map((side) => (
+          <label key={side}>
+            {t.iconSet} · {side === 'red' ? t.red : t.green}
+            <select value={iconSets[side]} onChange={(e) => setIconSet(side, e.target.value as IconSet)}>
+              <option value="vn">{t.iconVn}</option>
+              <option value="intl">{t.iconIntl}</option>
+            </select>
+          </label>
+        ))}
         <label>
           {t.language}
           <select value={lang} onChange={(e) => setLang(e.target.value as Lang)}>
