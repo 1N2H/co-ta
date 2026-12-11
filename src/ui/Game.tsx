@@ -1,26 +1,13 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   analyze,
-  applyMove,
-  botAnswerSacrifice,
-  chooseBotMove,
-  chooseResurrected,
-  chooseTiles,
-  completeSacrifice,
-  forfeitCharges,
+  colOf,
   maxTiles,
-  placementAllowed,
-  sacrificeEligible,
-  startSacrifice,
-  initialState,
   movesForPiece,
   other,
-  resign,
-  skipMove,
+  placementAllowed,
+  sacrificeEligible,
   tileName,
-  colOf,
-  type BotLevel,
-  type GameState,
   type Move,
   type Piece,
   type PieceType,
@@ -32,19 +19,10 @@ import { SacrificeBar, emptySacUi, type SacUi } from './SacrificeBar';
 import { Board, type TargetKind } from './Board';
 import { IconDefs, PieceSvg, lookOf, type IconSets } from './PieceSvg';
 import { PIECE_NAMES, strings, type Lang } from './i18n';
+import { randomRangerCols, type Controller } from './controller';
+import { useLocalController, type GameConfig } from './useLocalController';
 
-export interface GameConfig {
-  mode: 'pvp' | 'bot';
-  humanSide: Side;
-  level: BotLevel;
-}
-
-interface Props {
-  config: GameConfig;
-  lang: Lang;
-  iconSets: IconSets;
-  onExit: () => void;
-}
+export type { GameConfig } from './useLocalController';
 
 type Modal =
   | { kind: 'express'; base: Move; options: Move[] }
@@ -53,64 +31,50 @@ type Modal =
   | { kind: 'reveal'; move: Move }
   | null;
 
-type Phase = { kind: 'setup'; side: Side; picks: Set<number> } | { kind: 'play' };
-
 const MORPHS: PieceType[] = ['M', 'C', 'E', 'K', 'H', 'G', 'S', 'B', 'P', 'T'];
 
-export function Game({ config, lang, iconSets, onExit }: Props) {
+interface ViewProps {
+  c: Controller;
+  lang: Lang;
+  iconSets: IconSets;
+  onExit: () => void;
+  /** Extra content above the board (players and clocks in online games). */
+  top?: ReactNode;
+}
+
+/** A local game: two players on one device, or one player against the computer. */
+export function Game({ config, lang, iconSets, onExit }: { config: GameConfig; lang: Lang; iconSets: IconSets; onExit: () => void }) {
+  const c = useLocalController(config, strings(lang).thinking);
+  return <GameView c={c} lang={lang} iconSets={iconSets} onExit={onExit} />;
+}
+
+export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
   const t = strings(lang);
   const names = PIECE_NAMES[lang];
   const sideName = (s: Side) => (s === 'red' ? t.red : t.green);
+  const { game, phase } = c;
 
-  const [rangers, setRangers] = useState<Record<Side, number[]>>({ red: [], green: [] });
-  const [phase, setPhase] = useState<Phase>(() => ({
-    kind: 'setup',
-    side: config.mode === 'bot' ? config.humanSide : 'red',
-    picks: new Set(),
-  }));
-  const [game, setGame] = useState<GameState>(() => initialState());
-  const [past, setPast] = useState<GameState[]>([]);
+  const [picks, setPicks] = useState<Set<number>>(new Set());
   const [selected, setSelected] = useState<number | null>(null); // piece id
   const [modal, setModal] = useState<Modal>(null);
-  const [flipped, setFlipped] = useState(config.mode === 'bot' && config.humanSide === 'green');
-  const [lastExtra, setLastExtra] = useState<number | undefined>(undefined);
+  const [flipped, setFlipped] = useState(c.initialFlip);
+  // Online, our side is only known once the game loads: turn the board then.
+  useEffect(() => setFlipped(c.initialFlip), [c.initialFlip]);
   const [sac, setSac] = useState<SacUi>(emptySacUi);
 
-  const analysis = useMemo(() => analyze(game), [game]);
-
-  // Development-only hook so automated UI checks can load a position.
+  // Any new game state clears the in-progress selections.
   useEffect(() => {
-    if (!import.meta.env.DEV) return;
-    (window as unknown as { __cota?: unknown }).__cota = { get: () => game, set: (g: GameState) => setGame(g) };
+    setSelected(null);
+    setModal(null);
+    setSac(emptySacUi());
   }, [game]);
-  const botSide = config.mode === 'bot' ? other(config.humanSide) : null;
+  useEffect(() => setPicks(new Set()), [phase.kind === 'setup' ? phase.side : null]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const analysis = useMemo(() => analyze(game), [game]);
   // Whose decision it is: during a sacrifice the opponent chooses first.
   const actor: Side = game.pending ? (game.pending.stage === 'opponent' ? other(game.pending.side) : game.pending.side) : game.turn;
-  const humanActs = phase.kind === 'play' && actor !== botSide && !game.result;
+  const humanActs = phase.kind === 'play' && c.controls(actor) && !game.result && !c.busy;
   const humanTurn = humanActs && !game.pending;
-  const secretSide: Side | null = phase.kind === 'setup' ? null : config.mode === 'bot' ? config.humanSide : game.turn;
-
-  // ---- setup: secret Ranger selection -------------------------------------------------
-  const randomRangers = (): number[] => {
-    const cols = [0, 2, 3, 4, 5, 6, 8];
-    const a = cols.splice(Math.floor(Math.random() * cols.length), 1)[0];
-    const b = cols[Math.floor(Math.random() * cols.length)];
-    return [a, b];
-  };
-
-  const finishSetup = (side: Side, cols: number[]) => {
-    const next = { ...rangers, [side]: cols };
-    setRangers(next);
-    const remaining: Side | null =
-      config.mode === 'bot' ? null : side === 'red' ? 'green' : null;
-    if (remaining) {
-      setPhase({ kind: 'setup', side: remaining, picks: new Set() });
-      return;
-    }
-    if (config.mode === 'bot') next[other(config.humanSide)] = randomRangers();
-    setGame(initialState({ rangers: next }));
-    setPhase({ kind: 'play' });
-  };
 
   // ---- moves ---------------------------------------------------------------------------
   const selMoves = useMemo(() => (selected === null || !humanTurn ? [] : movesForPiece(game, selected, analysis)), [selected, game, analysis, humanTurn]);
@@ -132,18 +96,10 @@ export function Game({ config, lang, iconSets, onExit }: Props) {
     return map;
   }, [selMoves]);
 
-  const pushState = (next: GameState, extra?: number) => {
-    setPast((p) => [...p, game]);
-    setGame(next);
-    setSelected(null);
-    setModal(null);
-    setSac(emptySacUi());
-    setLastExtra(extra);
-  };
-
   const commit = (m: Move, morph?: PieceType) => {
-    const { state } = applyMove(game, m, morph ? { morph } : {});
-    pushState(state, m.express?.to);
+    setModal(null);
+    setSelected(null);
+    c.move(m, morph);
   };
 
   // ---- sacrifice -------------------------------------------------------------------------
@@ -215,10 +171,10 @@ export function Game({ config, lang, iconSets, onExit }: Props) {
       if (id === null) return;
       const p = game.pieces[id];
       if (p.type !== 'T' || p.side !== phase.side) return;
-      const picks = new Set(phase.picks);
-      if (picks.has(id)) picks.delete(id);
-      else if (picks.size < 2) picks.add(id);
-      setPhase({ ...phase, picks });
+      const next = new Set(picks);
+      if (next.has(id)) next.delete(id);
+      else if (next.size < 2) next.add(id);
+      setPicks(next);
       return;
     }
     if (sac.offer && !game.pending) {
@@ -249,47 +205,9 @@ export function Game({ config, lang, iconSets, onExit }: Props) {
     setSelected(p.id === selected ? null : p.id);
   };
 
-  const undo = () => {
-    if (past.length === 0) return;
-    let steps = 1;
-    if (config.mode === 'bot') {
-      // Go back to the human's previous turn.
-      steps = game.turn === config.humanSide ? 2 : 1;
-    }
-    const idx = Math.max(0, past.length - steps);
-    setGame(past[idx]);
-    setPast(past.slice(0, idx));
-    setSelected(null);
-    setSac(emptySacUi());
-    setLastExtra(undefined);
-  };
-
-  // ---- bot -----------------------------------------------------------------------------
-  useEffect(() => {
-    if (phase.kind !== 'play' || game.result || !botSide) return;
-    if (game.pending) {
-      // The human sacrificed: the bot chooses which pieces come back.
-      if (game.pending.stage !== 'opponent' || other(game.pending.side) !== botSide) return;
-      const timer = setTimeout(() => {
-        setGame(botAnswerSacrifice(game));
-        setSac(emptySacUi());
-      }, 700);
-      return () => clearTimeout(timer);
-    }
-    if (game.turn !== botSide) return;
-    const timer = setTimeout(() => {
-      const m = chooseBotMove(game, config.level);
-      const { state } = applyMove(game, m, m.canMorph ? { morph: 'C' } : {});
-      setPast((p) => [...p, game]);
-      setGame(state);
-      setLastExtra(m.express?.to);
-    }, 450);
-    return () => clearTimeout(timer);
-  }, [game, phase, botSide, config.level]);
-
   // ---- rendering -----------------------------------------------------------------------
   const last = game.history.at(-1)?.move;
-  const lastMove = last && last.kind !== 'skip' ? { from: last.from, to: last.to, extra: lastExtra } : null;
+  const lastMove = last && last.kind !== 'skip' ? { from: last.from, to: last.to, extra: c.lastExtra } : null;
 
   const turns: { n: number; red?: string; green?: string }[] = [];
   for (const h of game.history) {
@@ -341,15 +259,17 @@ export function Game({ config, lang, iconSets, onExit }: Props) {
     ? game.result.winner
       ? `${t.winner(sideName(game.result.winner))} — ${t.reasons[game.result.reason]}`
       : `${t.draw} — ${t.reasons[game.result.reason]}`
-    : phase.kind === 'setup'
-      ? t.chooseRangers(sideName(phase.side))
-      : game.pending
-        ? game.pending.stage === 'opponent'
-          ? t.sacOppTitle(sideName(actor), sideName(game.pending.side), game.pending.target)
-          : t.sacPlaceTitle(sideName(game.pending.side))
-      : game.turn === botSide
-        ? t.thinking
-        : `${sideName(game.turn)} ${t.toMove}`;
+    : phase.kind === 'wait'
+      ? phase.text
+      : phase.kind === 'setup'
+        ? t.chooseRangers(sideName(phase.side))
+        : game.pending
+          ? game.pending.stage === 'opponent'
+            ? t.sacOppTitle(sideName(actor), sideName(game.pending.side), game.pending.target)
+            : t.sacPlaceTitle(sideName(game.pending.side))
+          : c.remote === actor
+            ? c.remoteLabel
+            : `${sideName(game.turn)} ${t.toMove}`;
 
   return (
     <div className="game">
@@ -362,11 +282,13 @@ export function Game({ config, lang, iconSets, onExit }: Props) {
           ⟲ {t.flip}
         </button>
       </header>
+      {c.error && <div className="error-bar">{c.error}</div>}
 
       <div className="game-body">
         <aside className="side-col">{dais(topSide)}</aside>
 
         <main className="board-wrap">
+          {top}
           <Board
             state={game}
             analysis={analysis}
@@ -375,8 +297,8 @@ export function Game({ config, lang, iconSets, onExit }: Props) {
             selectedTile={selected !== null ? game.pieces[selected].pos : null}
             targets={game.pending ? sacTargets : targets}
             lastMove={lastMove}
-            secretSide={secretSide}
-            setupPick={phase.kind === 'setup' ? phase.picks : undefined}
+            secretSide={c.secretSide}
+            setupPick={phase.kind === 'setup' ? picks : undefined}
             marked={sac.offer ?? undefined}
             ghosts={ghosts}
             onTileClick={onTileClick}
@@ -394,21 +316,12 @@ export function Game({ config, lang, iconSets, onExit }: Props) {
               setUi={setSac}
               humanActs={humanActs}
               sideName={sideName}
-              onStart={(ids) => pushState(startSacrifice(game, ids))}
-              onChoosePieces={(ids) => {
-                setGame(chooseResurrected(game, ids));
-                setSac(emptySacUi());
-              }}
-              onChooseTiles={(tiles) => {
-                setGame(chooseTiles(game, tiles));
-                setSac(emptySacUi());
-              }}
-              onComplete={(pl) => {
-                setGame(completeSacrifice(game, pl));
-                setSac(emptySacUi());
-              }}
+              onStart={(ids) => c.sacStart(ids)}
+              onChoosePieces={(ids) => c.sacPieces(ids)}
+              onChooseTiles={(tiles) => c.sacTiles(tiles)}
+              onComplete={(pl) => c.sacComplete(pl)}
             />
-              )}
+          )}
           {dais(bottomSide)}
           <div className="panel">
             <div className="charges">
@@ -430,7 +343,7 @@ export function Game({ config, lang, iconSets, onExit }: Props) {
               )}
             </div>
             <div className="actions">
-              <button onClick={() => humanTurn && commit(skipMove())} disabled={!humanTurn}>
+              <button onClick={() => humanTurn && c.skip()} disabled={!humanTurn}>
                 {t.skip}
               </button>
               <button
@@ -442,15 +355,10 @@ export function Game({ config, lang, iconSets, onExit }: Props) {
               >
                 {t.sacrifice}
               </button>
-              <button onClick={undo} disabled={past.length === 0 || phase.kind !== 'play'}>
+              <button onClick={c.undo} disabled={!c.canUndo}>
                 {t.undo}
               </button>
-              <button
-                onClick={() => {
-                  if (!game.result && phase.kind === 'play') setGame(resign(game, config.mode === 'bot' ? config.humanSide : game.turn));
-                }}
-                disabled={!!game.result || phase.kind !== 'play'}
-              >
+              <button onClick={() => !game.result && phase.kind === 'play' && c.resign()} disabled={!!game.result || phase.kind !== 'play' || c.busy}>
                 {t.resign}
               </button>
             </div>
@@ -493,20 +401,12 @@ export function Game({ config, lang, iconSets, onExit }: Props) {
         <div className="setup-bar">
           <div>
             <b>{t.chooseRangers(sideName(phase.side))}</b>
-            {config.mode === 'pvp' && <div className="muted">{t.chooseRangersHint}</div>}
+            {c.shared && <div className="muted">{t.chooseRangersHint}</div>}
           </div>
-          <button
-            onClick={() => {
-              finishSetup(phase.side, randomRangers());
-            }}
-          >
+          <button onClick={() => c.finishSetup(randomRangerCols())} disabled={c.busy}>
             {t.random}
           </button>
-          <button
-            className="primary"
-            disabled={phase.picks.size !== 2}
-            onClick={() => finishSetup(phase.side, [...phase.picks].map((id) => colOf(game.pieces[id].pos!)))}
-          >
+          <button className="primary" disabled={picks.size !== 2 || c.busy} onClick={() => c.finishSetup([...picks].map((id) => colOf(game.pieces[id].pos!)))}>
             {t.done}
           </button>
         </div>
@@ -557,7 +457,10 @@ export function Game({ config, lang, iconSets, onExit }: Props) {
                 charge={modal.move.charge === 3 ? 3 : 1}
                 extra={modal.move.reveal ? names.R : undefined}
                 onSuccess={() => commit(modal.move)}
-                onFail={() => pushState(forfeitCharges(game, modal.move.charge === 3 ? 3 : 1))}
+                onFail={() => {
+                  setModal(null);
+                  c.forfeit(modal.move.charge === 3 ? 3 : 1);
+                }}
                 onCancel={() => setModal(null)}
               />
             )}

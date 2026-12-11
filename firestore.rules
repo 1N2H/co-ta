@@ -1,0 +1,33 @@
+rules_version = '2';
+
+// Clients only read. Every write goes through Cloud Functions, which check the
+// game rules on the server.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid} {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
+    match /usernames/{name} {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
+    match /games/{gameId} {
+      allow read: if request.auth != null;
+      allow write: if false;
+
+      match /private/{doc} {
+        allow read, write: if false;
+      }
+      // Each player's hidden Rangers: visible to that player only.
+      match /secret/{uid} {
+        allow read: if request.auth != null && request.auth.uid == uid;
+        allow write: if false;
+      }
+    }
+    match /queue/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
+    }
+  }
+}

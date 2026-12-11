@@ -1,0 +1,181 @@
+import { useEffect, useRef, useState } from 'react';
+import { collection, doc, limit, onSnapshot, orderBy, query, where } from 'firebase/firestore';
+import { call, errorCode, fb } from '../../firebase/client';
+import { CLOCK_PRESETS, type PublicGame, type UserProfile } from '../../online/protocol';
+import { errorText, type OnlineStrings } from './strings';
+
+interface Props {
+  s: OnlineStrings;
+  uid: string;
+  profile: UserProfile;
+  onOpen: (gameId: string) => void;
+  onSignOut: () => void;
+  onBack: () => void;
+}
+
+export function Lobby({ s, uid, profile, onOpen, onSignOut, onBack }: Props) {
+  const [preset, setPreset] = useState('m10');
+  const [invitePreset, setInvitePreset] = useState('m10');
+  const [rated, setRated] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [games, setGames] = useState<{ id: string; g: PublicGame }[]>([]);
+  const poll = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  // Your games
+  useEffect(() => {
+    const { db } = fb();
+    const q = query(collection(db, 'games'), where('uids', 'array-contains', uid), orderBy('updatedAt', 'desc'), limit(15));
+    return onSnapshot(
+      q,
+      (snap) => setGames(snap.docs.map((d) => ({ id: d.id, g: d.data() as PublicGame }))),
+      () => setGames([]),
+    );
+  }, [uid]);
+
+  // While searching, a match found by the other player shows up in our queue entry.
+  useEffect(() => {
+    if (!searching) return;
+    const { db } = fb();
+    return onSnapshot(doc(db, 'queue', uid), (snap) => {
+      const gameId = snap.data()?.gameId as string | undefined;
+      if (gameId) {
+        setSearching(false);
+        onOpen(gameId);
+      }
+    });
+  }, [searching, uid, onOpen]);
+
+  const stopPolling = () => {
+    if (poll.current) clearInterval(poll.current);
+    poll.current = null;
+  };
+  useEffect(() => stopPolling, []);
+
+  const find = async () => {
+    setErr(null);
+    setSearching(true);
+    const once = async () => {
+      try {
+        const r = await call<{ gameId?: string; queued?: boolean }>('findMatch', { preset });
+        if (r.gameId) {
+          stopPolling();
+          setSearching(false);
+          onOpen(r.gameId);
+        }
+      } catch (e) {
+        stopPolling();
+        setSearching(false);
+        setErr(errorText(s, errorCode(e)));
+      }
+    };
+    await once();
+    // Polling doubles as a heartbeat and widens the rating window after a while.
+    stopPolling();
+    poll.current = setInterval(once, 5000);
+  };
+
+  const cancel = () => {
+    stopPolling();
+    setSearching(false);
+    call('cancelMatch', {}).catch(() => {});
+  };
+
+  const create = () => {
+    setBusy(true);
+    setErr(null);
+    call<{ gameId: string }>('createGame', { preset: invitePreset, rated })
+      .then((r) => onOpen(r.gameId))
+      .catch((e) => setErr(errorText(s, errorCode(e))))
+      .finally(() => setBusy(false));
+  };
+
+  const presetSelect = (value: string, set: (v: string) => void) => (
+    <select value={value} onChange={(e) => set(e.target.value)} disabled={searching}>
+      {CLOCK_PRESETS.map((p) => (
+        <option key={p.id} value={p.id}>
+          {s.presets[p.id]}
+        </option>
+      ))}
+    </select>
+  );
+
+  return (
+    <div className="lobby">
+      <button className="ghost back" onClick={onBack}>
+        {s.back}
+      </button>
+      <div className="card profile">
+        <div>
+          <div className="uname">{profile.username}</div>
+          <div className="muted">{s.record(profile.wins, profile.losses, profile.draws)}</div>
+        </div>
+        <div className="big-rating">
+          <small>{s.rating}</small>
+          {Math.round(profile.rating)}
+        </div>
+        <button className="ghost small" onClick={onSignOut}>
+          {s.signOut}
+        </button>
+      </div>
+
+      <div className="card">
+        <h3>{s.findMatch}</h3>
+        <label>
+          {s.timeControl} {presetSelect(preset, setPreset)}
+        </label>
+        {searching ? (
+          <div className="searching">
+            <span className="spinner" /> {s.searching}
+            <button onClick={cancel}>{s.cancel}</button>
+          </div>
+        ) : (
+          <button className="primary big" onClick={find}>
+            {s.findMatch}
+          </button>
+        )}
+      </div>
+
+      <div className="card">
+        <h3>{s.invite}</h3>
+        <label>
+          {s.timeControl} {presetSelect(invitePreset, setInvitePreset)}
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={rated} onChange={(e) => setRated(e.target.checked)} /> {s.rated}
+        </label>
+        <button className="primary" onClick={create} disabled={busy}>
+          {s.create}
+        </button>
+      </div>
+
+      {err && <p className="warn">{err}</p>}
+
+      <div className="card">
+        <h3>{s.myGames}</h3>
+        {games.length === 0 && <p className="muted">{s.noGames}</p>}
+        <ul className="game-list">
+          {games.map(({ id, g }) => {
+            const opp = g.players.red?.uid === uid ? g.players.green : g.players.red;
+            const res = g.result;
+            const mySide = g.players.red?.uid === uid ? 'red' : 'green';
+            const outcome = res ? (res.winner === null ? '½' : res.winner === mySide ? '✓' : '✗') : '';
+            return (
+              <li key={id}>
+                <span className={`dot-side ${mySide}`} />
+                <span className="gname">
+                  {s.vs} {opp ? opp.name : '—'} {outcome}
+                </span>
+                <span className="muted">
+                  {s.presets[CLOCK_PRESETS.find((p) => JSON.stringify(p.clock) === JSON.stringify(g.clock.config))?.id ?? ''] ?? ''} · {s.status[g.status]}
+                </span>
+                <button onClick={() => onOpen(id)}>{s.open}</button>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </div>
+  );
+}

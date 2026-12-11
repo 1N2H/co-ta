@@ -1,0 +1,116 @@
+import { useEffect, useRef, useState } from 'react';
+import type { Side } from '../../engine';
+import type { PublicGame } from '../../online/protocol';
+import { GameView } from '../Game';
+import type { Lang } from '../i18n';
+import type { IconSets } from '../PieceSvg';
+import { onlineStrings } from './strings';
+import { actorOf, useOnlineController } from './useOnlineController';
+
+interface Props {
+  gameId: string;
+  uid: string;
+  lang: Lang;
+  iconSets: IconSets;
+  onExit: () => void;
+}
+
+const fmt = (ms: number) => {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  const m = Math.floor(total / 60);
+  const sec = total % 60;
+  return `${m}:${sec.toString().padStart(2, '0')}`;
+};
+
+/** Time left for each side as of `now` (client clock; the server decides timeouts). */
+export function timeLeft(pub: PublicGame, actor: Side, now: number): Record<Side, number> {
+  const c = pub.clock;
+  const running = pub.status === 'active' && !pub.result;
+  const elapsed = running ? now - c.turnStartedAt : 0;
+  if (c.config.kind === 'match') {
+    return {
+      red: c.remaining.red - (actor === 'red' ? elapsed : 0),
+      green: c.remaining.green - (actor === 'green' ? elapsed : 0),
+    };
+  }
+  const per = c.config.seconds * 1000;
+  return { red: actor === 'red' ? per - elapsed : per, green: actor === 'green' ? per - elapsed : per };
+}
+
+export function OnlineGame({ gameId, uid, lang, iconSets, onExit }: Props) {
+  const s = onlineStrings(lang);
+  const c = useOnlineController(gameId, uid, s, s.oppThinking);
+  const [now, setNow] = useState(Date.now());
+  const [copied, setCopied] = useState(false);
+  const claimed = useRef(-1);
+
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(id);
+  }, []);
+
+  const pub = c.pub;
+  const actor = actorOf(c.game);
+  const left = pub ? timeLeft(pub, actor, now) : { red: 0, green: 0 };
+
+  // Ask the server to rule on an expired clock (it checks with its own time).
+  useEffect(() => {
+    if (!pub || pub.status !== 'active' || pub.result) return;
+    if (left[actor] < -1500 && claimed.current !== pub.version) {
+      claimed.current = pub.version;
+      c.claimTimeout();
+    }
+  }, [pub, left, actor, c]);
+
+  const link = `${location.origin}${location.pathname}?game=${gameId}`;
+
+  const player = (side: Side) => {
+    const p = pub?.players[side];
+    const active = pub?.status === 'active' && !pub.result && actor === side;
+    const delta = pub?.ratingDelta?.[side];
+    return (
+      <div className={`player ${side} ${active ? 'active' : ''}`}>
+        <span className="pname">
+          {p ? p.name : '…'}
+          {c.mySide === side ? ` (${s.you})` : ''}
+        </span>
+        <span className="prating">{p ? p.rating : ''}</span>
+        {delta !== undefined && <span className={`pdelta ${delta >= 0 ? 'up' : 'down'}`}>{delta >= 0 ? `+${delta}` : delta}</span>}
+        <span className={`clock ${left[side] < 10_000 && active ? 'low' : ''}`}>
+          {pub?.clock.config.kind === 'turn' && !active ? `${pub.clock.config.seconds}s ${s.perTurn}` : fmt(left[side])}
+        </span>
+      </div>
+    );
+  };
+
+  const topSide: Side = c.mySide === 'green' ? 'red' : 'green';
+  const top = (
+    <div className="online-top">
+      {pub?.status === 'waiting' && (
+        <div className="invite">
+          <div>{s.inviteTitle}</div>
+          <div className="invite-row">
+            <input readOnly value={link} onFocus={(e) => e.target.select()} />
+            <button
+              className="primary"
+              onClick={() => {
+                navigator.clipboard
+                  .writeText(link)
+                  .then(() => setCopied(true))
+                  .catch(() => {});
+              }}
+            >
+              {copied ? s.copied : s.copy}
+            </button>
+          </div>
+        </div>
+      )}
+      <div className="players">
+        {player(topSide)}
+        {player(topSide === 'red' ? 'green' : 'red')}
+      </div>
+    </div>
+  );
+
+  return <GameView c={c} lang={lang} iconSets={iconSets} onExit={onExit} top={top} />;
+}

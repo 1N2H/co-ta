@@ -1,0 +1,116 @@
+import { describe, expect, it, beforeAll } from 'vitest';
+import { initializeApp, type FirebaseApp } from 'firebase/app';
+import { connectAuthEmulator, createUserWithEmailAndPassword, getAuth } from 'firebase/auth';
+import { connectFirestoreEmulator, doc, getDoc, getFirestore } from 'firebase/firestore';
+import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/functions';
+import { movesForPiece, parseTile, tileName } from '../src/engine';
+import { decodeState, moveKey, withSecrets, type PublicGame, type SecretDoc } from '../src/online/protocol';
+
+function client(name: string) {
+  const app: FirebaseApp = initializeApp({ projectId: 'demo-cota', apiKey: 'demo-key', authDomain: 'demo-cota.firebaseapp.com' }, name);
+  const auth = getAuth(app);
+  connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+  const fs = getFirestore(app);
+  connectFirestoreEmulator(fs, '127.0.0.1', 8080);
+  const fn = getFunctions(app, 'asia-southeast1');
+  connectFunctionsEmulator(fn, '127.0.0.1', 5001);
+  const call = <T = unknown>(n: string, data: unknown) => httpsCallable(fn, n)(data).then((r) => r.data as T);
+  return { auth, fs, call };
+}
+
+const alice = client('alice');
+const bob = client('bob');
+const stamp = Date.now() % 100000;
+
+async function game(c: typeof alice, id: string) {
+  const snap = await getDoc(doc(c.fs, 'games', id));
+  return snap.data() as PublicGame;
+}
+
+describe('online play through the emulators', () => {
+  let gameId = '';
+  let aliceSide: 'red' | 'green' = 'red';
+
+  beforeAll(async () => {
+    await createUserWithEmailAndPassword(alice.auth, `alice${stamp}@test.dev`, 'secret123');
+    await createUserWithEmailAndPassword(bob.auth, `bob${stamp}@test.dev`, 'secret123');
+  });
+
+  it('requires a unique username', async () => {
+    await alice.call('setUsername', { username: `alice${stamp}` });
+    await expect(bob.call('setUsername', { username: `ALICE${stamp}` })).rejects.toThrow(/username-taken/);
+    await expect(bob.call('setUsername', { username: 'x' })).rejects.toThrow(/bad-username/);
+    await bob.call('setUsername', { username: `bob${stamp}` });
+  });
+
+  it('creates, joins and sets up a rated game', async () => {
+    ({ gameId } = await alice.call<{ gameId: string }>('createGame', { preset: 'm10', rated: true }));
+    expect((await game(alice, gameId)).status).toBe('waiting');
+    await bob.call('joinGame', { gameId });
+    const g = await game(bob, gameId);
+    expect(g.status).toBe('setup');
+    aliceSide = g.players.red!.name.startsWith('alice') ? 'red' : 'green';
+    await alice.call('chooseRangers', { gameId, cols: [0, 4] });
+    await bob.call('chooseRangers', { gameId, cols: [2, 6] });
+    expect((await game(alice, gameId)).status).toBe('active');
+  });
+
+  it('keeps hidden Rangers secret', async () => {
+    const mine = (await getDoc(doc(alice.fs, 'games', gameId, 'secret', alice.auth.currentUser!.uid))).data() as SecretDoc;
+    expect(mine.rangerIds).toHaveLength(2);
+    await expect(getDoc(doc(bob.fs, 'games', gameId, 'secret', alice.auth.currentUser!.uid))).rejects.toThrow(/permission|false for 'get'/i);
+    await expect(getDoc(doc(alice.fs, 'games', gameId, 'private', 'state'))).rejects.toThrow(/permission|false for 'get'/i);
+    const pub = decodeState((await game(bob, gameId)).state);
+    expect(pub.pieces.some((p) => p.ranger)).toBe(false);
+    expect(withSecrets(pub, mine).pieces.filter((p) => p.ranger)).toHaveLength(2);
+  });
+
+  it('accepts legal moves in turn and rejects the rest', async () => {
+    const red = aliceSide === 'red' ? alice : bob;
+    const green = aliceSide === 'red' ? bob : alice;
+    let g = await game(red, gameId);
+    const s = decodeState(g.state);
+    const m = movesForPiece(s, s.board[parseTile('a1')]!).find((x) => tileName(x.to) === 'a3')!;
+    await expect(green.call('play', { gameId, version: g.version, action: { type: 'move', key: moveKey(m) } })).rejects.toThrow(/not-your-turn/);
+    await red.call('play', { gameId, version: g.version, action: { type: 'move', key: moveKey(m) } });
+    await expect(red.call('play', { gameId, version: g.version, action: { type: 'move', key: moveKey(m) } })).rejects.toThrow(/stale/);
+    g = await game(red, gameId);
+    expect(decodeState(g.state).turn).toBe('green');
+    await expect(
+      red.call('play', { gameId, version: g.version, action: { type: 'move', key: { ...moveKey(m), to: parseTile('a9') } } }),
+    ).rejects.toThrow(/not-your-turn|illegal/);
+  });
+
+  it('updates ratings when a rated game ends', async () => {
+    const g = await game(bob, gameId);
+    await bob.call('play', { gameId, version: g.version, action: { type: 'resign' } });
+    const done = await game(alice, gameId);
+    expect(done.status).toBe('finished');
+    const a = (await getDoc(doc(alice.fs, 'users', alice.auth.currentUser!.uid))).data()!;
+    expect(a.games).toBe(1);
+    expect(a.wins).toBe(1);
+    expect(a.rating).toBeGreaterThan(1500);
+  });
+
+  it('pairs two new players through automatch, but not far-apart ratings at once', async () => {
+    // alice won and bob lost the rated game above: their ratings are now > 50 apart.
+    expect((await alice.call<{ queued?: boolean }>('findMatch', { preset: 'm5' })).queued).toBe(true);
+    expect((await bob.call<{ queued?: boolean }>('findMatch', { preset: 'm5' })).queued).toBe(true);
+    await alice.call('cancelMatch', {});
+    await bob.call('cancelMatch', {});
+
+    const carol = client('carol');
+    const dave = client('dave');
+    await createUserWithEmailAndPassword(carol.auth, `carol${stamp}@test.dev`, 'secret123');
+    await createUserWithEmailAndPassword(dave.auth, `dave${stamp}@test.dev`, 'secret123');
+    await carol.call('setUsername', { username: `carol${stamp}` });
+    await dave.call('setUsername', { username: `dave${stamp}` });
+    const first = await carol.call<{ queued?: boolean; gameId?: string }>('findMatch', { preset: 'm5' });
+    expect(first.queued).toBe(true);
+    const second = await dave.call<{ gameId?: string }>('findMatch', { preset: 'm5' });
+    expect(second.gameId).toBeTruthy();
+    const again = await carol.call<{ gameId?: string }>('findMatch', { preset: 'm5' });
+    expect(again.gameId).toBe(second.gameId);
+    expect((await game(carol, second.gameId!)).status).toBe('setup');
+  });
+});

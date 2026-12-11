@@ -148,3 +148,55 @@ select { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid 
 .sac-panel { display: flex; flex-direction: column; gap: 8px; border: 3px solid #ff9f0a; }
 .sac-panel > button { width: 100%; }
 .hint.charge-now { color: #b35c00; font-weight: 700; }
+
+/* ---------- online ---------- */
+.online-btn { background: #2f7de1; border-color: #1f5fb0; color: #fff; }
+.online-btn:hover:not(:disabled) { background: #4a90ea !important; }
+.online-page { max-width: 640px; margin: 0 auto; padding: 24px 16px; color: #fbeed2; }
+.online-page.loading { text-align: center; font-size: 2rem; padding-top: 30vh; }
+.card { background: var(--panel); color: var(--ink); border-radius: 16px; padding: 16px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 10px; }
+.card h2, .card h3 { margin: 0; }
+.card label { display: flex; flex-direction: column; gap: 4px; font-size: 0.9rem; }
+.card label.check { flex-direction: row; align-items: center; }
+.card input[type='email'], .card input[type='password'], .card input:not([type]), .invite input { font: inherit; font-size: 16px; padding: 10px; border-radius: 10px; border: 1px solid #c9b48a; background: #fffaf0; }
+.auth form { display: flex; flex-direction: column; gap: 10px; }
+.auth .tabs { display: flex; gap: 6px; }
+.auth .tabs button { flex: 1; }
+.auth .tabs button.on { background: var(--accent); font-weight: 700; }
+.google { display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600; }
+.google .g { font-weight: 800; color: #4285f4; }
+.or { text-align: center; color: var(--muted); font-size: 0.85rem; }
+.ok { color: #1d7a36; font-weight: 600; }
+.back { align-self: flex-start; color: inherit; padding-left: 0; }
+.online-page > .back, .lobby > .back { color: #fbeed2; }
+.lobby .profile { flex-direction: row; align-items: center; justify-content: space-between; }
+.uname { font-size: 1.3rem; font-weight: 800; }
+.big-rating { font-size: 2rem; font-weight: 800; text-align: center; line-height: 1; }
+.big-rating small { display: block; font-size: 0.7rem; color: var(--muted); font-weight: 600; }
+.searching { display: flex; align-items: center; gap: 10px; }
+.spinner { width: 18px; height: 18px; border-radius: 50%; border: 3px solid #d9cdb0; border-top-color: var(--accent); animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.game-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.game-list li { display: grid; grid-template-columns: 12px 1fr auto auto; gap: 8px; align-items: center; font-size: 0.9rem; }
+.dot-side { width: 10px; height: 10px; border-radius: 50%; }
+.dot-side.red { background: var(--red); }
+.dot-side.green { background: var(--green); }
+.gname { font-weight: 600; }
+.online-top { width: 100%; max-width: min(720px, calc((100vh - 70px) * 0.9)); display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
+.board-wrap { flex-direction: column; align-items: center; }
+.players { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.player { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 6px; background: #00000040; border-radius: 12px; padding: 6px 10px; border: 2px solid transparent; }
+.player.red { border-left: 6px solid var(--red); }
+.player.green { border-left: 6px solid var(--green); }
+.player.active { border-color: var(--accent); }
+.pname { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prating { color: #e7cf9f; font-size: 0.85rem; }
+.pdelta.up { color: #7ee08f; font-weight: 700; }
+.pdelta.down { color: #ff8a80; font-weight: 700; }
+.clock { grid-column: 1 / -1; font-family: ui-monospace, Menlo, monospace; font-size: 1.4rem; font-weight: 800; }
+.clock.low { color: #ff6b5e; }
+.invite { background: var(--panel); color: var(--ink); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+.invite-row { display: flex; gap: 6px; }
+.invite-row input { flex: 1; min-width: 0; }
+.error-bar { background: #b3261e; color: #fff; text-align: center; padding: 6px; font-weight: 600; }
+.online-top + .board { max-width: min(720px, calc((100vh - 160px) * 0.9)); }

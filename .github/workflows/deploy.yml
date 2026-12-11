@@ -6,7 +6,7 @@ on:
   pull_request:
 
 jobs:
-  build:
+  test-and-deploy:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -14,31 +14,43 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
-      - run: npm test
-      - run: npm run build
-      - uses: actions/upload-artifact@v5
+          cache-dependency-path: |
+            package-lock.json
+            functions/package-lock.json
+      - uses: actions/setup-java@v5
         with:
-          name: dist
-          path: dist
+          distribution: temurin
+          java-version: 21
 
-  deploy:
-    # Deploys only from main, and only once the Firebase key is stored in the repo secrets.
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: build
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/download-artifact@v5
-        with:
-          name: dist
-          path: dist
+      - run: npm ci
+      - run: npm ci --prefix functions
+
+      - name: Rules engine and game service tests
+        run: npm test
+      - name: Build web app
+        run: npm run build
+      - name: Build Cloud Functions
+        run: npm run build:functions
+      - name: Online play tests (Firebase emulators)
+        run: npx --yes firebase-tools@14 emulators:exec --project demo-cota --only auth,firestore,functions "npx vitest run -c vitest.emulator.config.ts"
+
       - name: Check for Firebase key
         id: key
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: echo "present=$([ -n "$KEY" ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
-      - name: Deploy to Firebase Hosting
+
+      # Server first: the site is only updated once its backend is live.
+      - name: Deploy Firestore rules, indexes and Cloud Functions
+        if: steps.key.outputs.present == 'yes'
+        env:
+          KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          printf '%s' "$KEY" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          npx --yes firebase-tools@14 deploy --only firestore,functions --project co-ta-65320 --non-interactive --force
+      - name: Deploy web app
         if: steps.key.outputs.present == 'yes'
         env:
           KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}

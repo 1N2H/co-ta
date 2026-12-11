@@ -1,15 +1,12 @@
-import { firebaseConfig, onProductionHost } from './config';
+import { onProductionHost } from './config';
 
 /** Start Firebase Analytics on the production site only; loaded lazily to keep the game bundle small. */
 export async function startAnalytics() {
   if (!onProductionHost()) return;
   try {
-    const [{ initializeApp }, { getAnalytics, isSupported }] = await Promise.all([
-      import('firebase/app'),
-      import('firebase/analytics'),
-    ]);
+    const [{ getAnalytics, isSupported }, { firebaseApp }] = await Promise.all([import('firebase/analytics'), import('./client')]);
     if (!(await isSupported())) return;
-    getAnalytics(initializeApp(firebaseConfig));
+    getAnalytics(firebaseApp());
   } catch {
     // Analytics is optional; never break the game because of it.
   }

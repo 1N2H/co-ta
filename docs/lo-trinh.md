@@ -4,9 +4,9 @@ Tài liệu yêu cầu (req) rất lớn, gần bằng một nền tảng như c
 
 | Giai đoạn | Nội dung | Firebase |
 |---|---|---|
-| **1. Bàn cờ & luật** *(đang ở đây)* | Bộ luật đầy đủ, chơi 2 người cùng máy, chơi với máy (AI đơn giản), xoay bàn, đi lại, biên bản ván cờ, 2 bộ icon, tiếng Việt/Anh. | Hosting |
-| 1b. Hoàn thiện luật | Hiến tế, HURRAH bằng micro, hiệu ứng và âm thanh, sửa theo câu trả lời của tác giả. | Hosting |
-| **2. Tài khoản & online** | Đăng ký/đăng nhập (Email, Google, Facebook, Apple), tên người dùng, ghép trận tự động, thách đấu, đồng hồ (Bullet…Deliberate, theo lượt), xếp hạng Glicko, server kiểm tra nước đi. | Auth, Firestore, Cloud Functions (gói Blaze) |
+| **1. Bàn cờ & luật** ✅ | Bộ luật đầy đủ, chơi 2 người cùng máy, chơi với máy (AI đơn giản), xoay bàn, đi lại, biên bản ván cờ, 2 bộ icon, tiếng Việt/Anh. | Hosting |
+| 1b. Hoàn thiện luật ✅ | Hiến tế, HURRAH bằng micro, hiệu ứng và âm thanh, sửa theo câu trả lời của tác giả. | Hosting |
+| **2. Tài khoản & online** *(đang làm — bản đầu đã xong)* | Đăng ký/đăng nhập (Email, Google, Facebook, Apple), tên người dùng, ghép trận tự động, thách đấu, đồng hồ (Bullet…Deliberate, theo lượt), xếp hạng Glicko, server kiểm tra nước đi. | Auth, Firestore, Cloud Functions (gói Blaze) |
 | 3. Hồ sơ & lịch sử | Hồ sơ, xem lại ván, thống kê, biểu đồ rating, khai cuộc. | Firestore, Storage |
 | 4. Hướng dẫn | Tutorial có hoạt cảnh, chatbot trả lời câu hỏi đơn giản, form gửi câu hỏi. | |
 | 5. Gói trả phí | Silver/Pearl/Gold, cửa hàng vật phẩm, ghi đè giao diện trong trận ("overrule"). Web dùng Stripe; app iOS/Android bắt buộc dùng thanh toán của Apple/Google. | Stripe extension |

@@ -1,11 +1,16 @@
-import { useState } from 'react';
+import { Suspense, lazy, useState } from 'react';
 import { Game, type GameConfig } from './ui/Game';
 import { Rules } from './ui/Rules';
 import { strings, type Lang } from './ui/i18n';
 import { IconDefs, PieceSvg, type IconSet, type IconSets } from './ui/PieceSvg';
 import type { Side } from './engine';
 
-type Screen = { kind: 'menu' } | { kind: 'rules' } | { kind: 'game'; config: GameConfig; key: number };
+type Screen = { kind: 'menu' } | { kind: 'rules' } | { kind: 'online' } | { kind: 'game'; config: GameConfig; key: number };
+
+const Online = lazy(() => import('./ui/online/Online'));
+
+/** Invite links look like https://…/?game=<id> */
+const inviteId = () => new URLSearchParams(location.search).get('game');
 
 const load = <T,>(k: string, d: T): T => {
   try {
@@ -17,7 +22,8 @@ const load = <T,>(k: string, d: T): T => {
 };
 
 export default function App() {
-  const [screen, setScreen] = useState<Screen>({ kind: 'menu' });
+  const [joinId, setJoinId] = useState<string | null>(inviteId);
+  const [screen, setScreen] = useState<Screen>(() => (inviteId() ? { kind: 'online' } : { kind: 'menu' }));
   const [lang, setLangState] = useState<Lang>(() => load('cota.lang', 'vi'));
   const [iconSets, setIconSetsState] = useState<IconSets>(() => {
     const old = load<IconSet>('cota.icons', 'vn');
@@ -47,6 +53,25 @@ export default function App() {
 
   if (screen.kind === 'game')
     return <Game key={screen.key} config={screen.config} lang={lang} iconSets={iconSets} onExit={() => setScreen({ kind: 'menu' })} />;
+  if (screen.kind === 'online')
+    return (
+      <Suspense fallback={<div className="online-page loading">…</div>}>
+        <Online
+          lang={lang}
+          iconSets={iconSets}
+          joinId={joinId}
+          onJoined={() => {
+            setJoinId(null);
+            history.replaceState(null, '', location.pathname);
+          }}
+          onExit={() => {
+            setJoinId(null);
+            history.replaceState(null, '', location.pathname);
+            setScreen({ kind: 'menu' });
+          }}
+        />
+      </Suspense>
+    );
   if (screen.kind === 'rules') return <Rules lang={lang} iconSet={iconSets.red} onBack={() => setScreen({ kind: 'menu' })} />;
 
   const start = (config: GameConfig) => setScreen({ kind: 'game', config, key: Date.now() });
@@ -65,6 +90,9 @@ export default function App() {
       <p className="subtitle">{t.subtitle}</p>
 
       <div className="menu-buttons">
+        <button className="primary big online-btn" onClick={() => setScreen({ kind: 'online' })}>
+          🌐 {lang === 'vi' ? 'Chơi online' : 'Play online'}
+        </button>
         <button className="primary big" onClick={() => start({ mode: 'pvp', humanSide: 'red', level })}>
           {t.passPlay}
         </button>

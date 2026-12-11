@@ -1,0 +1,168 @@
+// Shared between the web client and Cloud Functions: how online games are stored
+// and how a player's action is described on the wire.
+
+import type { GameResult, GameState, Move, PieceType, Placement, Side } from '../engine';
+
+// ---------------------------------------------------------------------------
+// Time controls (requirement doc §7A2). Regular tier: whole match 5–15 min
+// (Quick, Normal) or per turn 15 / 30 s (Swift, Typical). Higher tiers later.
+// ---------------------------------------------------------------------------
+
+export type ClockConfig = { kind: 'match'; minutes: number; increment: number } | { kind: 'turn'; seconds: number };
+
+export interface ClockPreset {
+  id: string;
+  clock: ClockConfig;
+}
+
+export const CLOCK_PRESETS: ClockPreset[] = [
+  { id: 'm5', clock: { kind: 'match', minutes: 5, increment: 0 } },
+  { id: 'm10', clock: { kind: 'match', minutes: 10, increment: 0 } },
+  { id: 'm15', clock: { kind: 'match', minutes: 15, increment: 0 } },
+  { id: 't15', clock: { kind: 'turn', seconds: 15 } },
+  { id: 't30', clock: { kind: 'turn', seconds: 30 } },
+];
+
+export const presetById = (id: string) => CLOCK_PRESETS.find((p) => p.id === id);
+
+export interface ClockState {
+  config: ClockConfig;
+  /** Milliseconds left per side (whole-match clocks). */
+  remaining: Record<Side, number>;
+  /** Server time (ms) when the current decision started. */
+  turnStartedAt: number;
+}
+
+// ---------------------------------------------------------------------------
+// Actions a player sends to the server
+// ---------------------------------------------------------------------------
+
+/** Identifies one legal move without trusting anything else the client sends. */
+export interface MoveKey {
+  kind: Move['kind'];
+  piece: number;
+  to: number;
+  charge: 0 | 1 | 3;
+  reveal: boolean;
+  swapWith?: number;
+  express?: { piece: number; to: number };
+}
+
+export type Action =
+  | { type: 'move'; key: MoveKey; morph?: PieceType }
+  | { type: 'skip' }
+  | { type: 'resign' }
+  | { type: 'forfeit'; charge: 1 | 3 }
+  | { type: 'sacStart'; ids: number[] }
+  | { type: 'sacPieces'; ids: number[] }
+  | { type: 'sacTiles'; tiles: number[] }
+  | { type: 'sacComplete'; placements: Placement[] }
+  | { type: 'claimTimeout' };
+
+export const moveKey = (m: Move): MoveKey => ({
+  kind: m.kind,
+  piece: m.piece,
+  to: m.to,
+  charge: m.charge,
+  reveal: m.reveal,
+  ...(m.swapWith !== undefined ? { swapWith: m.swapWith } : {}),
+  ...(m.express ? { express: { piece: m.express.piece, to: m.express.to } } : {}),
+});
+
+export function sameKey(a: MoveKey, b: MoveKey): boolean {
+  return (
+    a.kind === b.kind &&
+    a.piece === b.piece &&
+    a.to === b.to &&
+    a.charge === b.charge &&
+    a.reveal === b.reveal &&
+    (a.swapWith ?? -1) === (b.swapWith ?? -1) &&
+    (a.express?.piece ?? -1) === (b.express?.piece ?? -1) &&
+    (a.express?.to ?? -1) === (b.express?.to ?? -1)
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Stored documents
+// ---------------------------------------------------------------------------
+
+export interface PlayerInfo {
+  uid: string;
+  name: string;
+  rating: number;
+}
+
+export type GameStatus = 'waiting' | 'setup' | 'active' | 'finished';
+
+/** games/{id}: readable by everyone signed in. Hidden Rangers are masked. */
+export interface PublicGame {
+  status: GameStatus;
+  players: Partial<Record<Side, PlayerInfo>>;
+  /** uids for security rules and queries */
+  uids: string[];
+  /** Sides that have chosen their Rangers. */
+  ready: Side[];
+  rated: boolean;
+  clock: ClockState;
+  /** JSON of the masked GameState (Firestore cannot store nested arrays). */
+  state: string;
+  /** Incremented on every accepted action; clients send it back to avoid double submits. */
+  version: number;
+  result: GameResult | null;
+  /** Rating change per side once a rated game ends. */
+  ratingDelta?: Partial<Record<Side, number>>;
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** games/{id}/private/state: server only. */
+export interface PrivateGame {
+  state: string;
+  rangers: Partial<Record<Side, number[]>>;
+}
+
+/** games/{id}/secret/{uid}: only that player can read it. */
+export interface SecretDoc {
+  side: Side;
+  /** Piece ids of this player's hidden Rangers. */
+  rangerIds: number[];
+}
+
+export interface UserProfile {
+  username: string;
+  usernameLower: string;
+  rating: number;
+  rd: number;
+  vol: number;
+  games: number;
+  wins: number;
+  losses: number;
+  draws: number;
+  createdAt: number;
+}
+
+export const NEW_PLAYER = { rating: 1500, rd: 350, vol: 0.06 };
+
+export const USERNAME_RE = /^[A-Za-z0-9_.]{3,20}$/;
+
+// ---------------------------------------------------------------------------
+// Hidden information
+// ---------------------------------------------------------------------------
+
+/** What everybody may see: unrevealed Rangers on the board or dais look like Troops. */
+export function publicView(s: GameState): GameState {
+  return {
+    ...s,
+    pieces: s.pieces.map((p) => (p.ranger && !p.revealed && p.zone !== 'dead' ? { ...p, ranger: false } : p)),
+  };
+}
+
+/** Client side: put this player's own secret Rangers back into the public state. */
+export function withSecrets(s: GameState, secret: SecretDoc | null): GameState {
+  if (!secret) return s;
+  const ids = new Set(secret.rangerIds);
+  return { ...s, pieces: s.pieces.map((p) => (ids.has(p.id) && p.side === secret.side && !p.revealed ? { ...p, ranger: true } : p)) };
+}
+
+export const encodeState = (s: GameState) => JSON.stringify(s);
+export const decodeState = (json: string) => JSON.parse(json) as GameState;

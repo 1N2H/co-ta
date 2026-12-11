@@ -9,6 +9,11 @@
 | `src/engine/` | Bộ luật thuần TypeScript, không phụ thuộc giao diện: bàn cờ, sinh nước đi, áp dụng nước đi, ký hiệu ván cờ, AI. Dùng chung cho web, AI, và sau này cho server chống gian lận khi chơi online. |
 | `src/ui/` | Giao diện React: bàn cờ SVG, hậu cứ, biên bản, hộp thoại. |
 | `public/pieces/` | Icon quân cờ (bộ Việt Nam và Quốc tế), tách tạm từ ảnh thiết kế. |
+| `src/online/` | Giao thức ván online, dịch vụ ván cờ thuần (kiểm tra nước đi, đồng hồ, Biệt kích bí mật), rating Glicko-2. |
+| `src/ui/online/` | Đăng nhập, chọn tên, sảnh chờ, ván online. |
+| `functions/` | Cloud Functions: lớp Firestore mỏng bọc `src/online/server.ts`. |
+| `firestore.rules` | Người chơi chỉ đọc; mọi thay đổi đi qua Cloud Functions. |
+| `scripts/*.itest.ts` | Test chơi online qua Firebase emulators. |
 | `docs/` | Câu hỏi về luật cần tác giả xác nhận, lộ trình. |
 
 ## Lệnh
@@ -18,8 +23,13 @@ npm install
 npm run dev      # chạy thử tại máy
 npm test         # chạy test bộ luật
 npm run build    # build ra thư mục dist/
+npm run build:functions   # build Cloud Functions
+# test online qua giả lập Firebase (cần Java):
+npx firebase-tools emulators:exec --project demo-cota --only auth,firestore,functions "npx vitest run -c vitest.emulator.config.ts"
+# chạy app với giả lập: (cửa sổ 1) npx firebase-tools emulators:start --project demo-cota
+#                       (cửa sổ 2) VITE_EMULATORS=1 npm run dev
 ```
 
 ## Deploy
 
-Mỗi lần push lên `main`, GitHub Actions sẽ chạy test, build, rồi deploy lên Firebase Hosting (project `co-ta-65320`). Bước deploy chỉ chạy khi repo có secret `FIREBASE_SERVICE_ACCOUNT`.
+Mỗi lần push lên `main`, GitHub Actions chạy test (kể cả test online trên giả lập), build, deploy Firestore rules + Cloud Functions, rồi mới deploy web lên Firebase Hosting (project `co-ta-65320`). Bước deploy chỉ chạy khi repo có secret `FIREBASE_SERVICE_ACCOUNT`.
