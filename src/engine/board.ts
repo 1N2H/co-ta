@@ -1,4 +1,4 @@
-import type { GameState, Piece, PieceType, Side } from './types';
+import type { GameState, Piece, PieceType, Side, Variant } from './types';
 
 export const COLS = 9;
 export const ROWS = 10;
@@ -84,14 +84,20 @@ const GUN_COLS = [1, 7];
 export interface SetupOptions {
   /** Columns (0..8) of the two Troops that are secretly Rangers, per side. */
   rangers?: Record<Side, number[]>;
+  variant?: Variant;
 }
+
+/** Pieces left out of the beginner variant. */
+export const BEGINNER_OMITS: PieceType[] = ['S', 'B', 'P', 'K'];
 
 export function initialState(opts: SetupOptions = {}): GameState {
   const pieces: Piece[] = [];
   const board: (number | null)[] = new Array(TILES).fill(null);
-  const rangers = opts.rangers ?? { red: [3, 5], green: [3, 5] };
+  const beginner = opts.variant === 'beginner';
+  const rangers = beginner ? { red: [], green: [] } : (opts.rangers ?? { red: [3, 5], green: [3, 5] });
 
   const add = (type: PieceType, side: Side, pos: number | null, ranger = false) => {
+    if (beginner && BEGINNER_OMITS.includes(type)) return;
     const p: Piece = {
       id: pieces.length,
       type,
@@ -129,6 +135,7 @@ export function initialState(opts: SetupOptions = {}): GameState {
     result: null,
     history: [],
     pending: null,
+    ...(beginner ? { variant: 'beginner' as const } : {}),
   };
 }
 

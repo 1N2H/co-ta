@@ -5,7 +5,7 @@ import type { GameState, HistoryEntry, Side } from './types';
 
 /** Columns of each side's Rangers, read from any state of the game (piece ids never change). */
 export function rangersOf(s: GameState): Record<Side, number[]> {
-  const start = initialState();
+  const start = initialState({ variant: s.variant });
   const out: Record<Side, number[]> = { red: [], green: [] };
   for (const p of s.pieces) {
     if (!p.ranger) continue;
@@ -33,7 +33,7 @@ export function replayEntry(s: GameState, h: HistoryEntry): GameState {
  * counters of a replay can differ slightly; the pieces are exact.
  */
 export function replayStates(final: GameState): GameState[] {
-  let s = initialState({ rangers: rangersOf(final) });
+  let s = initialState({ rangers: rangersOf(final), variant: final.variant });
   const out = [s];
   for (const h of final.history) {
     s = replayEntry(s, h);

@@ -527,3 +527,26 @@ describe('replay', () => {
     expect(again.board).toEqual(st.board);
   });
 });
+
+describe('beginner variant', () => {
+  it('has no Spy, Band, Pigeon, Kite or Rangers, and no sacrifice', () => {
+    const s = initialState({ variant: 'beginner', rangers: { red: [0, 2], green: [0, 2] } });
+    expect(s.variant).toBe('beginner');
+    expect(s.pieces.some((p) => ['S', 'B', 'P', 'K'].includes(p.type))).toBe(false);
+    expect(s.pieces.some((p) => p.ranger)).toBe(false);
+    expect(s.pieces.every((p, i) => p.id === i && (p.pos === null || s.board[p.pos] === i))).toBe(true);
+    expect(s.pieces.filter((p) => p.side === 'red')).toHaveLength(17);
+    expect(s.board[parseTile('c1')]).toBeNull();
+    expect(legalMoves(s).length).toBeGreaterThan(15);
+    expect(sacrificeEligible(s, 'red')).toBe(false);
+  });
+
+  it('replays beginner games', () => {
+    let s = initialState({ variant: 'beginner' });
+    for (let i = 0; i < 40 && !s.result; i++) {
+      const ms = legalMoves(s).filter((m) => m.kind !== 'skip');
+      s = applyMove(s, ms[(i * 7) % ms.length]).state;
+    }
+    expect(replayStates(s).at(-1)!.board).toEqual(s.board);
+  });
+});

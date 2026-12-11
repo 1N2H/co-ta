@@ -304,8 +304,8 @@ export const LESSONS: Lesson[] = [
     id: 'done',
     title: { vi: 'Bạn đã sẵn sàng!', en: 'You are ready!' },
     text: {
-      vi: 'Vậy là xong phần cơ bản. Hãy chơi thử với máy hoặc với bạn bè. Bạn có thể xem lại hướng dẫn bất cứ lúc nào trong mục Hướng dẫn ở menu chính.',
-      en: 'That’s the basics. Try a game against the computer or a friend. You can return to this tutorial any time from Help in the main menu.',
+      vi: 'Vậy là xong phần cơ bản. Mới chơi lần đầu? Hãy chọn chế độ Nhập môn ở menu chính: ít quân hơn, luật đơn giản hơn. Rồi chơi thử với máy hoặc với bạn bè. Bạn có thể xem lại hướng dẫn bất cứ lúc nào trong mục Hướng dẫn.',
+      en: 'That’s the basics. New to Cota? Pick Beginner mode in the main menu: fewer pieces, simpler rules. Then try the computer or a friend. You can return to this tutorial any time from Help.',
     },
     pieces: 'full',
   },

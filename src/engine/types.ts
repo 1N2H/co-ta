@@ -132,4 +132,8 @@ export interface GameState {
   history: HistoryEntry[];
   /** Sacrifice awaiting choices; no normal moves are legal meanwhile. */
   pending: PendingSacrifice | null;
+  /** 'beginner': no Spy, Band, Pigeon or Kite, and no Rangers (hence no sacrifice). */
+  variant?: Variant;
 }
+
+export type Variant = 'standard' | 'beginner';

@@ -3,7 +3,7 @@ import { Game, type GameConfig } from './ui/Game';
 import { Rules } from './ui/Rules';
 import { strings, type Lang } from './ui/i18n';
 import { IconDefs, PieceSvg, type IconSet, type IconSets } from './ui/PieceSvg';
-import type { Side } from './engine';
+import type { Side, Variant } from './engine';
 
 type Screen =
   | { kind: 'menu' }
@@ -52,6 +52,7 @@ export default function App() {
   });
   const [humanSide, setHumanSide] = useState<Side>('red');
   const [level, setLevel] = useState<'easy' | 'normal'>('normal');
+  const [variant, setVariant] = useState<Variant>(() => load<Variant>('cota.variant', 'standard'));
   const t = strings(lang);
 
   const setLang = (l: Lang) => {
@@ -131,11 +132,11 @@ export default function App() {
             🌐 {lang === 'vi' ? 'Chơi online' : 'Play online'}
           </button>
         )}
-        <button className="primary big" onClick={() => start({ mode: 'pvp', humanSide: 'red', level })}>
+        <button className="primary big" onClick={() => start({ mode: 'pvp', humanSide: 'red', level, variant })}>
           {t.passPlay}
         </button>
         <div className="bot-row">
-          <button className="primary big" onClick={() => start({ mode: 'bot', humanSide, level })}>
+          <button className="primary big" onClick={() => start({ mode: 'bot', humanSide, level, variant })}>
             {t.vsBot}
           </button>
           <div className="opts">
@@ -155,6 +156,31 @@ export default function App() {
             </label>
           </div>
         </div>
+        <label className="variant">
+          {lang === 'vi' ? 'Chế độ' : 'Mode'}
+          <select
+            value={variant}
+            onChange={(e) => {
+              const v = e.target.value as Variant;
+              setVariant(v);
+              try {
+                localStorage.setItem('cota.variant', JSON.stringify(v));
+              } catch {
+                /* storage unavailable */
+              }
+            }}
+          >
+            <option value="standard">{lang === 'vi' ? 'Tiêu chuẩn (đầy đủ luật)' : 'Standard (full rules)'}</option>
+            <option value="beginner">{lang === 'vi' ? 'Nhập môn (ít quân, luật đơn giản)' : 'Beginner (fewer pieces, simpler rules)'}</option>
+          </select>
+        </label>
+        {variant === 'beginner' && (
+          <p className="variant-hint">
+            {lang === 'vi'
+              ? 'Không có Diều, Gián điệp, Quân nhạc, Bồ câu và Biệt kích — hợp cho người mới, nhất là người đã biết cờ tướng.'
+              : 'No Kite, Spy, Band, Pigeon or Rangers — ideal for newcomers, especially xiangqi players.'}
+          </p>
+        )}
         <button className="big" onClick={() => setScreen({ kind: 'help' })}>
           ❓ {lang === 'vi' ? 'Hướng dẫn' : 'Help'}
         </button>

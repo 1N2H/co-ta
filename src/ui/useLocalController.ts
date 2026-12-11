@@ -15,6 +15,7 @@ import {
   type BotLevel,
   type GameState,
   type Side,
+  type Variant,
 } from '../engine';
 import { randomRangerCols, type Controller, type CtrlPhase } from './controller';
 
@@ -22,14 +23,17 @@ export interface GameConfig {
   mode: 'pvp' | 'bot';
   humanSide: Side;
   level: BotLevel;
+  variant?: Variant;
 }
 
 /** A game played on this device: two people sharing it, or one person against the computer. */
 export function useLocalController(config: GameConfig, thinkingLabel: string): Controller {
   const botSide = config.mode === 'bot' ? other(config.humanSide) : null;
   const [rangers, setRangers] = useState<Record<Side, number[]>>({ red: [], green: [] });
-  const [phase, setPhase] = useState<CtrlPhase>({ kind: 'setup', side: config.mode === 'bot' ? config.humanSide : 'red' });
-  const [game, setGame] = useState<GameState>(() => initialState());
+  const beginner = config.variant === 'beginner';
+  // Beginner games have no Rangers, so there is nothing to set up.
+  const [phase, setPhase] = useState<CtrlPhase>(beginner ? { kind: 'play' } : { kind: 'setup', side: config.mode === 'bot' ? config.humanSide : 'red' });
+  const [game, setGame] = useState<GameState>(() => initialState({ variant: config.variant }));
   const [past, setPast] = useState<GameState[]>([]);
   const [lastExtra, setLastExtra] = useState<number | undefined>(undefined);
 
