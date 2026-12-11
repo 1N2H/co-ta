@@ -19,6 +19,8 @@ interface Props {
   marked?: Set<number>;
   /** Semi-transparent pieces drawn on tiles (sacrifice placements). */
   ghosts?: { tile: number; look: PieceLook }[];
+  /** Tutorial: darken everything except these tiles. */
+  spotlight?: number[];
   onTileClick: (tile: number) => void;
 }
 
@@ -34,7 +36,7 @@ export function tileXY(t: number, flipped: boolean): [number, number] {
   return [M + x + 0.5, M + y + 0.5];
 }
 
-export function Board({ state, analysis, sets, flipped, selectedTile, targets, lastMove, secretSide, setupPick, marked, ghosts, onTileClick }: Props) {
+export function Board({ state, analysis, sets, flipped, selectedTile, targets, lastMove, secretSide, setupPick, marked, ghosts, spotlight, onTileClick }: Props) {
   const xy = (t: number) => tileXY(t, flipped);
   const lineColor = '#f1d34a';
   // River sits between ranks 5 and 6 (centre line is the same when flipped).
@@ -183,6 +185,18 @@ export function Board({ state, analysis, sets, flipped, selectedTile, targets, l
           </g>
         );
       })}
+      {spotlight && spotlight.length > 0 && (
+        <g className="spotlight" pointerEvents="none">
+          <mask id="spot-mask" maskUnits="userSpaceOnUse" x={0} y={0} width={W} height={H}>
+            <rect x={0} y={0} width={W} height={H} fill="#fff" />
+            {spotlight.map((t) => {
+              const [x, y] = xy(t);
+              return <rect key={t} x={x - 0.5} y={y - 0.5} width={1} height={1} rx={0.18} fill="#000" />;
+            })}
+          </mask>
+          <rect x={0} y={0} width={W} height={H} fill="#000" opacity={0.6} mask="url(#spot-mask)" />
+        </g>
+      )}
       {marks}
       {/* Click layer */}
       {Array.from({ length: COLS * ROWS }, (_, t) => {

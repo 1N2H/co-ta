@@ -43,6 +43,13 @@ describe('online play through the emulators', () => {
     await bob.call('setUsername', { username: `bob${stamp}` });
   });
 
+  it('accepts help questions and validates them', async () => {
+    await alice.call('submitInquiry', { text: 'Làm sao để đổi tên người chơi?', email: '', lang: 'vi' });
+    await expect(alice.call('submitInquiry', { text: 'hi' })).rejects.toThrow(/bad-text/);
+    await expect(alice.call('submitInquiry', { text: 'Một câu hỏi đủ dài', email: 'not-an-email' })).rejects.toThrow(/bad-email/);
+    await expect(getDocs(collection(alice.fs, 'inquiries'))).rejects.toThrow(/permission|false for 'list'|No matching allow/i);
+  });
+
   it('creates, joins and sets up a rated game', async () => {
     ({ gameId } = await alice.call<{ gameId: string }>('createGame', { preset: 'm10', rated: true }));
     expect((await game(alice, gameId)).status).toBe('waiting');

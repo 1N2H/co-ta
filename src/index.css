@@ -269,3 +269,33 @@ label.inline { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 8
 }
 .replay-ctrl .play { flex: 2.4; font-size: 0.9rem; }
 .replay-ctrl button { font-weight: 800; }
+
+/* ---------- tutorial & help ---------- */
+.tutorial-body { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 380px); gap: 14px; padding: 0 12px 12px; align-items: start; }
+.lesson { background: var(--panel); color: var(--ink); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px; position: sticky; top: 8px; }
+.lesson h2 { margin: 0; font-size: 1.5rem; line-height: 1.15; }
+.narration { margin: 0; font-size: 1.05rem; line-height: 1.55; }
+.progress { display: flex; flex-wrap: wrap; gap: 4px; }
+.progress button { width: 14px; height: 14px; padding: 0; border-radius: 50%; background: #d9cdb0; border: none; }
+.progress button.done { background: #c9a35a; }
+.progress button.on { background: var(--red); transform: scale(1.25); }
+.lesson-dais { display: flex; gap: 6px; }
+.lesson-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.lesson-nav { display: flex; gap: 8px; }
+.lesson-nav button { flex: 1; padding: 12px; }
+.task { margin: 0; padding: 10px; border-radius: 10px; background: #fff3d6; font-weight: 600; }
+.task.ok { background: #d7f0dc; color: #1d6b33; }
+.task.no { background: #f6d6d3; color: #8f1f18; }
+.help h1 { margin: 6px 0 14px; }
+.chat-log { display: flex; flex-direction: column; gap: 6px; max-height: 320px; overflow: auto; padding: 4px; }
+.bubble { max-width: 85%; padding: 8px 12px; border-radius: 14px; line-height: 1.45; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.bubble.bot { background: #efe4c8; align-self: flex-start; border-bottom-left-radius: 4px; }
+.bubble.me { background: var(--accent); align-self: flex-end; border-bottom-right-radius: 4px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font-size: 0.82rem; padding: 6px 10px; border-radius: 999px; }
+.contact { display: flex; flex-direction: column; gap: 10px; }
+.contact textarea, .contact input { font: inherit; font-size: 16px; padding: 8px; border-radius: 10px; border: 1px solid #c9b48a; background: #fffaf0; }
+@media (max-width: 900px) {
+  .tutorial-body { grid-template-columns: 1fr; }
+  .lesson { position: static; }
+}

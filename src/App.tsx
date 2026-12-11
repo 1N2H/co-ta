@@ -5,7 +5,25 @@ import { strings, type Lang } from './ui/i18n';
 import { IconDefs, PieceSvg, type IconSet, type IconSets } from './ui/PieceSvg';
 import type { Side } from './engine';
 
-type Screen = { kind: 'menu' } | { kind: 'rules' } | { kind: 'online' } | { kind: 'game'; config: GameConfig; key: number };
+type Screen =
+  | { kind: 'menu' }
+  | { kind: 'rules' }
+  | { kind: 'help' }
+  | { kind: 'tutorial' }
+  | { kind: 'online' }
+  | { kind: 'game'; config: GameConfig; key: number };
+
+const Tutorial = lazy(() => import('./ui/tutorial/Tutorial').then((m) => ({ default: m.Tutorial })));
+const HelpPage = lazy(() => import('./ui/help/HelpPage').then((m) => ({ default: m.HelpPage })));
+
+/** The tutorial opens by itself the first time the app runs (requirement doc, Help menu). */
+const firstRun = () => {
+  try {
+    return !localStorage.getItem('cota.tutorialSeen');
+  } catch {
+    return false;
+  }
+};
 
 const Online = lazy(() => import('./ui/online/Online'));
 
@@ -26,7 +44,7 @@ const load = <T,>(k: string, d: T): T => {
 
 export default function App() {
   const [joinId, setJoinId] = useState<string | null>(inviteId);
-  const [screen, setScreen] = useState<Screen>(() => (inviteId() ? { kind: 'online' } : { kind: 'menu' }));
+  const [screen, setScreen] = useState<Screen>(() => (inviteId() ? { kind: 'online' } : firstRun() ? { kind: 'tutorial' } : { kind: 'menu' }));
   const [lang, setLangState] = useState<Lang>(() => load('cota.lang', 'vi'));
   const [iconSets, setIconSetsState] = useState<IconSets>(() => {
     const old = load<IconSet>('cota.icons', 'vn');
@@ -73,6 +91,21 @@ export default function App() {
             setScreen({ kind: 'menu' });
           }}
         />
+      </Suspense>
+    );
+  if (screen.kind === 'tutorial' || screen.kind === 'help')
+    return (
+      <Suspense fallback={<div className="online-page loading">…</div>}>
+        {screen.kind === 'tutorial' ? (
+          <Tutorial lang={lang} iconSets={iconSets} onExit={() => setScreen({ kind: 'menu' })} />
+        ) : (
+          <HelpPage
+            lang={lang}
+            onBack={() => setScreen({ kind: 'menu' })}
+            onTutorial={() => setScreen({ kind: 'tutorial' })}
+            onRules={() => setScreen({ kind: 'rules' })}
+          />
+        )}
       </Suspense>
     );
   if (screen.kind === 'rules') return <Rules lang={lang} iconSet={iconSets.red} onBack={() => setScreen({ kind: 'menu' })} />;
@@ -122,8 +155,8 @@ export default function App() {
             </label>
           </div>
         </div>
-        <button className="big" onClick={() => setScreen({ kind: 'rules' })}>
-          {t.rules}
+        <button className="big" onClick={() => setScreen({ kind: 'help' })}>
+          ❓ {lang === 'vi' ? 'Hướng dẫn' : 'Help'}
         </button>
       </div>
 

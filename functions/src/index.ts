@@ -138,6 +138,28 @@ export const updateProfile = onCall(async (req) =>
 );
 
 // ---------------------------------------------------------------------------
+// Help: questions the FAQ assistant could not answer (signed in or not)
+// ---------------------------------------------------------------------------
+
+export const submitInquiry = onCall(async (req) =>
+  guard(async () => {
+    const text = String(req.data?.text ?? '').trim();
+    const email = String(req.data?.email ?? '').trim();
+    if (text.length < 10 || text.length > 2000) throw new GameError('bad-text');
+    if (email && (email.length > 200 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) throw new GameError('bad-email');
+    await db.collection('inquiries').add({
+      text,
+      email: email || null,
+      uid: req.auth?.uid ?? null,
+      lang: req.data?.lang === 'en' ? 'en' : 'vi',
+      status: 'open',
+      createdAt: Date.now(),
+    });
+    return { ok: true };
+  }),
+);
+
+// ---------------------------------------------------------------------------
 // Creating and joining games
 // ---------------------------------------------------------------------------
 
