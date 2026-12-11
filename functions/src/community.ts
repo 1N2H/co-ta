@@ -53,6 +53,15 @@ async function other(tx: Transaction, me: string, uid: string): Promise<Profile>
   return (await profile(tx, uid)) as Profile;
 }
 
+const blockedRef = (owner: string, other: string) => users.doc(owner).collection('blocked').doc(other);
+
+/** Nobody can befriend, follow, message or challenge across a block (either direction). */
+async function assertNotBlocked(tx: Transaction, me: string, them: string) {
+  const [theyBlocked, iBlocked] = await Promise.all([tx.get(blockedRef(them, me)), tx.get(blockedRef(me, them))]);
+  if (theyBlocked.exists) throw new GameError('blocked');
+  if (iBlocked.exists) throw new GameError('you-blocked');
+}
+
 // ---------------------------------------------------------------------------
 // Friends: add (request + accept), remove, nickname — 1 action a day (Regular)
 // ---------------------------------------------------------------------------
@@ -65,6 +74,7 @@ export const friendRequest = onCall(async (req) =>
       const now = Date.now();
       const mine = (await profile(tx, me)) as Profile;
       const them = await other(tx, me, to);
+      await assertNotBlocked(tx, me, to);
       const [friend, mineReq, theirs, u] = await Promise.all([
         tx.get(users.doc(me).collection('friends').doc(to)),
         tx.get(requests.doc(`${me}_${to}`)),
@@ -157,6 +167,7 @@ export const follow = onCall(async (req) =>
       const now = Date.now();
       const mine = (await profile(tx, me)) as Profile;
       const them = await other(tx, me, uid);
+      if (on) await assertNotBlocked(tx, me, uid);
       const ref = users.doc(me).collection('following').doc(uid);
       const [d, u] = await Promise.all([tx.get(ref), usage(tx, me, now)]);
       if (on === d.exists) throw new GameError(on ? 'already-following' : 'not-following');
@@ -190,6 +201,7 @@ export const sendMessage = onCall(async (req) =>
       const now = Date.now();
       const mine = (await profile(tx, me)) as Profile;
       const them = await other(tx, me, to);
+      await assertNotBlocked(tx, me, to);
       const u = await usage(tx, me, now);
       tx.set(usageRef(me, now), spendChat(u, to, tierOf(mine)));
       tx.set(
@@ -236,6 +248,7 @@ export const challenge = onCall(async (req) =>
     await db.runTransaction(async (tx) => {
       const mine = await profile(tx, me);
       const them = await other(tx, me, to);
+      await assertNotBlocked(tx, me, to);
       const prev = await tx.get(ref);
       if (prev.exists && prev.data()!.status === 'pending') throw new GameError('already-challenged');
       tx.set(ref, { from: me, fromName: mine.username, fromRating: Math.round(mine.rating), to, toName: them.username, preset: presetId, status: 'pending', createdAt: Date.now() });
@@ -375,6 +388,62 @@ export const setRole = onCall(async (req) =>
       if (mine.role !== 'admin') throw new GameError('not-admin');
       await other(tx, me, uid);
       tx.update(users.doc(uid), { role: role === 'mod' || role === 'guide' || role === 'admin' ? role : FieldValue.delete() });
+    });
+    return { ok: true };
+  }),
+);
+
+// ---------------------------------------------------------------------------
+// Blocking — available to every player (app stores require it for apps with
+// chat and comments). Blocking also ends friendship, follows, pending requests
+// and challenges between the two players.
+// ---------------------------------------------------------------------------
+
+export const block = onCall(async (req) =>
+  guard(async () => {
+    const me = uidOf(req);
+    const uid = str(req.data?.uid);
+    const on = req.data?.block !== false;
+    await db.runTransaction(async (tx) => {
+      const them = await other(tx, me, uid);
+      const mine = await profile(tx, me);
+      const ref = blockedRef(me, uid);
+      const [b, f1, fo1, fo2, r1, r2, c1, c2] = await Promise.all([
+        tx.get(ref),
+        tx.get(users.doc(me).collection('friends').doc(uid)),
+        tx.get(users.doc(me).collection('following').doc(uid)),
+        tx.get(users.doc(uid).collection('following').doc(me)),
+        tx.get(requests.doc(`${me}_${uid}`)),
+        tx.get(requests.doc(`${uid}_${me}`)),
+        tx.get(challenges.doc(`${me}_${uid}`)),
+        tx.get(challenges.doc(`${uid}_${me}`)),
+      ]);
+      if (!on) {
+        if (b.exists) tx.delete(ref);
+        return;
+      }
+      if (b.exists) return;
+      tx.set(ref, { uid, name: them.username, since: Date.now() });
+      if (f1.exists) {
+        tx.delete(f1.ref);
+        tx.delete(users.doc(uid).collection('friends').doc(me));
+      }
+      if (fo1.exists) {
+        tx.delete(fo1.ref);
+        tx.delete(users.doc(uid).collection('fans').doc(me));
+        tx.update(users.doc(uid), { fans: FieldValue.increment(-1) });
+        tx.update(users.doc(me), { followingCount: FieldValue.increment(-1) });
+      }
+      if (fo2.exists) {
+        tx.delete(fo2.ref);
+        tx.delete(users.doc(me).collection('fans').doc(uid));
+        tx.update(users.doc(me), { fans: FieldValue.increment(-1) });
+        tx.update(users.doc(uid), { followingCount: FieldValue.increment(-1) });
+      }
+      if (r1.exists) tx.delete(r1.ref);
+      if (r2.exists) tx.delete(r2.ref);
+      for (const c of [c1, c2]) if (c.exists && c.data()!.status === 'pending') tx.update(c.ref, { status: 'declined' });
+      void mine;
     });
     return { ok: true };
   }),

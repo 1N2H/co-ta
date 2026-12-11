@@ -7,7 +7,7 @@ import type { Lang } from '../i18n';
 import { Avatar } from './Avatar';
 import { cErr, type CommunityStrings } from './communityStrings';
 import { errorText, type OnlineStrings } from './strings';
-import { useAllowance, useChats, useFans, useFollowing, useFriends, useRequests, type Chat, type Person } from './useCommunity';
+import { useAllowance, useBlocked, useChats, useFans, useFollowing, useFriends, useRequests, type Chat, type Person } from './useCommunity';
 
 export type CommunityTab = 'friends' | 'chats' | 'news';
 
@@ -52,6 +52,7 @@ function Friends({ uid, c, s, onProfile, setTab, setChatWith }: Props) {
   const friends = useFriends(uid);
   const following = useFollowing(uid);
   const fans = useFans(uid);
+  const blocked = useBlocked(uid);
   const { incoming } = useRequests(uid);
   const left = useAllowance(uid);
   const [err, setErr] = useState<string | null>(null);
@@ -159,6 +160,23 @@ function Friends({ uid, c, s, onProfile, setTab, setChatWith }: Props) {
         </h3>
         {list(fans, 'none')}
       </div>
+      {blocked.length > 0 && (
+        <div className="card">
+          <h3>
+            🚫 {c.blockedList} ({blocked.length})
+          </h3>
+          <ul className="people">
+            {blocked.map((x) => (
+              <li key={x.uid}>
+                <span>{x.name}</span>
+                <button className="small" onClick={() => run(call('block', { uid: x.uid, block: false }))}>
+                  {c.unblock}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </>
   );
 }
@@ -168,7 +186,8 @@ function Friends({ uid, c, s, onProfile, setTab, setChatWith }: Props) {
 // ---------------------------------------------------------------------------
 
 function Chats({ uid, lang, c, setChatWith }: Props) {
-  const chats = useChats(uid);
+  const blocked = new Set(useBlocked(uid).map((b) => b.uid));
+  const chats = useChats(uid).filter((ch) => !ch.members.some((m) => blocked.has(m)));
   const left = useAllowance(uid);
   return (
     <div className="card">
@@ -359,6 +378,7 @@ function ArticleView({ uid, lang, c, s, a, onBack, onProfile }: Props & { a: Art
   const [text, setText] = useState('');
   const [err, setErr] = useState<string | null>(null);
   const left = useAllowance(uid);
+  const blocked = new Set(useBlocked(uid).map((b) => b.uid));
   useEffect(() => {
     const off = onSnapshot(
       query(collection(fb().db, 'news', a.id, 'comments'), orderBy('at', 'asc'), limit(200)),
@@ -412,7 +432,7 @@ function ArticleView({ uid, lang, c, s, a, onBack, onProfile }: Props & { a: Art
         {c.comments} ({comments.length})
       </h3>
       <ul className="comments">
-        {comments.map((m) => (
+        {comments.filter((m) => !blocked.has(m.uid)).map((m) => (
           <li key={m.id}>
             <Avatar id={m.avatar ?? undefined} size={28} />
             <div>

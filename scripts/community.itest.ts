@@ -3,6 +3,7 @@ import { initializeApp } from 'firebase/app';
 import { connectAuthEmulator, createUserWithEmailAndPassword, getAuth } from 'firebase/auth';
 import { collection, connectFirestoreEmulator, doc, getDoc, getDocs, getFirestore, query, where } from 'firebase/firestore';
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/functions';
+import { LIMITS } from '../src/online/community';
 
 const stamp = Date.now() % 100000;
 
@@ -43,7 +44,7 @@ describe('community through the emulators', () => {
     }
   });
 
-  it('friends: request, accept, and one friend action a day', async () => {
+  it('friends: request, accept, nickname', async () => {
     expect(await carol.call('friendRequest', { to: dave.uid() })).toEqual({ requested: true });
     const incoming = await getDocs(query(collection(dave.fs, 'friendRequests'), where('to', '==', dave.uid())));
     expect(incoming.docs.map((d) => d.data().fromName)).toEqual([carol.name]);
@@ -51,16 +52,18 @@ describe('community through the emulators', () => {
     await dave.call('answerFriend', { from: carol.uid(), accept: true });
     expect((await getDoc(doc(carol.fs, 'users', carol.uid(), 'friends', dave.uid()))).exists()).toBe(true);
     expect((await getDoc(doc(dave.fs, 'users', dave.uid(), 'friends', carol.uid()))).exists()).toBe(true);
-    // Carol already used today's friend action.
-    await expect(carol.call('setNickname', { uid: dave.uid(), kind: 'friend', nickname: 'Đại ca' })).rejects.toThrow(/limit-friend/);
+    await carol.call('setNickname', { uid: dave.uid(), kind: 'friend', nickname: 'Đại ca' });
     await dave.call('setNickname', { uid: carol.uid(), kind: 'friend', nickname: 'Cô Ba' });
+    const f = (await getDoc(doc(carol.fs, 'users', carol.uid(), 'friends', dave.uid()))).data()!;
+    expect(f.nickname).toBe('Đại ca');
   });
 
-  it('fans: follow and unfollow, two actions a day', async () => {
+  it('fans: follow and unfollow', async () => {
     await carol.call('follow', { uid: eve.uid() });
     expect((await getDoc(doc(eve.fs, 'users', eve.uid()))).data()!.fans).toBe(1);
     await carol.call('follow', { uid: eve.uid(), follow: false });
-    await expect(carol.call('follow', { uid: eve.uid() })).rejects.toThrow(/limit-fan/);
+    expect((await getDoc(doc(eve.fs, 'users', eve.uid()))).data()!.fans).toBe(0);
+    await expect(carol.call('follow', { uid: eve.uid(), follow: false })).rejects.toThrow(/not-following/);
     await expect(eve.call('follow', { uid: eve.uid() })).rejects.toThrow(/bad-user/);
   });
 
@@ -102,7 +105,7 @@ describe('community through the emulators', () => {
     await expect(getDocs(collection(carol.fs, 'reports'))).rejects.toThrow(denied);
   });
 
-  it('news: staff post, players comment (4 a day) and vote once', async () => {
+  it('news: staff post, players comment (daily limit) and vote once', async () => {
     await expect(carol.call('postNews', { title: 'Xin chào', body: 'Nội dung' })).rejects.toThrow(/not-staff/);
     await setRoleDirect(carol.uid(), 'admin');
     const { id } = await carol.call<{ id: string }>('postNews', {
@@ -111,15 +114,30 @@ describe('community through the emulators', () => {
       section: 'event',
       poll: { question: 'Bạn thích thời gian nào?', options: ['5 phút', '10 phút'] },
     });
-    for (let i = 0; i < 4; i++) await dave.call('commentNews', { newsId: id, text: `Bình luận ${i + 1}` });
+    for (let i = 0; i < LIMITS.regular.comment; i++) await dave.call('commentNews', { newsId: id, text: `Bình luận ${i + 1}` });
     await expect(dave.call('commentNews', { newsId: id, text: 'Thêm một' })).rejects.toThrow(/limit-comment/);
     await dave.call('voteNews', { newsId: id, option: 1 });
     await expect(dave.call('voteNews', { newsId: id, option: 0 })).rejects.toThrow(/already-voted/);
     const n = (await getDoc(doc(eve.fs, 'news', id))).data()!;
-    expect(n.comments).toBe(4);
+    expect(n.comments).toBe(LIMITS.regular.comment);
     expect(n.poll.options[1].votes).toBe(1);
     // Admins appoint guides; others cannot.
     await carol.call('setRole', { uid: eve.uid(), role: 'guide' });
     await expect(dave.call('setRole', { uid: dave.uid(), role: 'admin' })).rejects.toThrow(/not-admin/);
+  });
+
+  it('blocking stops messages, requests and challenges, and ends the friendship', async () => {
+    // carol and dave are friends from the first test
+    await dave.call('block', { uid: carol.uid() });
+    expect((await getDoc(doc(dave.fs, 'users', dave.uid(), 'blocked', carol.uid()))).exists()).toBe(true);
+    expect((await getDoc(doc(carol.fs, 'users', carol.uid(), 'friends', dave.uid()))).exists()).toBe(false);
+    await expect(carol.call('sendMessage', { to: dave.uid(), text: 'Alo?' })).rejects.toThrow(/blocked/);
+    await expect(carol.call('friendRequest', { to: dave.uid() })).rejects.toThrow(/blocked/);
+    await expect(carol.call('challenge', { to: dave.uid(), preset: 'm10' })).rejects.toThrow(/blocked/);
+    await expect(dave.call('sendMessage', { to: carol.uid(), text: 'Hi' })).rejects.toThrow(/you-blocked/);
+    // The block list is private.
+    await expect(getDoc(doc(carol.fs, 'users', dave.uid(), 'blocked', carol.uid()))).rejects.toThrow(denied);
+    await dave.call('block', { uid: carol.uid(), block: false });
+    await carol.call('sendMessage', { to: dave.uid(), text: 'Làm lành nhé' });
   });
 });

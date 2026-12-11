@@ -35,7 +35,8 @@ export function ProfileActions({ me, uid, name, c, s, onMessage }: Props) {
   const friend = useExists(['users', me, 'friends', uid]);
   const requested = useExists(['friendRequests', `${me}_${uid}`]);
   const following = useExists(['users', me, 'following', uid]);
-  const [dialog, setDialog] = useState<'challenge' | 'report' | null>(null);
+  const blocked = useExists(['users', me, 'blocked', uid]);
+  const [dialog, setDialog] = useState<'challenge' | 'report' | 'block' | null>(null);
   const [msg, setMsg] = useState<{ text: string; ok?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -49,7 +50,18 @@ export function ProfileActions({ me, uid, name, c, s, onMessage }: Props) {
 
   return (
     <div className="card profile-actions">
-      <div className="acts-row">
+      {blocked && (
+        <div className="acts-row">
+          <span className="muted">🚫 {c.youBlocked}</span>
+          <button disabled={busy} onClick={() => run(call('block', { uid, block: false }))}>
+            {c.unblock}
+          </button>
+          <button className="ghost danger" onClick={() => setDialog('report')}>
+            ⚑ {c.report}
+          </button>
+        </div>
+      )}
+      <div className="acts-row" hidden={blocked}>
         {friend ? (
           <button disabled={busy} onClick={() => run(call('removeFriend', { uid }))}>
             ✓ {c.friends} · {c.unfriend}
@@ -67,7 +79,30 @@ export function ProfileActions({ me, uid, name, c, s, onMessage }: Props) {
         <button className="ghost danger" onClick={() => setDialog('report')}>
           ⚑ {c.report}
         </button>
+        <button className="ghost danger" onClick={() => setDialog('block')}>
+          🚫 {c.block}
+        </button>
       </div>
+      {dialog === 'block' && (
+        <div className="modal-bg" onClick={() => setDialog(null)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <h3>🚫 {c.block}</h3>
+            <p>{c.blockConfirm(name)}</p>
+            <button
+              className="primary"
+              onClick={() => {
+                setDialog(null);
+                run(call('block', { uid, block: true }));
+              }}
+            >
+              {c.block}
+            </button>
+            <button className="ghost" onClick={() => setDialog(null)}>
+              {c.cancel}
+            </button>
+          </div>
+        </div>
+      )}
       {msg && <p className={msg.ok ? 'ok' : 'warn'}>{msg.text}</p>}
       {dialog === 'challenge' && (
         <ChallengeDialog

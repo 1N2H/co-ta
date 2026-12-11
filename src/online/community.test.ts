@@ -3,25 +3,29 @@ import { LIMITS, chatIdOf, checkText, dayKey, emptyUsage, spend, spendChat } fro
 import { ratingUpdate } from './server';
 
 describe('community allowances (Regular tier)', () => {
-  it('allows 1 friend action and 2 fan actions per day', () => {
-    let u = spend(emptyUsage(), 'friend', 'regular');
-    expect(() => spend(u, 'friend', 'regular')).toThrow('limit-friend');
-    u = spend(spend(u, 'fan', 'regular'), 'fan', 'regular');
-    expect(() => spend(u, 'fan', 'regular')).toThrow('limit-fan');
+  const R = LIMITS.regular;
+  const spendN = (kind: 'friend' | 'fan' | 'comment', n: number) => {
+    let u = emptyUsage();
+    for (let i = 0; i < n; i++) u = spend(u, kind, 'regular');
+    return u;
+  };
+
+  it('allows the Regular number of friend and fan actions per day', () => {
+    expect(() => spend(spendN('friend', R.friend), 'friend', 'regular')).toThrow('limit-friend');
+    expect(() => spend(spendN('fan', R.fan), 'fan', 'regular')).toThrow('limit-fan');
     expect(LIMITS.gold.friend).toBe(Infinity);
+    expect(R.friend).toBeGreaterThanOrEqual(10);
   });
 
-  it('counts distinct chat partners, up to 5 a day', () => {
+  it('counts distinct chat partners per day', () => {
     let u = emptyUsage();
-    for (const x of ['a', 'b', 'c', 'd', 'e']) u = spendChat(u, x, 'regular');
-    expect(spendChat(u, 'a', 'regular')).toBe(u); // same person again is free
-    expect(() => spendChat(u, 'f', 'regular')).toThrow('limit-chat');
+    for (let i = 0; i < R.chatWith; i++) u = spendChat(u, `p${i}`, 'regular');
+    expect(spendChat(u, 'p0', 'regular')).toBe(u); // same person again is free
+    expect(() => spendChat(u, 'new', 'regular')).toThrow('limit-chat');
   });
 
-  it('allows 4 comments a day', () => {
-    let u = emptyUsage();
-    for (let i = 0; i < 4; i++) u = spend(u, 'comment', 'regular');
-    expect(() => spend(u, 'comment', 'regular')).toThrow('limit-comment');
+  it('limits comments per day', () => {
+    expect(() => spend(spendN('comment', R.comment), 'comment', 'regular')).toThrow('limit-comment');
   });
 
   it('uses Vietnam days and stable chat ids', () => {

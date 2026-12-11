@@ -59,6 +59,7 @@ function useList<T>(path: string[] | null, ...constraints: QueryConstraint[]): T
 export const useFriends = (uid: string) => useList<Person>(['users', uid, 'friends'], limit(200));
 export const useFollowing = (uid: string) => useList<Person>(['users', uid, 'following'], limit(200));
 export const useFans = (uid: string) => useList<Person>(['users', uid, 'fans'], limit(200));
+export const useBlocked = (uid: string) => useList<Person>(['users', uid, 'blocked'], limit(500));
 
 export function useRequests(uid: string) {
   const incoming = useList<FriendRequest>(['friendRequests'], where('to', '==', uid));

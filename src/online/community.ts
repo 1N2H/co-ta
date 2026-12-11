@@ -4,12 +4,16 @@ import { hasProfanity } from './profile';
 
 export type Tier = 'regular' | 'silver' | 'pearl' | 'gold';
 
-/** Daily allowances per tier. Infinity = unlimited. Only 'regular' exists until paid tiers launch. */
+/**
+ * Daily allowances per tier. Infinity = unlimited. Only 'regular' exists until paid tiers launch.
+ * Regular was relaxed from the requirement doc (1 friend action, 2 fan actions, 5 chats,
+ * 4 comments a day) because invitations and friendships drive growth. Change it here.
+ */
 export const LIMITS: Record<Tier, { friend: number; fan: number; chatWith: number; comment: number; voteWeight: number }> = {
-  regular: { friend: 1, fan: 2, chatWith: 5, comment: 4, voteWeight: 1 },
-  silver: { friend: 3, fan: 6, chatWith: 15, comment: 10, voteWeight: 2 },
-  pearl: { friend: 10, fan: 20, chatWith: 50, comment: 15, voteWeight: 6 },
-  gold: { friend: Infinity, fan: Infinity, chatWith: Infinity, comment: 25, voteWeight: 24 },
+  regular: { friend: 20, fan: 30, chatWith: 30, comment: 20, voteWeight: 1 },
+  silver: { friend: 50, fan: 60, chatWith: 60, comment: 40, voteWeight: 2 },
+  pearl: { friend: 100, fan: 120, chatWith: 120, comment: 60, voteWeight: 6 },
+  gold: { friend: Infinity, fan: Infinity, chatWith: Infinity, comment: 100, voteWeight: 24 },
 };
 
 export const tierOf = (p: { tier?: string } | undefined): Tier =>

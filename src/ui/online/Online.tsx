@@ -17,7 +17,7 @@ import { SearchPlayers } from './SearchPlayers';
 import { Avatar } from './Avatar';
 import { CommunityPage, type CommunityTab } from './CommunityPage';
 import { communityStrings } from './communityStrings';
-import { useChallenges, useChats, useRequests } from './useCommunity';
+import { useBlocked, useChallenges, useChats, useRequests } from './useCommunity';
 
 type View = { kind: 'lobby' } | { kind: 'profile'; uid: string } | { kind: 'history' } | { kind: 'search' } | { kind: 'community' } | { kind: 'replay'; id: string };
 
@@ -173,7 +173,8 @@ function SignedIn({ lang, iconSets, uid, profile, gameId, setGameId, view, setVi
   const user = { uid };
   const [ctab, setCtab] = useState<CommunityTab>('friends');
   const [chatWith, setChatWith] = useState<string | null>(null);
-  const chats = useChats(uid);
+  const blockedIds = new Set(useBlocked(uid).map((b) => b.uid));
+  const chats = useChats(uid).filter((ch) => !ch.members.some((m) => blockedIds.has(m)));
   const { incoming: requests } = useRequests(uid);
   const challenges = useChallenges(uid);
   const unread = chats.reduce((n, ch) => n + (ch.unread?.[uid] ?? 0), 0);

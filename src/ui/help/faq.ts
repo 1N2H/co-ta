@@ -131,11 +131,11 @@ export const FAQ: Faq[] = [
   },
   {
     id: 'report',
-    keys: ['bao cao', 'report', 'gian lan', 'cheat', 'chui', 'quay roi', 'harass'],
+    keys: ['bao cao', 'report', 'gian lan', 'cheat', 'chui', 'quay roi', 'harass', 'chan', 'block'],
     q: { vi: 'Báo cáo người chơi xấu?', en: 'Report a player?' },
     a: {
-      vi: 'Mở hồ sơ người đó → Báo cáo → chọn lý do, ngày giờ xảy ra, rồi xác nhận hai lần. Đội ngũ quản trị sẽ xem xét.',
-      en: 'Open their profile → Report → choose the reason and when it happened, then confirm twice. Moderators will review it.',
+      vi: 'Mở hồ sơ người đó → Báo cáo → chọn lý do, ngày giờ xảy ra, rồi xác nhận hai lần. Đội ngũ quản trị sẽ xem xét. Bạn cũng có thể bấm Chặn để người đó không nhắn tin, kết bạn hay thách đấu bạn được nữa.',
+      en: 'Open their profile → Report → choose the reason and when it happened, then confirm twice. Moderators will review it. You can also Block them so they can no longer message, befriend or challenge you.',
     },
   },
   {
