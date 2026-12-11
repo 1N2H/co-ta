@@ -9,6 +9,7 @@ import {
   completeSacrifice,
   forfeitCharges,
   maxTiles,
+  placementAllowed,
   sacrificeEligible,
   startSacrifice,
   initialState,
@@ -168,8 +169,7 @@ export function Game({ config, lang, iconSets, onExit }: Props) {
       setSac({ ...sac, placements: sac.placements.filter((x) => x.tile !== tile) });
       return;
     }
-    if (sac.active === null || game.board[tile] !== null) return;
-    if (pend.mode === 'tiles' && !pend.tiles.includes(tile)) return;
+    if (sac.active === null || !placementAllowed(game, sac.active, tile, sac.placements)) return;
     setSac({ ...sac, placements: [...sac.placements, { piece: sac.active, tile }], active: null });
   };
 
@@ -180,8 +180,9 @@ export function Game({ config, lang, iconSets, onExit }: Props) {
     if (pend.stage === 'opponent' && sac.oppMode === 'tiles') sac.oppPick.forEach((t) => m.set(t, 'chosen'));
     if (pend.stage === 'player') {
       const used = new Set(sac.placements.map((x) => x.tile));
-      if (pend.mode === 'tiles') pend.tiles.forEach((t) => !used.has(t) && m.set(t, sac.active !== null ? 'deploy' : 'chosen'));
-      else if (sac.active !== null) game.board.forEach((v, t) => v === null && !used.has(t) && m.set(t, 'deploy'));
+      const ok = (t: number) => sac.active !== null && placementAllowed(game, sac.active, t, sac.placements);
+      if (pend.mode === 'tiles') pend.tiles.forEach((t) => !used.has(t) && m.set(t, ok(t) ? 'deploy' : 'chosen'));
+      else if (sac.active !== null) game.board.forEach((v, t) => v === null && !used.has(t) && ok(t) && m.set(t, 'deploy'));
     }
     return m;
   }, [game, sac]);

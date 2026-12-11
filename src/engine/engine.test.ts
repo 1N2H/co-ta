@@ -13,6 +13,7 @@ import {
   movesForPiece,
   parseTile,
   pendingPool,
+  placementAllowed,
   requiredLives,
   sacrificeEligible,
   startSacrifice,
@@ -417,12 +418,38 @@ describe('author-confirmed rules', () => {
     expect(surroundLevel(s, s.pieces[victim])).toBe(1);
   });
 
-  it('lord and advisor cannot swap while either one is stunned', () => {
+  it('lord and advisor may swap unless both are stunned', () => {
     const s = empty();
     const a = place(s, 'A', 'red', 'd2');
     s.pieces[a].stunUntil = 5;
-    expect(movesForPiece(s, 0).some((m) => m.kind === 'swap')).toBe(false);
-    s.pieces[a].stunUntil = 0;
     expect(movesForPiece(s, 0).some((m) => m.kind === 'swap')).toBe(true);
+    s.pieces[0].stunUntil = 5;
+    expect(movesForPiece(s, 0).some((m) => m.kind === 'swap')).toBe(false);
+    expect(movesForPiece(s, a).some((m) => m.kind === 'swap')).toBe(false);
+  });
+
+  it('an expressed Elephant keeps piercing (last kill an enemy)', () => {
+    const s = empty();
+    const pg = place(s, 'P', 'red', 'a3');
+    place(s, 'T', 'green', 'b3'); // jumped by the Pigeon
+    const el = place(s, 'E', 'red', 'd4'); // next to landing tile c3
+    // Pigeon flies a3 -> c3 (+2 cols): Elephant expresses d4 -> b4 (-2 cols).
+    place(s, 'T', 'red', 'c4'); // ally on the path
+    place(s, 'T', 'green', 'b4'); // enemy at the destination
+    const ex = movesForPiece(s, pg).find((m) => m.express?.piece === el && tileName(m.express.to) === 'b4');
+    expect(ex?.express?.kills.map(tileName)).toEqual(['c4', 'b4']);
+  });
+
+  it('a resurrected Advisor stays in its castle unless it may already leave', () => {
+    const s = empty();
+    const kite = place(s, 'K', 'red', 'c1');
+    const spy = place(s, 'S', 'red', 'g2');
+    const adv = place(s, 'A', 'red', 'd2');
+    s.board[parseTile('d2')] = null;
+    Object.assign(s.pieces[adv], { pos: null, zone: 'dead', diedAs: 'red' });
+    const st = chooseResurrected(startSacrifice(s, [kite, spy]), [adv]);
+    expect(placementAllowed(st, adv, parseTile('e5'))).toBe(false);
+    expect(placementAllowed(st, adv, parseTile('d2'))).toBe(true);
+    expect(checkPlacements(st, [{ piece: adv, tile: parseTile('e5') }])).toBe('advisor-castle');
   });
 });

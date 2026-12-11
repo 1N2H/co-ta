@@ -1,5 +1,6 @@
 import { checkResult, letterOf, resolveSurrounds, type ApplyEvents } from './apply';
-import { LIVES, cloneState, other, rankOf, tileName } from './board';
+import { LIVES, cloneState, inCastle, other, rankOf, tileName } from './board';
+import { advisorUnlocked } from './rules';
 import type { GameState, Move, Piece, PieceType, Placement, SacrificeMode, Side } from './types';
 
 /**
@@ -89,7 +90,28 @@ export function startSacrifice(prev: GameState, ids: number[]): GameState {
 
 export function pendingPool(s: GameState): Piece[] {
   const p = s.pending!;
-  return resurrectPool(s, p.side, typesOf(s, p.sacrificed));
+  let pool = resurrectPool(s, p.side, typesOf(s, p.sacrificed));
+  // When the opponent picked tiles and none is in the castle, a restrained
+  // Advisor has nowhere to stand, so it cannot be among the pieces returned.
+  if (p.mode === 'tiles' && !advisorUnlocked(s, p.side) && !p.tiles.some((t) => inCastle(p.side, t))) {
+    pool = pool.filter((x) => x.type !== 'A');
+  }
+  return pool;
+}
+
+/**
+ * An Advisor may come back outside its castle only if it has already met the
+ * condition for leaving it (author-confirmed). The condition is judged with
+ * the pieces being resurrected counted as alive again.
+ */
+export function placementAllowed(s: GameState, piece: number, tile: number, placements: Placement[] = []): boolean {
+  const pend = s.pending;
+  if (!pend || s.board[tile] !== null) return false;
+  if (pend.mode === 'tiles' && !pend.tiles.includes(tile)) return false;
+  if (s.pieces[piece].type !== 'A' || inCastle(pend.side, tile)) return true;
+  const back = new Set([...placements.map((x) => x.piece), piece]);
+  const after = { ...s, pieces: s.pieces.map((p) => (back.has(p.id) ? { ...p, zone: 'board' as const } : p)) };
+  return advisorUnlocked(after, pend.side);
 }
 
 /** How many lives must come back (for the given number of tiles, in 'tiles' mode). */
@@ -142,6 +164,7 @@ export function checkPlacements(s: GameState, placements: Placement[]): string |
   const tiles = placements.map((x) => x.tile);
   if (new Set(tiles).size !== tiles.length || new Set(pieces).size !== pieces.length) return 'duplicate';
   if (tiles.some((t) => s.board[t] !== null)) return 'bad-tile';
+  if (placements.some((x) => !placementAllowed(s, x.piece, x.tile, placements))) return 'advisor-castle';
   if (pend.mode === 'pieces') {
     const want = new Set(pend.pieces);
     if (pieces.length !== want.size || pieces.some((id) => !want.has(id))) return 'incomplete';

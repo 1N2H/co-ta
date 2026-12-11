@@ -1,6 +1,6 @@
 export * from './types';
 export * from './board';
-export { analyze, legalMoves, movesForPiece, skipMove, surroundLevel } from './rules';
+export { advisorUnlocked, analyze, legalMoves, movesForPiece, skipMove, surroundLevel } from './rules';
 export { applyMove, forfeitCharges, resign, letterOf } from './apply';
 export type { ApplyEvents, ApplyOptions } from './apply';
 export { botAnswerSacrifice, chooseBotMove } from './ai';
@@ -16,6 +16,7 @@ export {
   livesOf,
   maxTiles,
   pendingPool,
+  placementAllowed,
   requiredLives,
   resurrectPool,
   sacrificeEligible,

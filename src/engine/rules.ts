@@ -162,7 +162,7 @@ function applyBonus(min: number, max: number, bonus: number): Range {
   return { min, max: m, clamped: false };
 }
 
-function advisorUnlocked(s: GameState, side: Side): boolean {
+export function advisorUnlocked(s: GameState, side: Side): boolean {
   const dead = s.pieces.filter((p) => p.zone === 'dead' && (p.diedAs ?? p.side) === side);
   const has = (t: PieceType) => dead.some((p) => p.type === t);
   if (!has('C') || !has('G') || !has('H')) return false;
@@ -295,8 +295,8 @@ function lordMoves(s: GameState, a: Analysis, p: Piece): Move[] {
     for (const t of neighbours(p.pos!)) {
       const q = at(s, t);
       if (q && q.side === p.side && q.type === 'A' && inCastle(p.side, t)) {
-        // Not allowed while either piece is stunned (author-confirmed).
-        if (a.stunned[p.id] || a.stunned[q.id]) continue;
+        // Forbidden only when both pieces are stunned (author-confirmed).
+        if (a.stunned[p.id] && a.stunned[q.id]) continue;
         moves.push({ ...blankMove(p, 'swap', t), swapWith: q.id });
       }
     }
@@ -326,7 +326,7 @@ function advisorSwaps(s: GameState, a: Analysis, p: Piece): Move[] {
   const out: Move[] = [];
   for (const t of neighbours(p.pos!)) {
     const q = at(s, t);
-    if (q && q.side === p.side && q.type === 'L' && !a.stunned[p.id] && !a.stunned[q.id]) {
+    if (q && q.side === p.side && q.type === 'L' && !(a.stunned[p.id] && a.stunned[q.id])) {
       out.push({ ...blankMove(p, 'swap', t), swapWith: q.id });
     }
   }
@@ -682,6 +682,26 @@ function expressFor(
   const res: ExpressPart[] = [];
   const kill = target && target.side !== ally.side && canKill(s, a, ally, target);
 
+  if (ally.type === 'E') {
+    // Elephant keeps its piercing when expressed: up to 2 kills on the path,
+    // the last one an enemy, ending exactly on the express destination.
+    if (a.tied[ally.id]) {
+      if (between === 0 && !target) res.push({ piece: ally.id, from, to, path, kills: [], fire: false });
+      return res;
+    }
+    const kills: number[] = [];
+    let lastEnemy = true;
+    for (const t of path) {
+      const q = occ(t);
+      if (!q) continue;
+      if (kills.length >= 2 || q === pigeon || (q.type === 'L' && q.side === ally.side)) return res;
+      if (q.side !== ally.side && a.invisible[q.id]) return res;
+      kills.push(t);
+      lastEnemy = q.side !== ally.side;
+    }
+    if (kills.length === 0 || lastEnemy) res.push({ piece: ally.id, from, to, path, kills, fire: false });
+    return res;
+  }
   if (ally.type === 'G') {
     if (between === 0 && !target) res.push({ piece: ally.id, from, to, path, kills: [], fire: false });
     if (between === 1 && target && kill && n >= 2) res.push({ piece: ally.id, from, to, path, kills: [to], fire: true });
@@ -715,6 +735,9 @@ export function movesForPiece(s: GameState, pieceId: number, a: Analysis = analy
   if (p.zone === 'dais') return deployMoves(s, p);
   if (p.zone !== 'board' || p.pos === null) return [];
   if (a.stunned[p.id]) {
+    // A stunned Lord or Advisor may still swap with a partner that is not stunned.
+    if (p.type === 'L') return lordMoves(s, a, p).filter((m) => m.kind === 'swap');
+    if (p.type === 'A') return advisorSwaps(s, a, p);
     return [];
   }
   switch (p.type) {
