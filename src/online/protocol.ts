@@ -103,6 +103,8 @@ export interface PublicGame {
   /** Sides that have chosen their Rangers. */
   ready: Side[];
   rated: boolean;
+  /** Started from a challenge: rating changes count double. */
+  challenge?: boolean;
   clock: ClockState;
   /** JSON of the masked GameState (Firestore cannot store nested arrays). */
   state: string;

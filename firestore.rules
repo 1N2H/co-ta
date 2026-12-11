@@ -16,6 +16,52 @@ service cloud.firestore {
         allow read: if request.auth != null;
         allow write: if false;
       }
+      // Friend, following and fan lists are visible to signed-in players.
+      match /friends/{other} {
+        allow read: if request.auth != null;
+        allow write: if false;
+      }
+      match /following/{other} {
+        allow read: if request.auth != null;
+        allow write: if false;
+      }
+      match /fans/{other} {
+        allow read: if request.auth != null;
+        allow write: if false;
+      }
+      // Daily allowances: only the owner sees them.
+      match /usage/{day} {
+        allow read: if request.auth != null && request.auth.uid == uid;
+        allow write: if false;
+      }
+    }
+    match /friendRequests/{id} {
+      allow read: if request.auth != null && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
+      allow write: if false;
+    }
+    match /chats/{chatId} {
+      allow read: if request.auth != null && request.auth.uid in resource.data.members;
+      allow write: if false;
+      match /messages/{m} {
+        allow read: if request.auth != null && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.members;
+        allow write: if false;
+      }
+    }
+    match /challenges/{id} {
+      allow read: if request.auth != null && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
+      allow write: if false;
+    }
+    match /news/{id} {
+      allow read: if request.auth != null;
+      allow write: if false;
+      match /comments/{c} {
+        allow read: if request.auth != null;
+        allow write: if false;
+      }
+      match /votes/{voter} {
+        allow read: if request.auth != null && request.auth.uid == voter;
+        allow write: if false;
+      }
     }
     match /usernames/{name} {
       allow read: if request.auth != null;

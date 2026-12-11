@@ -284,7 +284,14 @@ export function act(d: Docs, uid: string, action: Action, now: number): ActResul
 // Ratings
 // ---------------------------------------------------------------------------
 
-export function ratingUpdate(red: Rating, green: Rating, result: GameResult): { red: Rating; green: Rating } {
+/** Glicko-2 for both players; `multiplier` scales the rating change (challenges count double). */
+export function ratingUpdate(red: Rating, green: Rating, result: GameResult, multiplier = 1): { red: Rating; green: Rating } {
   const score = result.winner === 'red' ? 1 : result.winner === 'green' ? 0 : 0.5;
-  return { red: glicko2(red, green, score), green: glicko2(green, red, 1 - score) };
+  const r = glicko2(red, green, score);
+  const g = glicko2(green, red, 1 - score);
+  const scale = (before: Rating, after: Rating): Rating => ({
+    ...after,
+    rating: Math.round((before.rating + (after.rating - before.rating) * multiplier) * 10) / 10,
+  });
+  return { red: scale(red, r), green: scale(green, g) };
 }

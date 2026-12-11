@@ -51,9 +51,14 @@ export const wordCount = (s: string) => s.trim().split(/\s+/).filter(Boolean).le
 export function checkBio(bio: string): string | null {
   if (bio.length > BIO_LIMITS.chars) return 'bio-too-long';
   if (wordCount(bio) > BIO_LIMITS.words) return 'bio-too-many-words';
-  const words = bio.toLowerCase().normalize('NFC').split(/[^\p{L}\p{N}]+/u);
-  if (words.some((w) => BLOCKED.includes(w))) return 'bio-inappropriate';
+  if (hasProfanity(bio)) return 'bio-inappropriate';
   return null;
+}
+
+/** Whole-word match against the blocked list, diacritics intact. */
+export function hasProfanity(text: string): boolean {
+  const words = text.toLowerCase().normalize('NFC').split(/[^\p{L}\p{N}]+/u);
+  return words.some((w) => BLOCKED.includes(w));
 }
 
 // ---------------------------------------------------------------------------

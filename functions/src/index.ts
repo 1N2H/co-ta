@@ -1,71 +1,21 @@
 // Cloud Functions: thin Firestore layer around the pure game service in src/online.
 // Built with esbuild into functions/lib/index.js (see package.json "build:functions").
 
-import { initializeApp } from 'firebase-admin/app';
-import { getFirestore, type Transaction } from 'firebase-admin/firestore';
-import { setGlobalOptions } from 'firebase-functions/v2';
-import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https';
+import { onCall } from 'firebase-functions/v2/https';
 import {
   NEW_PLAYER,
   USERNAME_RE,
   presetById,
   type Action,
-  type PlayerInfo,
-  type PrivateGame,
-  type PublicGame,
+  type RatingPoint,
   type UserProfile,
 } from '../../src/online/protocol';
-import { GameError, act, joinGame as joinDocs, newGame, ratingUpdate, setRangers, type Docs } from '../../src/online/server';
+import { GameError, act, joinGame as joinDocs, newGame, ratingUpdate, setRangers } from '../../src/online/server';
 import { AVATARS, COUNTRIES, DEFAULT_AVATAR, checkBio } from '../../src/online/profile';
-import type { RatingPoint } from '../../src/online/protocol';
+import { CHALLENGE_MULTIPLIER } from '../../src/online/community';
+import { db, games, guard, info, loadGame, profile, queue, saveGame, secretRef, uidOf, usernames, users } from './common';
 
-initializeApp();
-setGlobalOptions({ region: 'asia-southeast1', maxInstances: 10 });
-const db = getFirestore();
-db.settings({ ignoreUndefinedProperties: true });
-
-const users = db.collection('users');
-const usernames = db.collection('usernames');
-const games = db.collection('games');
-const queue = db.collection('queue');
-
-const privRef = (id: string) => games.doc(id).collection('private').doc('state');
-const secretRef = (id: string, uid: string) => games.doc(id).collection('secret').doc(uid);
-
-function uidOf(req: CallableRequest): string {
-  const uid = req.auth?.uid;
-  if (!uid) throw new HttpsError('unauthenticated', 'sign-in-required');
-  return uid;
-}
-
-/** Map game-rule errors to a client-visible code. */
-async function guard<T>(fn: () => Promise<T>): Promise<T> {
-  try {
-    return await fn();
-  } catch (e) {
-    if (e instanceof GameError) throw new HttpsError('failed-precondition', e.code);
-    throw e;
-  }
-}
-
-async function profile(tx: Transaction, uid: string): Promise<UserProfile> {
-  const snap = await tx.get(users.doc(uid));
-  if (!snap.exists) throw new GameError('no-username');
-  return snap.data() as UserProfile;
-}
-
-const info = (uid: string, p: UserProfile): PlayerInfo => ({ uid, name: p.username, rating: Math.round(p.rating) });
-
-async function loadGame(tx: Transaction, gameId: string): Promise<Docs> {
-  const [pub, priv] = await Promise.all([tx.get(games.doc(gameId)), tx.get(privRef(gameId))]);
-  if (!pub.exists || !priv.exists) throw new GameError('no-game');
-  return { pub: pub.data() as PublicGame, priv: priv.data() as PrivateGame };
-}
-
-function saveGame(tx: Transaction, gameId: string, d: Docs) {
-  tx.set(games.doc(gameId), d.pub);
-  tx.set(privRef(gameId), d.priv);
-}
+export * from './community';
 
 // ---------------------------------------------------------------------------
 // Accounts
@@ -309,7 +259,7 @@ export const play = onCall(async (req) =>
         let ra = {};
         let rb = {};
         if (d.pub.rated) {
-          const u = ratingUpdate(a, b, res);
+          const u = ratingUpdate(a, b, res, d.pub.challenge ? CHALLENGE_MULTIPLIER : 1);
           const dr = Math.round(u.red.rating - a.rating);
           const dg = Math.round(u.green.rating - b.rating);
           ra = { ...u.red, peak: Math.max(a.peak ?? a.rating, u.red.rating) };
