@@ -128,6 +128,9 @@ export function analyze(s: GameState): Analysis {
       if (!q) continue;
       if (p.type === 'B') {
         if (q.type === 'K' || q.type === 'P') continue;
+        // An invisible Spy (on enemy soil) is not discouraged by the enemy Band
+        // (author-confirmed); an allied Band still boosts it.
+        if (q.side !== p.side && invisible[q.id]) continue;
         bandBonus[q.id] += q.side === p.side ? 1 : -1;
       } else if (q.side !== p.side) {
         // Spy sabotage: enemy officers tied, enemy soldiers stunned.

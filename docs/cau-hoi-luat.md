@@ -16,6 +16,8 @@ Bản thử nghiệm hiện tại đã cài toàn bộ luật trong sách luật
 - **Hiến tế:** quân hồi sinh đặt ở bất kỳ ô trống nào. **Quân sư** chỉ được đặt ngoài thành nếu đã đủ điều kiện ra khỏi thành (tính cả việc các quân vừa hồi sinh không còn chết). Gián điệp, Quân nhạc, Bồ câu hồi sinh lên thẳng bàn. → **Đã sửa** phần Quân sư.
 - **Hiến tế:** tổng mạng hồi sinh là mức cao nhất đạt được, không vượt quá số mạng hiến trừ 1. → Đúng như app.
 
+- **Gián điệp cạnh Quân nhạc địch** (tác giả báo lỗi): Gián điệp Đỏ ở e8 cạnh Quân nhạc Xanh e9 vẫn đi đủ {2-3}. → **Đã sửa:** Gián điệp đang tàng hình (ở đất địch) không bị Quân nhạc địch làm yếu; Quân nhạc phe mình vẫn tăng nó lên {2-4}. *(Cần xác nhận: Gián điệp ở đất nhà, cạnh Quân nhạc địch, có bị −1 không?)*
+
 ## A. Còn chờ xác nhận
 
 7. **Lính sang đất địch được đi ngang**: tính theo vị trí *đầu* nước đi. Khi "HURRAH" thêm bước, Lính đi thẳng một hướng, không rẽ, trừ bước chéo bắt buộc khi qua sông.

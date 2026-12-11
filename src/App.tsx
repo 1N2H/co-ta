@@ -9,8 +9,11 @@ type Screen = { kind: 'menu' } | { kind: 'rules' } | { kind: 'online' } | { kind
 
 const Online = lazy(() => import('./ui/online/Online'));
 
+/** Online play is shown only in builds whose backend is deployed (CI sets VITE_ONLINE). */
+const ONLINE = import.meta.env.VITE_ONLINE === '1' || import.meta.env.VITE_EMULATORS === '1';
+
 /** Invite links look like https://…/?game=<id> */
-const inviteId = () => new URLSearchParams(location.search).get('game');
+const inviteId = () => (ONLINE ? new URLSearchParams(location.search).get('game') : null);
 
 const load = <T,>(k: string, d: T): T => {
   try {
@@ -90,9 +93,11 @@ export default function App() {
       <p className="subtitle">{t.subtitle}</p>
 
       <div className="menu-buttons">
-        <button className="primary big online-btn" onClick={() => setScreen({ kind: 'online' })}>
-          🌐 {lang === 'vi' ? 'Chơi online' : 'Play online'}
-        </button>
+        {ONLINE && (
+          <button className="primary big online-btn" onClick={() => setScreen({ kind: 'online' })}>
+            🌐 {lang === 'vi' ? 'Chơi online' : 'Play online'}
+          </button>
+        )}
         <button className="primary big" onClick={() => start({ mode: 'pvp', humanSide: 'red', level })}>
           {t.passPlay}
         </button>

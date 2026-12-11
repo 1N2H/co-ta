@@ -453,3 +453,30 @@ describe('author-confirmed rules', () => {
     expect(checkPlacements(st, [{ piece: adv, tile: parseTile('e5') }])).toBe('advisor-castle');
   });
 });
+
+describe('author report: Spy next to an enemy Band', () => {
+  it('an invisible Spy in the enemy castle keeps its full {2-3} range', () => {
+    // Position from the author's screenshot: red Spy e8, green Band e9.
+    const s = empty();
+    // move the green Lord off e10 so e10 is vacant, as in the screenshot
+    const gl = s.pieces.find((p) => p.type === 'L' && p.side === 'green')!;
+    s.board[gl.pos!] = null;
+    gl.pos = parseTile('d10');
+    s.board[gl.pos] = gl.id;
+    place(s, 'E', 'green', 'c10');
+    place(s, 'A', 'green', 'f10');
+    place(s, 'K', 'green', 'g10');
+    place(s, 'B', 'green', 'e9');
+    place(s, 'T', 'green', 'd7');
+    place(s, 'G', 'red', 'f7');
+    const spy = place(s, 'S', 'red', 'e8');
+    expect(dests(s, spy)).toEqual(['b7', 'b9', 'c8', 'd9', 'e10', 'f9', 'g8', 'h7', 'h9']);
+  });
+
+  it('an allied Band still boosts the Spy to {2-4}', () => {
+    const s = empty();
+    place(s, 'B', 'red', 'e3');
+    const spy = place(s, 'S', 'red', 'e2');
+    expect(analyze(s).bandBonus[spy]).toBe(1);
+  });
+});

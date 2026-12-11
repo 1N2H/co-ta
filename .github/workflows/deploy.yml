@@ -41,15 +41,21 @@ jobs:
           KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: echo "present=$([ -n "$KEY" ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
 
-      # Server first: the site is only updated once its backend is live.
+      # Backend first. If it cannot be deployed, the web app still ships, but
+      # without the online section (built without VITE_ONLINE).
       - name: Deploy Firestore rules, indexes and Cloud Functions
+        id: backend
         if: steps.key.outputs.present == 'yes'
+        continue-on-error: true
         env:
           KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: |
           printf '%s' "$KEY" > "$RUNNER_TEMP/sa.json"
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
           npx --yes firebase-tools@14 deploy --only firestore,functions --project co-ta-65320 --non-interactive --force
+      - name: Build web app with online play
+        if: steps.backend.outcome == 'success'
+        run: VITE_ONLINE=1 npm run build
       - name: Deploy web app
         if: steps.key.outputs.present == 'yes'
         env:
@@ -58,3 +64,6 @@ jobs:
           printf '%s' "$KEY" > "$RUNNER_TEMP/sa.json"
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
           npx --yes firebase-tools@14 deploy --only hosting --project co-ta-65320 --non-interactive
+      - name: Report backend status
+        if: steps.backend.outcome == 'failure'
+        run: echo "::warning::Backend deploy failed; the site was published without online play."
