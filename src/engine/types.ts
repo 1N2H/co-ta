@@ -1,0 +1,98 @@
+// Core types for the Cota (Cờ Ta) rules engine.
+// Board: 9 columns (a..i) x 10 rows (1..10). Tile index = row * 9 + col, row 0 = rank 1.
+
+export type Side = 'red' | 'green';
+
+/**
+ * L Lord, A Advisor, M Marshall (commanders)
+ * S Spy, B Band, P Pigeon, E Elephant, K Kite, H Horse, G Gun, C Chariot (officers)
+ * T Troop (soldier; a Troop may secretly be a Ranger)
+ */
+export type PieceType = 'L' | 'A' | 'M' | 'S' | 'B' | 'P' | 'E' | 'K' | 'H' | 'G' | 'C' | 'T';
+
+export type Zone = 'board' | 'dais' | 'dead';
+
+export interface Piece {
+  id: number;
+  type: PieceType;
+  side: Side;
+  zone: Zone;
+  pos: number | null;
+  /** Secretly a Ranger (insignia underneath). */
+  ranger: boolean;
+  /** Ranger insignia has been revealed. */
+  revealed: boolean;
+  /** Soldier reached the enemy's last row. */
+  veteran: boolean;
+  /** Timed stun (collateral): stunned while state.ply < stunUntil. */
+  stunUntil: number;
+  /** Side whose army the piece belonged to when it died. */
+  diedAs?: Side;
+}
+
+export type MoveKind = 'step' | 'fire' | 'deploy' | 'swap' | 'pigeon' | 'skip';
+
+export interface ExpressPart {
+  piece: number;
+  from: number;
+  to: number;
+  path: number[];
+  kills: number[];
+  fire: boolean;
+}
+
+export interface Move {
+  kind: MoveKind;
+  piece: number;
+  from: number | null;
+  to: number;
+  /** Tiles visited after leaving `from`, ending at `to` (for animation). */
+  path: number[];
+  /** Tiles whose occupants are killed directly by this move. */
+  kills: number[];
+  /** Soldier charge used: 0 none, 1 single (+1 step), 3 triple (+2 steps). */
+  charge: 0 | 1 | 3;
+  /** Hidden Ranger reveals itself to make this move. */
+  reveal: boolean;
+  /** Advisor entering the enemy castle may morph (chosen when applying). */
+  canMorph: boolean;
+  /** Lord/Advisor swap partner. */
+  swapWith?: number;
+  /** Pigeon express: the ally that moves after the Pigeon lands. */
+  express?: ExpressPart;
+}
+
+export type ResultReason = 'lord-killed' | 'lord-captured' | 'resign' | 'skips' | 'agreement' | 'timeout';
+
+export interface GameResult {
+  winner: Side | null;
+  reason: ResultReason;
+}
+
+export interface SurroundEvent {
+  piece: number;
+  distance: 1 | 2;
+}
+
+export interface HistoryEntry {
+  ply: number;
+  side: Side;
+  move: Move;
+  morph?: PieceType;
+  san: string;
+}
+
+export interface GameState {
+  pieces: Piece[];
+  /** board[tile] = piece id or null */
+  board: (number | null)[];
+  /** 0-based ply counter; even = Red to move. */
+  ply: number;
+  turn: Side;
+  charges: Record<Side, number>;
+  /** Ply index of each side's last Lord/Advisor swap. */
+  lastSwapPly: Record<Side, number>;
+  consecutiveSkips: number;
+  result: GameResult | null;
+  history: HistoryEntry[];
+}

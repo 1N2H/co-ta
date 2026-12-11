@@ -1,0 +1,775 @@
+import {
+  ALL_DIRS,
+  COLS,
+  DIAG,
+  ORTHO,
+  ROWS,
+  colOf,
+  crossesRiver,
+  forward,
+  idx,
+  inCastle,
+  isHomeSoil,
+  onBoard,
+  other,
+  rankOf,
+  rowOf,
+  step,
+} from './board';
+import type { ExpressPart, GameState, Move, Piece, PieceType, Side } from './types';
+
+// ---------------------------------------------------------------------------
+// Board analysis: auras, stuns, ties, surround
+// ---------------------------------------------------------------------------
+
+export interface Analysis {
+  /** Piece cannot move (timed stun, surround at distance 3, or Spy sabotage on soldiers). */
+  stunned: boolean[];
+  /** Piece cannot kill. */
+  tied: boolean[];
+  /** Change to max step limit from Bands (+ allies, - enemies). */
+  bandBonus: number[];
+  /** Spy is invisible (on enemy soil, not stunned). */
+  invisible: boolean[];
+  /** Pending surround effect for each piece (1 capture, 2 destroy, 3 stun). */
+  surround: (0 | 1 | 2 | 3)[];
+}
+
+const at = (s: GameState, t: number): Piece | null => {
+  const id = s.board[t];
+  return id === null ? null : s.pieces[id];
+};
+
+const neighbours = (t: number): number[] => {
+  const out: number[] = [];
+  for (const [dc, dr] of ALL_DIRS) {
+    const n = step(t, dc, dr);
+    if (n !== null) out.push(n);
+  }
+  return out;
+}
+
+export function timedStun(s: GameState, p: Piece) {
+  return s.ply < p.stunUntil;
+}
+
+/** Find the strongest surround affecting piece p (0 if none). */
+export function surroundLevel(s: GameState, p: Piece): 0 | 1 | 2 | 3 {
+  if (p.pos === null || p.zone !== 'board') return 0;
+  // Invisible Spies cannot be surrounded.
+  if (p.type === 'S' && !isHomeSoil(p.side, rowOf(p.pos)) && !timedStun(s, p)) return 0;
+  const c = colOf(p.pos);
+  const r = rowOf(p.pos);
+  for (const k of [1, 2, 3] as const) {
+    let ok = true;
+    let enemies = 0;
+    for (const [dc, dr] of ORTHO) {
+      const tc = c + dc * k;
+      const tr = r + dr * k;
+      if (!onBoard(tc, tr)) {
+        // The board edge stands in for a surrounding piece only when the
+        // surrounded piece is itself on that edge.
+        const edge = !onBoard(c + dc, r + dr);
+        if (!edge) ok = false;
+        continue;
+      }
+      const q = at(s, idx(tc, tr));
+      if (!q || q.side === p.side) {
+        ok = false;
+        break;
+      }
+      for (let i = 1; i < k; i++) {
+        if (s.board[idx(c + dc * i, r + dr * i)] !== null) {
+          ok = false;
+          break;
+        }
+      }
+      if (!ok) break;
+      enemies++;
+    }
+    if (ok && enemies >= 2) return k;
+  }
+  return 0;
+}
+
+export function analyze(s: GameState): Analysis {
+  const n = s.pieces.length;
+  const stunned = new Array<boolean>(n).fill(false);
+  const tied = new Array<boolean>(n).fill(false);
+  const bandBonus = new Array<number>(n).fill(0);
+  const invisible = new Array<boolean>(n).fill(false);
+  const surround = new Array<0 | 1 | 2 | 3>(n).fill(0);
+
+  const live = s.pieces.filter((p) => p.zone === 'board' && p.pos !== null);
+  for (const p of live) {
+    surround[p.id] = surroundLevel(s, p);
+    if (timedStun(s, p) || surround[p.id] === 3) stunned[p.id] = true;
+  }
+
+  // Aura holders: Bands and Spies. Two opposing ones side by side negate each other
+  // (unless one of them is stunned).
+  const auraActive = (p: Piece) => {
+    if (stunned[p.id]) return false;
+    for (const t of neighbours(p.pos!)) {
+      const q = at(s, t);
+      if (q && q.type === p.type && q.side !== p.side && !stunned[q.id]) return false;
+    }
+    return true;
+  };
+
+  for (const p of live) {
+    if (p.type === 'S' && !isHomeSoil(p.side, rowOf(p.pos!)) && !stunned[p.id]) invisible[p.id] = true;
+  }
+
+  for (const p of live) {
+    if ((p.type !== 'B' && p.type !== 'S') || !auraActive(p)) continue;
+    for (const t of neighbours(p.pos!)) {
+      const q = at(s, t);
+      if (!q) continue;
+      if (p.type === 'B') {
+        if (q.type === 'K' || q.type === 'P') continue;
+        bandBonus[q.id] += q.side === p.side ? 1 : -1;
+      } else if (q.side !== p.side) {
+        // Spy sabotage: enemy officers tied, enemy soldiers stunned.
+        const rk = rankOf(q.type);
+        if (rk === 'officer') tied[q.id] = true;
+        if (rk === 'soldier') stunned[q.id] = true;
+      }
+    }
+  }
+
+  for (const p of s.pieces) {
+    if (p.type === 'B' || p.type === 'P' || p.type === 'S') tied[p.id] = true;
+  }
+
+  return { stunned, tied, bandBonus, invisible, surround };
+}
+
+// ---------------------------------------------------------------------------
+// Step limits
+// ---------------------------------------------------------------------------
+
+interface Range {
+  min: number;
+  max: number;
+  /** Max was clamped up to 1 by enemy Bands: the piece is tied. */
+  clamped: boolean;
+}
+
+function applyBonus(min: number, max: number, bonus: number): Range {
+  const m = max + bonus;
+  if (m < 1) return { min, max: 1, clamped: true };
+  return { min, max: m, clamped: false };
+}
+
+function advisorUnlocked(s: GameState, side: Side): boolean {
+  const dead = s.pieces.filter((p) => p.zone === 'dead' && (p.diedAs ?? p.side) === side);
+  const has = (t: PieceType) => dead.some((p) => p.type === t);
+  if (!has('C') || !has('G') || !has('H')) return false;
+  const others = dead.filter((p) => ['M', 'K', 'E', 'S', 'B', 'P'].includes(p.type)).length;
+  return others >= 3;
+}
+
+// ---------------------------------------------------------------------------
+// Helpers for kills
+// ---------------------------------------------------------------------------
+
+function canKill(s: GameState, a: Analysis, attacker: Piece, victim: Piece): boolean {
+  if (victim.side === attacker.side) return false;
+  if (attacker.type === 'S') return victim.type === 'S';
+  if (a.tied[attacker.id]) return false;
+  if (a.invisible[victim.id] && rankOf(attacker.type) !== 'commander') return false;
+  void s;
+  return true;
+}
+
+const blankMove = (p: Piece, kind: Move['kind'], to: number): Move => ({
+  kind,
+  piece: p.id,
+  from: p.pos,
+  to,
+  path: [to],
+  kills: [],
+  charge: 0,
+  reveal: false,
+  canMorph: false,
+});
+
+// ---------------------------------------------------------------------------
+// Walker along a straight line, with River Law and crossing maneuver
+// ---------------------------------------------------------------------------
+
+interface LineOpts {
+  min: number;
+  max: number;
+  canKill: boolean;
+  riverLaw: boolean;
+  /** Troop/Gun must cross the river diagonally when moving orthogonally. */
+  crossingManeuver: boolean;
+  /** Restrict every tile on the path to this side's castle. */
+  castle?: Side;
+}
+
+interface LineResult {
+  to: number;
+  path: number[];
+  kill: boolean;
+}
+
+function walkLine(s: GameState, a: Analysis, p: Piece, dc: number, dr: number, o: LineOpts): LineResult[] {
+  const out: LineResult[] = [];
+  const start = p.pos!;
+  const rec = (pos: number, steps: number, budget: number, path: number[]) => {
+    if (budget <= 0) return;
+    const r = rowOf(pos);
+    let candidates: [number, number][] = [[dc, dr]];
+    const verticalOrtho = dc === 0 && dr !== 0;
+    if (o.crossingManeuver && verticalOrtho && crossesRiver(r, r + dr)) {
+      candidates = [
+        [-1, dr],
+        [1, dr],
+      ];
+    }
+    for (const [sc, sr] of candidates) {
+      const t = step(pos, sc, sr);
+      if (t === null || path.includes(t) || t === start) continue;
+      if (o.castle && !inCastle(o.castle, t)) continue;
+      const crossing = crossesRiver(r, rowOf(t));
+      let cost = crossing && o.riverLaw ? 2 : 1;
+      let finalOnly = false;
+      if (cost > budget) {
+        if (cost === 2 && budget === 1) {
+          finalOnly = true;
+          cost = 1;
+        } else continue;
+      }
+      const q = at(s, t);
+      const nsteps = steps + 1;
+      if (q) {
+        if (!finalOnly && o.canKill && canKill(s, a, p, q) && nsteps >= o.min) {
+          out.push({ to: t, path: [...path, t], kill: true });
+        }
+        continue;
+      }
+      if (nsteps >= o.min) out.push({ to: t, path: [...path, t], kill: false });
+      if (!finalOnly) rec(t, nsteps, budget - cost, [...path, t]);
+    }
+  };
+  rec(start, 0, o.max, []);
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Move generation per piece
+// ---------------------------------------------------------------------------
+
+function lineMoves(
+  s: GameState,
+  a: Analysis,
+  p: Piece,
+  dirs: [number, number][],
+  o: LineOpts,
+  extra: Partial<Move> = {},
+): Move[] {
+  const moves: Move[] = [];
+  for (const [dc, dr] of dirs) {
+    for (const r of walkLine(s, a, p, dc, dr, o)) {
+      moves.push({ ...blankMove(p, 'step', r.to), path: r.path, kills: r.kill ? [r.to] : [], ...extra });
+    }
+  }
+  return moves;
+}
+
+function lordMoves(s: GameState, a: Analysis, p: Piece): Move[] {
+  const rg = applyBonus(1, 1, a.bandBonus[p.id]);
+  const moves = lineMoves(s, a, p, ORTHO, {
+    min: 1,
+    max: rg.max,
+    canKill: !rg.clamped,
+    riverLaw: false,
+    crossingManeuver: false,
+    castle: p.side,
+  });
+  // Swap with an adjacent Advisor.
+  if (s.lastSwapPly[p.side] !== s.ply - 2) {
+    for (const t of neighbours(p.pos!)) {
+      const q = at(s, t);
+      if (q && q.side === p.side && q.type === 'A' && inCastle(p.side, t)) {
+        if (a.stunned[p.id] && a.stunned[q.id]) continue;
+        moves.push({ ...blankMove(p, 'swap', t), swapWith: q.id });
+      }
+    }
+  }
+  return moves;
+}
+
+function advisorMoves(s: GameState, a: Analysis, p: Piece): Move[] {
+  const unlocked = advisorUnlocked(s, p.side);
+  const rg = applyBonus(1, unlocked ? 2 : 1, a.bandBonus[p.id]);
+  const moves = lineMoves(s, a, p, DIAG, {
+    min: 1,
+    max: rg.max,
+    canKill: !rg.clamped,
+    riverLaw: false,
+    crossingManeuver: false,
+    castle: unlocked ? undefined : p.side,
+  });
+  for (const m of moves) if (inCastle(other(p.side), m.to)) m.canMorph = true;
+  moves.push(...advisorSwaps(s, a, p));
+  return moves;
+}
+
+/** The Advisor can also initiate the swap with an adjacent Lord. */
+function advisorSwaps(s: GameState, a: Analysis, p: Piece): Move[] {
+  if (s.lastSwapPly[p.side] === s.ply - 2 || !inCastle(p.side, p.pos!)) return [];
+  const out: Move[] = [];
+  for (const t of neighbours(p.pos!)) {
+    const q = at(s, t);
+    if (q && q.side === p.side && q.type === 'L' && !(a.stunned[p.id] && a.stunned[q.id])) {
+      out.push({ ...blankMove(p, 'swap', t), swapWith: q.id });
+    }
+  }
+  return out;
+}
+
+function marshallMoves(s: GameState, a: Analysis, p: Piece): Move[] {
+  const rg = applyBonus(1, 2, a.bandBonus[p.id]);
+  return lineMoves(s, a, p, ALL_DIRS, {
+    min: 1,
+    max: rg.max,
+    canKill: !rg.clamped,
+    riverLaw: false,
+    crossingManeuver: false,
+  });
+}
+
+function chariotMoves(s: GameState, a: Analysis, p: Piece): Move[] {
+  const rg = applyBonus(1, 7, a.bandBonus[p.id]);
+  return lineMoves(s, a, p, ORTHO, {
+    min: 1,
+    max: rg.max,
+    canKill: !rg.clamped,
+    riverLaw: true,
+    crossingManeuver: false,
+  });
+}
+
+function elephantMoves(s: GameState, a: Analysis, p: Piece): Move[] {
+  const moves: Move[] = [];
+  const bonus = a.bandBonus[p.id];
+  const diag = applyBonus(1, 3, bonus);
+  const orth = applyBonus(1, 1, bonus);
+  const f = forward(p.side);
+  const sets: { dirs: [number, number][]; rg: Range }[] = [
+    { dirs: DIAG, rg: diag },
+    {
+      dirs: [
+        [0, f],
+        [1, 0],
+        [-1, 0],
+      ],
+      rg: orth,
+    },
+  ];
+  for (const { dirs, rg } of sets) {
+    const mayKill = !rg.clamped && !a.tied[p.id];
+    for (const [dc, dr] of dirs) {
+      // Piercing: up to 2 kills along the path, the last one must be an enemy.
+      const kills: number[] = [];
+      let lastEnemy = true;
+      const path: number[] = [];
+      let pos = p.pos!;
+      for (let n = 1; n <= rg.max; n++) {
+        const t = step(pos, dc, dr);
+        if (t === null) break;
+        pos = t;
+        path.push(t);
+        const q = at(s, t);
+        if (q) {
+          if (!mayKill || kills.length >= 2 || q.type === 'L' && q.side === p.side) break;
+          if (q.side !== p.side && a.invisible[q.id]) break;
+          kills.push(t);
+          lastEnemy = q.side !== p.side;
+        }
+        if (n >= rg.min && (kills.length === 0 || lastEnemy)) {
+          moves.push({ ...blankMove(p, 'step', t), path: path.slice(), kills: kills.slice() });
+        }
+      }
+    }
+  }
+  return moves;
+}
+
+function horseMoves(s: GameState, a: Analysis, p: Piece): Move[] {
+  const rg = applyBonus(2, 3, a.bandBonus[p.id]);
+  const moves: Move[] = [];
+  const mayKill = !rg.clamped;
+  const seen = new Set<string>();
+  for (const [dx, dy] of DIAG) {
+    for (const orth of [
+      [dx, 0],
+      [0, dy],
+    ] as [number, number][]) {
+      let pos = p.pos!;
+      let budget = rg.max;
+      const path: number[] = [];
+      for (let seg = 1; seg <= rg.max; seg++) {
+        const [sc, sr] = seg % 2 === 1 ? [dx, dy] : orth;
+        const t = step(pos, sc, sr);
+        if (t === null) break;
+        const crossing = crossesRiver(rowOf(pos), rowOf(t));
+        let cost = crossing ? 2 : 1;
+        let finalOnly = false;
+        if (cost > budget) {
+          if (cost === 2 && budget === 1) {
+            finalOnly = true;
+            cost = 1;
+          } else break;
+        }
+        budget -= cost;
+        pos = t;
+        path.push(t);
+        const q = at(s, t);
+        const key = `${t}:${seg}`;
+        if (q) {
+          if (!finalOnly && seg >= rg.min && mayKill && canKill(s, a, p, q) && !seen.has(key)) {
+            seen.add(key);
+            moves.push({ ...blankMove(p, 'step', t), path: path.slice(), kills: [t] });
+          }
+          break;
+        }
+        if (seg >= rg.min && !seen.has(key)) {
+          seen.add(key);
+          moves.push({ ...blankMove(p, 'step', t), path: path.slice() });
+        }
+        if (finalOnly) break;
+      }
+    }
+  }
+  return dedupeByDest(moves);
+}
+
+/** Keep one move per destination/kill combination (paths only matter for animation). */
+function dedupeByDest(moves: Move[]): Move[] {
+  const seen = new Map<string, Move>();
+  for (const m of moves) {
+    const k = `${m.kind}:${m.to}:${m.kills.join(',')}:${m.charge}:${m.reveal}`;
+    if (!seen.has(k)) seen.set(k, m);
+  }
+  return [...seen.values()];
+}
+
+function gunMoves(s: GameState, a: Analysis, p: Piece): Move[] {
+  const bonus = a.bandBonus[p.id];
+  const normal = applyBonus(1, 3, bonus);
+  const moves = lineMoves(s, a, p, ORTHO, {
+    min: 1,
+    max: normal.max,
+    canKill: false,
+    riverLaw: true,
+    crossingManeuver: true,
+  });
+  const fire = applyBonus(2, 9, bonus);
+  if (!fire.clamped && !a.tied[p.id]) {
+    const dirs = bonus > 0 ? [...ORTHO, ...DIAG] : ORTHO;
+    for (const [dc, dr] of dirs) {
+      let screens = 0;
+      for (let n = 1; n <= fire.max; n++) {
+        const t = step(p.pos!, dc, dr, n);
+        if (t === null) break;
+        const q = at(s, t);
+        if (!q) continue;
+        if (screens === 0) {
+          screens = 1;
+          continue;
+        }
+        if (n >= fire.min && canKill(s, a, p, q)) {
+          const path: number[] = [];
+          for (let i = 1; i <= n; i++) path.push(step(p.pos!, dc, dr, i)!);
+          moves.push({ ...blankMove(p, 'fire', t), path, kills: [t] });
+        }
+        break;
+      }
+    }
+  }
+  return dedupeByDest(moves);
+}
+
+function kiteMoves(s: GameState, a: Analysis, p: Piece): Move[] {
+  const moves: Move[] = [];
+  const distances = new Set<number>();
+  for (const [dc, dr] of ALL_DIRS) {
+    for (let n = 1; ; n++) {
+      const t = step(p.pos!, dc, dr, n);
+      if (t === null) break;
+      const q = at(s, t);
+      if (!q) continue;
+      if (q.side === p.side) distances.add(n);
+      break;
+    }
+  }
+  const mayKill = !a.tied[p.id];
+  const seen = new Set<number>();
+  for (const d of distances) {
+    for (const [dc, dr] of ALL_DIRS) {
+      // In the controller's own direction the tile at distance d is the
+      // controller itself, so it is skipped by the ally check below.
+      const t = step(p.pos!, dc, dr, d);
+      if (t === null || seen.has(t)) continue;
+      const q = at(s, t);
+      if (q) {
+        if (q.side === p.side || !mayKill || !canKill(s, a, p, q)) continue;
+        seen.add(t);
+        moves.push({ ...blankMove(p, 'step', t), kills: [t] });
+      } else {
+        seen.add(t);
+        moves.push(blankMove(p, 'step', t));
+      }
+    }
+  }
+  return moves;
+}
+
+function spyMoves(s: GameState, a: Analysis, p: Piece): Move[] {
+  const rg = applyBonus(2, 3, a.bandBonus[p.id]);
+  const moves = new Map<number, Move>();
+  const start = p.pos!;
+  const rec = (pos: number, path: number[], dirs: [number, number][], turned: boolean) => {
+    if (path.length >= rg.max) return;
+    for (const d of DIAG) {
+      const last = dirs[dirs.length - 1];
+      if (last && last[0] === -d[0] && last[1] === -d[1]) continue; // no U-turn
+      const t = step(pos, d[0], d[1]);
+      if (t === null || t === start || path.includes(t)) continue;
+      const isTurn = !!last && (last[0] !== d[0] || last[1] !== d[1]);
+      const nowTurned = turned || isTurn;
+      const q = at(s, t);
+      const len = path.length + 1;
+      if (q) {
+        if (q.type === 'S' && q.side !== p.side && nowTurned && len >= rg.min && !moves.has(t)) {
+          moves.set(t, { ...blankMove(p, 'step', t), path: [...path, t], kills: [t] });
+        }
+        continue;
+      }
+      if (nowTurned && len >= rg.min && !moves.has(t)) {
+        moves.set(t, { ...blankMove(p, 'step', t), path: [...path, t] });
+      }
+      rec(t, [...path, t], [...dirs, d], nowTurned);
+    }
+  };
+  rec(start, [], [], false);
+  return [...moves.values()];
+}
+
+function bandMoves(s: GameState, _a: Analysis, p: Piece): Move[] {
+  const moves: Move[] = [];
+  for (let dc = -2; dc <= 2; dc++) {
+    for (let dr = -2; dr <= 2; dr++) {
+      if (Math.max(Math.abs(dc), Math.abs(dr)) !== 2) continue;
+      const t = step(p.pos!, dc, dr);
+      if (t !== null && s.board[t] === null) moves.push(blankMove(p, 'step', t));
+    }
+  }
+  return moves;
+}
+
+function soldierMoves(s: GameState, a: Analysis, p: Piece): Move[] {
+  const out: Move[] = [];
+  const f = forward(p.side);
+  const chargeOpts: (0 | 1 | 3)[] = [0];
+  if (s.charges[p.side] >= 1) chargeOpts.push(1);
+  if (s.charges[p.side] >= 3) chargeOpts.push(3);
+  const revealOpts = p.ranger && !p.revealed ? [false, true] : [p.ranger && p.revealed];
+  const rg0 = applyBonus(1, 1, a.bandBonus[p.id]);
+
+  for (const asRanger of revealOpts) {
+    for (const charge of chargeOpts) {
+      const max = rg0.max + (charge === 1 ? 1 : charge === 3 ? 2 : 0);
+      const dirs: [number, number][] = [[0, f]];
+      const onEnemySoil = !isHomeSoil(p.side, rowOf(p.pos!));
+      if (onEnemySoil) dirs.push([1, 0], [-1, 0]);
+      if (p.veteran) dirs.push([0, -f]);
+      if (asRanger) {
+        dirs.push([1, f], [-1, f]);
+        if (p.veteran) dirs.push([1, -f], [-1, -f]);
+      }
+      const ms = lineMoves(
+        s,
+        a,
+        p,
+        dirs,
+        {
+          min: 1,
+          max,
+          canKill: !rg0.clamped,
+          riverLaw: !asRanger,
+          crossingManeuver: true,
+        },
+        { charge, reveal: asRanger && !p.revealed },
+      );
+      out.push(...ms);
+    }
+  }
+  // Drop charged variants whose destination a smaller charge already reaches.
+  const key = (m: Move) => `${m.to}:${m.reveal}:${m.kills.length}`;
+  const c0 = new Set(out.filter((m) => m.charge === 0).map(key));
+  const c1 = new Set(out.filter((m) => m.charge === 1).map(key));
+  return dedupeByDest(
+    out.filter((m) => m.charge === 0 || (!c0.has(key(m)) && (m.charge === 1 || !c1.has(key(m))))),
+  );
+}
+
+function pigeonMoves(s: GameState, a: Analysis, p: Piece): Move[] {
+  const moves: Move[] = [];
+  for (const [dc, dr] of ALL_DIRS) {
+    let jumped = 0;
+    for (let n = 1; ; n++) {
+      const t = step(p.pos!, dc, dr, n);
+      if (t === null) break;
+      if (s.board[t] !== null) {
+        jumped++;
+        continue;
+      }
+      if (n < 2 || jumped === 0) continue;
+      const allies = neighbours(t)
+        .map((x) => at(s, x))
+        .filter((q): q is Piece => !!q && q.side === p.side && q.id !== p.id);
+      if (allies.length === 0) continue;
+      const base: Move = { ...blankMove(p, 'pigeon', t), path: pathTo(p.pos!, dc, dr, n) };
+      moves.push(base);
+      for (const ally of allies) {
+        const ex = expressFor(s, a, p, t, ally, -dc, -dr, n);
+        for (const e of ex) moves.push({ ...base, express: e });
+      }
+    }
+  }
+  return moves;
+}
+
+function pathTo(from: number, dc: number, dr: number, n: number) {
+  const out: number[] = [];
+  for (let i = 1; i <= n; i++) out.push(step(from, dc, dr, i)!);
+  return out;
+}
+
+/** Express: the ally repeats the Pigeon's flight in the opposite direction. */
+function expressFor(
+  s: GameState,
+  a: Analysis,
+  pigeon: Piece,
+  pigeonTo: number,
+  ally: Piece,
+  dc: number,
+  dr: number,
+  n: number,
+): ExpressPart[] {
+  if (a.stunned[ally.id]) return [];
+  const from = ally.pos!;
+  const to = step(from, dc, dr, n);
+  if (to === null) return [];
+  // Board as it is after the Pigeon has landed.
+  const occ = (t: number) => {
+    if (t === pigeon.pos) return null;
+    if (t === pigeonTo) return pigeon;
+    return at(s, t);
+  };
+  if ((ally.type === 'L' || (ally.type === 'A' && !advisorUnlocked(s, ally.side))) && !inCastle(ally.side, to)) return [];
+  const path = pathTo(from, dc, dr, n);
+  const between = path.slice(0, -1).map(occ).filter(Boolean).length;
+  const target = occ(to);
+  const flyer = ally.type === 'K' || ally.type === 'B';
+  const res: ExpressPart[] = [];
+  const kill = target && target.side !== ally.side && canKill(s, a, ally, target);
+
+  if (ally.type === 'G') {
+    if (between === 0 && !target) res.push({ piece: ally.id, from, to, path, kills: [], fire: false });
+    if (between === 1 && target && kill && n >= 2) res.push({ piece: ally.id, from, to, path, kills: [to], fire: true });
+    return res;
+  }
+  if (!flyer && between > 0) return [];
+  if (!target) res.push({ piece: ally.id, from, to, path, kills: [], fire: false });
+  else if (kill) res.push({ piece: ally.id, from, to, path, kills: [to], fire: false });
+  return res;
+}
+
+function deployMoves(s: GameState, p: Piece): Move[] {
+  const moves: Move[] = [];
+  const enemy = other(p.side);
+  for (let t = 0; t < COLS * ROWS; t++) {
+    if (s.board[t] !== null) continue;
+    const r = rowOf(t);
+    const rel = p.side === 'red' ? r : ROWS - 1 - r; // 0 = own back row
+    let ok = false;
+    if (p.type === 'P') ok = !inCastle(enemy, t);
+    if (p.type === 'B') ok = rel <= 6;
+    if (p.type === 'S') ok = inCastle(p.side, t) || rel >= 7;
+    if (ok) moves.push({ ...blankMove(p, 'deploy', t), from: null });
+  }
+  return moves;
+}
+
+export function movesForPiece(s: GameState, pieceId: number, a: Analysis = analyze(s)): Move[] {
+  const p = s.pieces[pieceId];
+  if (s.result || p.side !== s.turn) return [];
+  if (p.zone === 'dais') return deployMoves(s, p);
+  if (p.zone !== 'board' || p.pos === null) return [];
+  if (a.stunned[p.id]) {
+    // A stunned Lord may still be swapped by a free Advisor (only both stunned blocks it).
+    if (p.type === 'L') return lordMoves(s, a, p).filter((m) => m.kind === 'swap');
+    if (p.type === 'A') return advisorSwaps(s, a, p);
+    return [];
+  }
+  switch (p.type) {
+    case 'L':
+      return lordMoves(s, a, p);
+    case 'A':
+      return advisorMoves(s, a, p);
+    case 'M':
+      return marshallMoves(s, a, p);
+    case 'C':
+      return chariotMoves(s, a, p);
+    case 'E':
+      return elephantMoves(s, a, p);
+    case 'H':
+      return horseMoves(s, a, p);
+    case 'G':
+      return gunMoves(s, a, p);
+    case 'K':
+      return kiteMoves(s, a, p);
+    case 'S':
+      return spyMoves(s, a, p);
+    case 'B':
+      return bandMoves(s, a, p);
+    case 'P':
+      return pigeonMoves(s, a, p);
+    case 'T':
+      return soldierMoves(s, a, p);
+  }
+}
+
+export function legalMoves(s: GameState): Move[] {
+  if (s.result) return [];
+  const a = analyze(s);
+  const out: Move[] = [];
+  for (const p of s.pieces) {
+    if (p.side !== s.turn || p.zone === 'dead') continue;
+    out.push(...movesForPiece(s, p.id, a));
+  }
+  out.push(skipMove(s));
+  return out;
+}
+
+export function skipMove(_s?: GameState): Move {
+  return {
+    kind: 'skip',
+    piece: -1,
+    from: null,
+    to: -1,
+    path: [],
+    kills: [],
+    charge: 0,
+    reveal: false,
+    canMorph: false,
+  };
+}
+

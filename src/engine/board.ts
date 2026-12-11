@@ -1,0 +1,144 @@
+import type { GameState, Piece, PieceType, Side } from './types';
+
+export const COLS = 9;
+export const ROWS = 10;
+export const TILES = COLS * ROWS;
+
+export const idx = (col: number, row: number) => row * COLS + col;
+export const colOf = (t: number) => t % COLS;
+export const rowOf = (t: number) => Math.floor(t / COLS);
+export const onBoard = (col: number, row: number) => col >= 0 && col < COLS && row >= 0 && row < ROWS;
+
+export const FILES = 'abcdefghi';
+export const tileName = (t: number) => `${FILES[colOf(t)]}${rowOf(t) + 1}`;
+export function parseTile(name: string): number {
+  const col = FILES.indexOf(name[0]);
+  const row = parseInt(name.slice(1), 10) - 1;
+  if (col < 0 || !onBoard(col, row)) throw new Error(`bad tile ${name}`);
+  return idx(col, row);
+}
+
+export const other = (s: Side): Side => (s === 'red' ? 'green' : 'red');
+/** Row direction that counts as "forward" for a side. */
+export const forward = (s: Side) => (s === 'red' ? 1 : -1);
+
+/** Red home soil is rows 0..4 (ranks 1-5); Green home soil is rows 5..9. */
+export const isHomeSoil = (s: Side, row: number) => (s === 'red' ? row <= 4 : row >= 5);
+export const crossesRiver = (r1: number, r2: number) => (r1 <= 4) !== (r2 <= 4);
+export const lastRowFor = (s: Side) => (s === 'red' ? ROWS - 1 : 0);
+
+export function inCastle(s: Side, t: number): boolean {
+  const c = colOf(t);
+  const r = rowOf(t);
+  if (c < 3 || c > 5) return false;
+  return s === 'red' ? r <= 2 : r >= 7;
+}
+export const inAnyCastle = (t: number) => inCastle('red', t) || inCastle('green', t);
+/** A castle wall lies between two adjacent tiles when exactly one is inside a castle. */
+export const wallBetween = (a: number, b: number) => inAnyCastle(a) !== inAnyCastle(b);
+
+/** Tile colour as printed on the board: true = white (a1 white when col+row even, 1-based). */
+export const isWhiteTile = (t: number) => (colOf(t) + rowOf(t)) % 2 === 0;
+
+export const ORTHO: [number, number][] = [
+  [0, 1],
+  [0, -1],
+  [1, 0],
+  [-1, 0],
+];
+export const DIAG: [number, number][] = [
+  [1, 1],
+  [1, -1],
+  [-1, 1],
+  [-1, -1],
+];
+export const ALL_DIRS: [number, number][] = [...ORTHO, ...DIAG];
+
+export function step(t: number, dc: number, dr: number, n = 1): number | null {
+  const c = colOf(t) + dc * n;
+  const r = rowOf(t) + dr * n;
+  return onBoard(c, r) ? idx(c, r) : null;
+}
+
+export function chebyshev(a: number, b: number) {
+  return Math.max(Math.abs(colOf(a) - colOf(b)), Math.abs(rowOf(a) - rowOf(b)));
+}
+
+export const COMMANDERS: PieceType[] = ['L', 'A', 'M'];
+export const SOLDIERS: PieceType[] = ['T'];
+export const NONCOMBATANTS: PieceType[] = ['S', 'B', 'P'];
+/** Common pieces obey the River Law. */
+export const COMMON: PieceType[] = ['C', 'H', 'G', 'T'];
+
+export type Rank = 'commander' | 'officer' | 'soldier';
+export const rankOf = (t: PieceType): Rank =>
+  COMMANDERS.includes(t) ? 'commander' : t === 'T' ? 'soldier' : 'officer';
+
+export const LIVES: Record<Rank, number> = { soldier: 1, officer: 2, commander: 3 };
+
+/** Back row from a1 to i1 for Red; Green mirrors it (180° rotation). */
+const RED_BACK: PieceType[] = ['C', 'H', 'K', 'A', 'L', 'M', 'E', 'H', 'C'];
+const TROOP_COLS = [0, 2, 3, 4, 5, 6, 8];
+const GUN_COLS = [1, 7];
+
+export interface SetupOptions {
+  /** Columns (0..8) of the two Troops that are secretly Rangers, per side. */
+  rangers?: Record<Side, number[]>;
+}
+
+export function initialState(opts: SetupOptions = {}): GameState {
+  const pieces: Piece[] = [];
+  const board: (number | null)[] = new Array(TILES).fill(null);
+  const rangers = opts.rangers ?? { red: [3, 5], green: [3, 5] };
+
+  const add = (type: PieceType, side: Side, pos: number | null, ranger = false) => {
+    const p: Piece = {
+      id: pieces.length,
+      type,
+      side,
+      zone: pos === null ? 'dais' : 'board',
+      pos,
+      ranger,
+      revealed: false,
+      veteran: false,
+      stunUntil: 0,
+    };
+    pieces.push(p);
+    if (pos !== null) board[pos] = p.id;
+  };
+
+  for (const side of ['red', 'green'] as Side[]) {
+    const mirror = (c: number) => (side === 'red' ? c : COLS - 1 - c);
+    const back = side === 'red' ? 0 : 9;
+    const gunRow = side === 'red' ? 2 : 7;
+    const troopRow = side === 'red' ? 3 : 6;
+    RED_BACK.forEach((type, c) => add(type, side, idx(mirror(c), back)));
+    GUN_COLS.forEach((c) => add('G', side, idx(c, gunRow)));
+    TROOP_COLS.forEach((c) => add('T', side, idx(c, troopRow), rangers[side].includes(c)));
+    (['S', 'B', 'P'] as PieceType[]).forEach((type) => add(type, side, null));
+  }
+
+  return {
+    pieces,
+    board,
+    ply: 0,
+    turn: 'red',
+    charges: { red: 3, green: 3 },
+    lastSwapPly: { red: -10, green: -10 },
+    consecutiveSkips: 0,
+    result: null,
+    history: [],
+  };
+}
+
+export function cloneState(s: GameState): GameState {
+  return {
+    ...s,
+    pieces: s.pieces.map((p) => ({ ...p })),
+    board: s.board.slice(),
+    charges: { ...s.charges },
+    lastSwapPly: { ...s.lastSwapPly },
+    history: s.history.slice(),
+    result: s.result ? { ...s.result } : null,
+  };
+}

@@ -1,0 +1,188 @@
+import { COLS, FILES, ROWS, colOf, idx, isWhiteTile, rowOf } from '../engine';
+import type { Analysis } from '../engine/rules';
+import type { GameState, Side } from '../engine';
+import { IconDefs, PieceSvg, lookOf, type IconSet } from './PieceSvg';
+
+export type TargetKind = 'move' | 'kill' | 'charge' | 'reveal' | 'deploy';
+
+interface Props {
+  state: GameState;
+  analysis: Analysis;
+  set: IconSet;
+  flipped: boolean;
+  selectedTile: number | null;
+  targets: Map<number, TargetKind>;
+  lastMove: { from: number | null; to: number; extra?: number } | null;
+  secretSide: Side | null;
+  setupPick?: Set<number>;
+  onTileClick: (tile: number) => void;
+}
+
+const M = 0.62; // margin for coordinates
+const W = COLS + 2 * M;
+const H = ROWS + 2 * M;
+
+export function tileXY(t: number, flipped: boolean): [number, number] {
+  const c = colOf(t);
+  const r = rowOf(t);
+  const x = flipped ? COLS - 1 - c : c;
+  const y = flipped ? r : ROWS - 1 - r;
+  return [M + x + 0.5, M + y + 0.5];
+}
+
+export function Board({ state, analysis, set, flipped, selectedTile, targets, lastMove, secretSide, setupPick, onTileClick }: Props) {
+  const xy = (t: number) => tileXY(t, flipped);
+  const lineColor = '#f1d34a';
+  // River sits between ranks 5 and 6 (centre line is the same when flipped).
+  const riverY = M + 5;
+  const castle = (side: Side) => {
+    const corner = side === 'red' ? idx(3, 0) : idx(3, 7);
+    const other = side === 'red' ? idx(5, 2) : idx(5, 9);
+    const [x1, y1] = xy(corner);
+    const [x2, y2] = xy(other);
+    const x = Math.min(x1, x2) - 0.5;
+    const y = Math.min(y1, y2) - 0.5;
+    return (
+      <rect
+        key={side}
+        x={x + 0.04}
+        y={y + 0.04}
+        width={3 - 0.08}
+        height={3 - 0.08}
+        fill="none"
+        stroke={side === 'red' ? '#d8232a' : '#17702f'}
+        strokeWidth={0.08}
+      />
+    );
+  };
+
+  const lines = [];
+  for (let c = 0; c < COLS; c++) {
+    // vertical lines per half (they stop at the river)
+    for (const [r0, r1] of [
+      [0, 4],
+      [5, 9],
+    ]) {
+      const [x, ya] = xy(idx(c, r0));
+      const [, yb] = xy(idx(c, r1));
+      lines.push(<line key={`v${c}-${r0}`} x1={x} y1={ya} x2={x} y2={yb} stroke={lineColor} strokeWidth={0.05} />);
+    }
+  }
+  for (let r = 0; r < ROWS; r++) {
+    const [xa, y] = xy(idx(0, r));
+    const [xb] = xy(idx(COLS - 1, r));
+    lines.push(<line key={`h${r}`} x1={xa} y1={y} x2={xb} y2={y} stroke={lineColor} strokeWidth={0.05} />);
+  }
+
+  const tiles = [];
+  for (let t = 0; t < COLS * ROWS; t++) {
+    const [x, y] = xy(t);
+    tiles.push(
+      <circle key={`t${t}`} cx={x} cy={y} r={0.2} fill={isWhiteTile(t) ? '#f4f4f4' : '#1d1d1d'} stroke="#00000033" strokeWidth={0.015} />,
+    );
+  }
+
+  const coords = [];
+  for (let c = 0; c < COLS; c++) {
+    const [x] = xy(idx(c, 0));
+    coords.push(
+      <text key={`fb${c}`} x={x} y={H - 0.18} className="coord">
+        {FILES[c]}
+      </text>,
+      <text key={`ft${c}`} x={x} y={0.42} className="coord">
+        {FILES[c]}
+      </text>,
+    );
+  }
+  for (let r = 0; r < ROWS; r++) {
+    const [, y] = xy(idx(0, r));
+    coords.push(
+      <text key={`rl${r}`} x={0.3} y={y + 0.1} className="coord">
+        {r + 1}
+      </text>,
+      <text key={`rr${r}`} x={W - 0.3} y={y + 0.1} className="coord">
+        {r + 1}
+      </text>,
+    );
+  }
+
+  const highlight = [];
+  if (lastMove) {
+    for (const t of [lastMove.from, lastMove.to, lastMove.extra]) {
+      if (t === null || t === undefined || t < 0) continue;
+      const [x, y] = xy(t);
+      highlight.push(<rect key={`lm${t}`} x={x - 0.47} y={y - 0.47} width={0.94} height={0.94} rx={0.12} fill="#ffe36e" opacity={0.35} />);
+    }
+  }
+  if (selectedTile !== null) {
+    const [x, y] = xy(selectedTile);
+    highlight.push(<rect key="sel" x={x - 0.48} y={y - 0.48} width={0.96} height={0.96} rx={0.14} fill="#5ad1ff" opacity={0.45} />);
+  }
+
+  const pieces = state.pieces
+    .filter((p) => p.zone === 'board' && p.pos !== null)
+    .map((p) => {
+      const [x, y] = xy(p.pos!);
+      const look = lookOf(p, secretSide === p.side, analysis.stunned[p.id]);
+      const picked = setupPick?.has(p.id);
+      return (
+        <g key={p.id} className="piece" style={{ transform: `translate(${x}px, ${y}px)` }}>
+          <PieceSvg look={{ ...look, secretRanger: look.secretRanger || picked }} set={set} />
+        </g>
+      );
+    });
+
+  const marks = [...targets.entries()].map(([t, kind]) => {
+    const [x, y] = xy(t);
+    if (kind === 'kill')
+      return <circle key={`m${t}`} cx={x} cy={y} r={0.44} fill="none" stroke="#ff3b30" strokeWidth={0.07} className="mark" />;
+    const fill = kind === 'charge' ? '#ff9f0a' : kind === 'reveal' ? '#f2e85a' : kind === 'deploy' ? '#5ad1ff' : '#34c759';
+    return (
+      <circle
+        key={`m${t}`}
+        cx={x}
+        cy={y}
+        r={0.15}
+        fill={fill}
+        stroke="#00000066"
+        strokeWidth={0.02}
+        opacity={kind === 'charge' ? 0.7 : 0.95}
+        className="mark"
+      />
+    );
+  });
+
+  return (
+    <svg className="board" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Cota board">
+      <IconDefs set={set} />
+      <rect x={0} y={0} width={W} height={H} rx={0.2} fill="#e9d8b4" />
+      <rect x={M - 0.1} y={M - 0.1} width={COLS + 0.2} height={ROWS + 0.2} fill="#c9935a" stroke="#8d6136" strokeWidth={0.05} />
+      <rect x={M - 0.1} y={riverY - 0.3} width={COLS + 0.2} height={0.6} fill="#1666d6" />
+      <rect x={M - 0.1} y={riverY - 0.07} width={COLS + 0.2} height={0.14} fill="#0c4fb3" opacity={0.6} />
+      {lines}
+      {castle('red')}
+      {castle('green')}
+      {coords}
+      {highlight}
+      {tiles}
+      {pieces}
+      {marks}
+      {/* Click layer */}
+      {Array.from({ length: COLS * ROWS }, (_, t) => {
+        const [x, y] = xy(t);
+        return (
+          <rect
+            key={`c${t}`}
+            x={x - 0.5}
+            y={y - 0.5}
+            width={1}
+            height={1}
+            fill="transparent"
+            onClick={() => onTileClick(t)}
+            style={{ cursor: 'pointer' }}
+          />
+        );
+      })}
+    </svg>
+  );
+}

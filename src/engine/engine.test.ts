@@ -1,0 +1,274 @@
+import { describe, expect, it } from 'vitest';
+import { applyMove, initialState, legalMoves, movesForPiece, parseTile, tileName, analyze } from './index';
+import type { GameState, PieceType, Side } from './index';
+
+/** Empty board with both Lords placed, so the game is not over. */
+function empty(turn: Side = 'red'): GameState {
+  const s = initialState();
+  s.board.fill(null);
+  for (const p of s.pieces) {
+    p.zone = 'dead';
+    p.pos = null;
+  }
+  s.pieces = [];
+  s.turn = turn;
+  s.ply = turn === 'red' ? 0 : 1;
+  place(s, 'L', 'red', 'e1');
+  place(s, 'L', 'green', 'e10');
+  return s;
+}
+
+function place(s: GameState, type: PieceType, side: Side, tile: string, extra: Partial<{ ranger: boolean; revealed: boolean; veteran: boolean }> = {}) {
+  const t = parseTile(tile);
+  const id = s.pieces.length;
+  s.pieces.push({ id, type, side, zone: 'board', pos: t, ranger: false, revealed: false, veteran: false, stunUntil: 0, ...extra });
+  s.board[t] = id;
+  return id;
+}
+
+const dests = (s: GameState, id: number, filter: (m: ReturnType<typeof movesForPiece>[number]) => boolean = () => true) =>
+  [...new Set(movesForPiece(s, id).filter(filter).map((m) => tileName(m.to)))].sort();
+
+describe('setup', () => {
+  it('places 18 pieces per side on board and 3 on the dais', () => {
+    const s = initialState();
+    for (const side of ['red', 'green'] as Side[]) {
+      expect(s.pieces.filter((p) => p.side === side && p.zone === 'board')).toHaveLength(18);
+      expect(s.pieces.filter((p) => p.side === side && p.zone === 'dais')).toHaveLength(3);
+    }
+    const at = (t: string) => s.pieces[s.board[parseTile(t)]!];
+    expect(at('e1').type).toBe('L');
+    expect(at('d1').type).toBe('A');
+    expect(at('f1').type).toBe('M');
+    expect(at('c1').type).toBe('K');
+    expect(at('g1').type).toBe('E');
+    expect(at('e10').type).toBe('L');
+    expect(at('f10').type).toBe('A');
+    expect(at('d10').type).toBe('M');
+    expect(at('g10').type).toBe('K');
+    expect(at('c10').type).toBe('E');
+    expect(at('b3').type).toBe('G');
+    expect(at('h8').type).toBe('G');
+    expect(s.board[parseTile('b4')]).toBeNull();
+  });
+
+  it('has legal moves for Red at the start', () => {
+    expect(legalMoves(initialState()).length).toBeGreaterThan(20);
+  });
+});
+
+describe('river law', () => {
+  it('chariot pays 2 steps to cross the river', () => {
+    const s = empty();
+    const c = place(s, 'C', 'red', 'a1');
+    // a1 -> a5 costs 4 steps, crossing to a6 costs 2 more (6), then a7 (7).
+    expect(dests(s, c).filter((t) => t.startsWith('a'))).toEqual(['a2', 'a3', 'a4', 'a5', 'a6', 'a7'].sort());
+  });
+
+  it('with one step left a common piece may cross only onto a vacant tile', () => {
+    const s = empty();
+    const c = place(s, 'C', 'red', 'a2'); // a2->a5 = 3 steps, 4 left; a6 costs 2 -> 2 left; a7, a8
+    expect(dests(s, c).filter((t) => t.startsWith('a'))).toContain('a8');
+    const s2 = empty();
+    const c2 = place(s2, 'C', 'red', 'a1');
+    place(s2, 'T', 'green', 'a7'); // a1..a5 4 steps, a6 6 steps, a7 kill = 7
+    expect(dests(s2, c2)).toContain('a7');
+  });
+
+  it('troop crosses the river diagonally and cannot kill when crossing with its last step', () => {
+    const s = empty();
+    const t = place(s, 'T', 'red', 'c5');
+    expect(dests(s, t, (m) => m.charge === 0)).toEqual(['b6', 'd6']);
+    place(s, 'T', 'green', 'b6');
+    expect(dests(s, t, (m) => m.charge === 0)).toEqual(['d6']);
+  });
+
+  it('troop moves sideways only on enemy soil', () => {
+    const s = empty();
+    const t = place(s, 'T', 'red', 'c4');
+    expect(dests(s, t, (m) => m.charge === 0)).toEqual(['c5']);
+    const s2 = empty();
+    const t2 = place(s2, 'T', 'red', 'c7');
+    expect(dests(s2, t2, (m) => m.charge === 0)).toEqual(['b7', 'c8', 'd7']);
+  });
+
+  it('a charged troop moves one extra step', () => {
+    const s = empty();
+    const t = place(s, 'T', 'red', 'c3');
+    expect(dests(s, t, (m) => m.charge === 1)).toEqual(['c5']);
+    expect(dests(s, t, (m) => m.charge === 3)).toEqual(['b6', 'd6']);
+  });
+});
+
+describe('pieces', () => {
+  it('lord stays in its castle', () => {
+    const s = empty();
+    expect(dests(s, 0)).toEqual(['d1', 'e2', 'f1']);
+  });
+
+  it('lord and advisor can swap, but not on consecutive plies', () => {
+    const s = empty();
+    const a = place(s, 'A', 'red', 'd2');
+    const swap = movesForPiece(s, 0).find((m) => m.kind === 'swap')!;
+    expect(swap).toBeTruthy();
+    let st = applyMove(s, swap).state;
+    expect(tileName(st.pieces[0].pos!)).toBe('d2');
+    expect(tileName(st.pieces[a].pos!)).toBe('e1');
+    st = applyMove(st, legalMoves(st).find((m) => m.kind === 'skip')!).state;
+    expect(movesForPiece(st, 0).some((m) => m.kind === 'swap')).toBe(false);
+  });
+
+  it('horse moves in 1x2 and 2x3 shapes and is blocked', () => {
+    const s = empty();
+    const h = place(s, 'H', 'red', 'e5');
+    const d = dests(s, h);
+    expect(d).toContain('f3'); // (1,-2) via diag then orth
+    expect(d).toContain('g2'); // (2,-3)
+    expect(d).not.toContain('e4');
+    place(s, 'T', 'red', 'f4'); // blocks the diagonal first step to the lower right
+    const d2 = dests(s, h);
+    expect(d2).not.toContain('f3');
+    expect(d2).not.toContain('g2');
+  });
+
+  it('elephant pierces up to two pieces, last one an enemy', () => {
+    const s = empty();
+    const e = place(s, 'E', 'red', 'c3');
+    const ally = place(s, 'T', 'red', 'd4');
+    const enemy = place(s, 'T', 'green', 'e5');
+    const ms = movesForPiece(s, e).filter((m) => m.kills.length > 0);
+    const through = ms.find((m) => tileName(m.to) === 'f6');
+    expect(through?.kills.map(tileName)).toEqual(['d4', 'e5']);
+    // Stopping on the ally alone is not allowed (last killed must be an enemy).
+    expect(ms.find((m) => tileName(m.to) === 'd4')).toBeUndefined();
+    const st = applyMove(s, through!).state;
+    expect(st.pieces[ally].zone).toBe('dead');
+    expect(st.pieces[enemy].zone).toBe('dead');
+  });
+
+  it('gun fires over exactly one piece and deals fan collateral', () => {
+    const s = empty();
+    const g = place(s, 'G', 'red', 'b3');
+    place(s, 'T', 'red', 'b5'); // screen
+    const target = place(s, 'H', 'green', 'b8');
+    const soldier = place(s, 'T', 'green', 'b9'); // forward collateral -> dies
+    const officer = place(s, 'C', 'green', 'a9'); // side collateral -> stunned
+    const fire = movesForPiece(s, g).find((m) => m.kind === 'fire')!;
+    expect(tileName(fire.to)).toBe('b8');
+    const { state } = applyMove(s, fire);
+    expect(state.pieces[target].zone).toBe('dead');
+    expect(state.pieces[soldier].zone).toBe('dead');
+    expect(state.pieces[officer].zone).toBe('board');
+    expect(analyze(state).stunned[officer]).toBe(true);
+    expect(state.history[0].san).toBe('G××b8');
+  });
+
+  it('gun normal move cannot kill', () => {
+    const s = empty();
+    const g = place(s, 'G', 'red', 'b3');
+    place(s, 'T', 'green', 'b4');
+    expect(dests(s, g)).not.toContain('b4');
+  });
+
+  it('kite flies the controller distance in other directions', () => {
+    const s = empty();
+    const k = place(s, 'K', 'red', 'e5');
+    place(s, 'T', 'red', 'e3'); // controller at distance 2 (south)
+    const d = dests(s, k);
+    expect(d).toEqual(['c3', 'c5', 'c7', 'e7', 'g3', 'g5', 'g7'].sort());
+  });
+
+  it('spy must zigzag', () => {
+    const s = empty();
+    const sp = place(s, 'S', 'red', 'e4');
+    const d = dests(s, sp);
+    expect(d).not.toContain('g6'); // straight diagonal is not allowed
+    expect(d).toContain('e6'); // NE then NW
+  });
+
+  it('band boosts allies and weakens enemies', () => {
+    const s = empty();
+    place(s, 'B', 'red', 'b3');
+    const t = place(s, 'T', 'red', 'c3');
+    expect(analyze(s).bandBonus[t]).toBe(1);
+    expect(dests(s, t, (m) => m.charge === 0)).toEqual(['c4', 'c5']);
+    const enemy = place(s, 'C', 'green', 'a4');
+    expect(analyze(s).bandBonus[enemy]).toBe(-1);
+  });
+
+  it('pigeon flies over a piece and expresses an ally the opposite way', () => {
+    const s = empty();
+    const pg = place(s, 'P', 'red', 'a3');
+    place(s, 'T', 'green', 'b3'); // jumped piece
+    const c = place(s, 'C', 'red', 'd4'); // ally next to landing tile c3
+    const ms = movesForPiece(s, pg).filter((m) => tileName(m.to) === 'c3');
+    const ex = ms.find((m) => m.express?.piece === c);
+    expect(ex).toBeTruthy();
+    expect(tileName(ex!.express!.to)).toBe('b4');
+  });
+
+  it('deploying from the dais ends the ply', () => {
+    const s = initialState();
+    const band = s.pieces.find((p) => p.type === 'B' && p.side === 'red')!;
+    const m = movesForPiece(s, band.id).find((x) => tileName(x.to) === 'b7')!;
+    expect(m).toBeTruthy();
+    expect(movesForPiece(s, band.id).some((x) => tileName(x.to) === 'b9')).toBe(false);
+    const st = applyMove(s, m).state;
+    expect(st.turn).toBe('green');
+  });
+});
+
+describe('surround and winning', () => {
+  it('captures a piece surrounded at distance 1', () => {
+    const s = empty();
+    const victim = place(s, 'H', 'green', 'e5');
+    place(s, 'T', 'red', 'e4');
+    place(s, 'C', 'red', 'd5');
+    place(s, 'C', 'red', 'f5');
+    const c = place(s, 'C', 'red', 'e8');
+    const m = movesForPiece(s, c).find((x) => tileName(x.to) === 'e6')!;
+    const { state, events } = applyMove(s, m);
+    expect(events.captured).toContain(victim);
+    expect(state.pieces[victim].side).toBe('red');
+  });
+
+  it('killing the enemy lord wins', () => {
+    const s = empty();
+    const c = place(s, 'C', 'red', 'e8');
+    const m = movesForPiece(s, c).find((x) => tileName(x.to) === 'e10')!;
+    const { state } = applyMove(s, m);
+    expect(state.result).toEqual({ winner: 'red', reason: 'lord-killed' });
+    expect(state.history[0].san).toBe('C×e10W');
+  });
+
+  it('four consecutive skips draw', () => {
+    let s = empty();
+    for (let i = 0; i < 4; i++) s = applyMove(s, legalMoves(s).find((m) => m.kind === 'skip')!).state;
+    expect(s.result).toEqual({ winner: null, reason: 'skips' });
+  });
+});
+
+describe('random play', () => {
+  it('keeps board and pieces consistent over many random games', () => {
+    let seed = 12345;
+    const rand = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+    let finished = 0;
+    for (let g = 0; g < 60; g++) {
+      let s = initialState({ rangers: { red: [0, 4], green: [2, 6] } });
+      for (let i = 0; i < 250 && !s.result; i++) {
+        const ms = legalMoves(s);
+        const nonSkip = ms.filter((m) => m.kind !== 'skip');
+        const pool = nonSkip.length && rand() > 0.02 ? nonSkip : ms;
+        const m = pool[Math.floor(rand() * pool.length)];
+        s = applyMove(s, m, m.canMorph ? { morph: 'C' } : {}).state;
+        for (const p of s.pieces) {
+          if (p.zone === 'board') expect(s.board[p.pos!]).toBe(p.id);
+          else expect(p.pos).toBeNull();
+        }
+        expect(s.board.filter((x) => x !== null).length).toBe(s.pieces.filter((p) => p.zone === 'board').length);
+      }
+      if (s.result) finished++;
+    }
+    expect(finished).toBeGreaterThan(0);
+  });
+});
