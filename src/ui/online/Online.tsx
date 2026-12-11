@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import { doc, onSnapshot, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { call, errorCode, fb } from '../../firebase/client';
@@ -15,8 +15,11 @@ import { HistoryPage } from './HistoryPage';
 import { ReplayPage } from './ReplayPage';
 import { SearchPlayers } from './SearchPlayers';
 import { Avatar } from './Avatar';
+import { CommunityPage, type CommunityTab } from './CommunityPage';
+import { communityStrings } from './communityStrings';
+import { useChallenges, useChats, useRequests } from './useCommunity';
 
-type View = { kind: 'lobby' } | { kind: 'profile'; uid: string } | { kind: 'history' } | { kind: 'search' } | { kind: 'replay'; id: string };
+type View = { kind: 'lobby' } | { kind: 'profile'; uid: string } | { kind: 'history' } | { kind: 'search' } | { kind: 'community' } | { kind: 'replay'; id: string };
 
 interface Props {
   lang: Lang;
@@ -30,7 +33,6 @@ interface Props {
 /** Online section: sign-in, username, lobby and online games. Loaded on demand. */
 export default function Online({ lang, iconSets, onExit, joinId, onJoined }: Props) {
   const s = onlineStrings(lang);
-  const p = profileStrings(lang);
   const [view, setView] = useState<View>({ kind: 'lobby' });
   const [user, setUser] = useState<User | null | undefined>(undefined);
   const [profile, setProfile] = useState<UserProfile | null | undefined>(undefined);
@@ -111,6 +113,26 @@ export default function Online({ lang, iconSets, onExit, joinId, onJoined }: Pro
   };
 
   if (user === undefined || (user && profile === undefined)) return <div className="online-page loading">…</div>;
+  if (user && profile)
+    return (
+      <SignedIn
+        lang={lang}
+        iconSets={iconSets}
+        uid={user.uid}
+        profile={profile}
+        gameId={gameId}
+        setGameId={setGameId}
+        view={view}
+        setView={setView}
+        joinId={joinId}
+        join={join}
+        joinErr={joinErr}
+        onJoined={onJoined}
+        onExit={onExit}
+        out={out}
+        open={open}
+      />
+    );
   if (!user)
     return (
       <div className="online-page">
@@ -123,6 +145,79 @@ export default function Online({ lang, iconSets, onExit, joinId, onJoined }: Pro
         <UsernameForm s={s} lang={lang} onSignOut={out} />
       </div>
     );
+  return null;
+}
+
+interface SignedInProps {
+  lang: Lang;
+  iconSets: IconSets;
+  uid: string;
+  profile: UserProfile;
+  gameId: string | null;
+  setGameId: (id: string | null) => void;
+  view: View;
+  setView: (v: View) => void;
+  joinId: string | null;
+  join: () => void;
+  joinErr: string | null;
+  onJoined: () => void;
+  onExit: () => void;
+  out: () => void;
+  open: (id: string) => void;
+}
+
+function SignedIn({ lang, iconSets, uid, profile, gameId, setGameId, view, setView, joinId, join, joinErr, onJoined, onExit, out, open }: SignedInProps) {
+  const s = onlineStrings(lang);
+  const p = profileStrings(lang);
+  const c = communityStrings(lang);
+  const user = { uid };
+  const [ctab, setCtab] = useState<CommunityTab>('friends');
+  const [chatWith, setChatWith] = useState<string | null>(null);
+  const chats = useChats(uid);
+  const { incoming: requests } = useRequests(uid);
+  const challenges = useChallenges(uid);
+  const unread = chats.reduce((n, ch) => n + (ch.unread?.[uid] ?? 0), 0);
+  const badge = unread + requests.length;
+  const opened = useRef(new Set<string>());
+
+  // A challenge we sent was accepted: go to the game.
+  useEffect(() => {
+    for (const ch of challenges.outgoing) {
+      if (ch.status === 'accepted' && ch.gameId && !opened.current.has(ch.gameId) && Date.now() - ch.createdAt < 10 * 60_000) {
+        opened.current.add(ch.gameId);
+        if (!gameId) setGameId(ch.gameId);
+      }
+    }
+  }, [challenges.outgoing, gameId, setGameId]);
+
+  const incoming = !gameId ? challenges.incoming[0] : undefined;
+  const challengePopup = incoming && (
+    <div className="modal-bg challenge-pop">
+      <div className="modal">
+        <h3 className="hurrah">⚔</h3>
+        <h3>{c.incoming(incoming.fromName)}</h3>
+        <p>{c.incomingHint(s.presets[incoming.preset] ?? incoming.preset)}</p>
+        <button
+          className="primary big"
+          onClick={() =>
+            call<{ gameId: string }>('answerChallenge', { id: incoming.id, accept: true })
+              .then((r) => setGameId(r.gameId))
+              .catch(() => {})
+          }
+        >
+          {c.accept}
+        </button>
+        <button onClick={() => call('answerChallenge', { id: incoming.id, accept: false }).catch(() => {})}>{c.decline}</button>
+      </div>
+    </div>
+  );
+
+  const toMessage = (other: string) => {
+    setChatWith(other);
+    setCtab('chats');
+    setView({ kind: 'community' });
+  };
+
   if (gameId) return <OnlineGame gameId={gameId} uid={user.uid} lang={lang} iconSets={iconSets} onExit={() => setGameId(null)} />;
   const toProfile = (uid: string) => setView({ kind: 'profile', uid });
   const toReplay = (id: string) => setView({ kind: 'replay', id });
@@ -143,13 +238,14 @@ export default function Online({ lang, iconSets, onExit, joinId, onJoined }: Pro
         </div>
       </div>
     );
-  const tab = (k: 'lobby' | 'profile' | 'history' | 'search') => (
+  const tab = (k: 'lobby' | 'profile' | 'history' | 'community' | 'search') => (
     <button
       key={k}
       className={view.kind === k && (k !== 'profile' || (view.kind === 'profile' && view.uid === user.uid)) ? 'on' : ''}
       onClick={() => setView(k === 'profile' ? { kind: 'profile', uid: user.uid } : ({ kind: k } as View))}
     >
-      {p.tabs[k]}
+      {k === 'community' ? c.tab : p.tabs[k]}
+      {k === 'community' && badge > 0 && <span className="badge">{badge}</span>}
     </button>
   );
   return (
@@ -162,11 +258,26 @@ export default function Online({ lang, iconSets, onExit, joinId, onJoined }: Pro
           <Avatar id={profile.avatar} size={28} /> {profile.username} · {Math.round(profile.rating)}
         </button>
       </div>
-      <nav className="tabs online-tabs">{(['lobby', 'profile', 'history', 'search'] as const).map(tab)}</nav>
+      <nav className="tabs online-tabs">{(['lobby', 'profile', 'history', 'community', 'search'] as const).map(tab)}</nav>
       {view.kind === 'lobby' && <Lobby s={s} uid={user.uid} profile={profile} onOpen={open} onSignOut={out} onBack={onExit} />}
-      {view.kind === 'profile' && <ProfilePage key={view.uid} uid={view.uid} me={user.uid} lang={lang} p={p} s={s} onReplay={toReplay} onProfile={toProfile} />}
+      {view.kind === 'profile' && <ProfilePage key={view.uid} uid={view.uid} me={user.uid} lang={lang} p={p} s={s} onReplay={toReplay} onProfile={toProfile} onMessage={toMessage} />}
       {view.kind === 'history' && <HistoryPage uid={user.uid} lang={lang} p={p} s={s} onReplay={toReplay} onProfile={toProfile} />}
       {view.kind === 'search' && <SearchPlayers p={p} onProfile={toProfile} />}
+      {view.kind === 'community' && (
+        <CommunityPage
+          uid={user.uid}
+          profile={profile}
+          lang={lang}
+          c={c}
+          s={s}
+          tab={ctab}
+          setTab={setCtab}
+          chatWith={chatWith}
+          setChatWith={setChatWith}
+          onProfile={toProfile}
+        />
+      )}
+      {challengePopup}
     </div>
   );
 }

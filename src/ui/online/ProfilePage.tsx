@@ -8,6 +8,8 @@ import { RatingChart } from './RatingChart';
 import { GameList } from './HistoryPage';
 import type { ProfileStrings } from './profileStrings';
 import { errorText, type OnlineStrings } from './strings';
+import { ProfileActions } from './ProfileActions';
+import { communityStrings } from './communityStrings';
 
 export const countryName = (code: string | undefined, lang: Lang) => {
   if (!code) return '';
@@ -26,9 +28,10 @@ interface Props {
   s: OnlineStrings;
   onReplay: (gameId: string) => void;
   onProfile: (uid: string) => void;
+  onMessage: (uid: string) => void;
 }
 
-export function ProfilePage({ uid, me, lang, p, s, onReplay, onProfile }: Props) {
+export function ProfilePage({ uid, me, lang, p, s, onReplay, onProfile, onMessage }: Props) {
   const prof = useProfile(uid);
   const points = useRatingPoints(uid);
   const games = useGames(uid);
@@ -53,6 +56,7 @@ export function ProfilePage({ uid, me, lang, p, s, onReplay, onProfile }: Props)
           <div className="muted">
             {prof.country ? `${flagOf(prof.country)} ${countryName(prof.country, lang)} · ` : ''}
             {p.presence[presence]} · {p.memberSince(new Date(prof.createdAt).toLocaleDateString(lang))}
+            {` · ★ ${(prof as { fans?: number }).fans ?? 0} ${communityStrings(lang).fans.toLowerCase()}`}
           </div>
           <p className="bio">{prof.bio || <span className="muted">{p.noBio}</span>}</p>
         </div>
@@ -64,6 +68,7 @@ export function ProfilePage({ uid, me, lang, p, s, onReplay, onProfile }: Props)
       </div>
 
       {editing && <EditProfile prof={prof} lang={lang} p={p} s={s} onDone={() => setEditing(false)} />}
+      {uid !== me && <ProfileActions me={me} uid={uid} name={prof.username} c={communityStrings(lang)} s={s} onMessage={onMessage} />}
 
       <div className="card">
         <h3>{p.stats}</h3>

@@ -36,14 +36,19 @@ service cloud.firestore {
       }
     }
     match /friendRequests/{id} {
-      allow read: if request.auth != null && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
+      // Reading a request that does not exist reveals nothing (the app watches its own pending request).
+      allow get: if request.auth != null && (resource == null || resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
+      allow list: if request.auth != null && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
       allow write: if false;
     }
     match /chats/{chatId} {
-      allow read: if request.auth != null && request.auth.uid in resource.data.members;
+      allow get: if request.auth != null && request.auth.uid in chatId.split('_');
+      // Lists must filter on members (array-contains the caller).
+      allow list: if request.auth != null && request.auth.uid in resource.data.members;
       allow write: if false;
+      // Chat ids are "<uidA>_<uidB>", so membership is also known before the chat exists.
       match /messages/{m} {
-        allow read: if request.auth != null && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.members;
+        allow read: if request.auth != null && request.auth.uid in chatId.split('_');
         allow write: if false;
       }
     }
