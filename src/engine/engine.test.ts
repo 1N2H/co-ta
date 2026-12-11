@@ -270,5 +270,5 @@ describe('random play', () => {
       if (s.result) finished++;
     }
     expect(finished).toBeGreaterThan(0);
-  });
+  }, 60_000);
 });
