@@ -31,4 +31,12 @@ Người chơi không đọc được hai collection này; chỉ bạn xem đư�
 
 ## Giới hạn mỗi ngày (tài khoản Thường)
 
-Do server kiểm tra, tính theo ngày giờ Việt Nam: 1 lượt bạn bè, 2 lượt theo dõi, nhắn tin với 5 người mới, 4 bình luận, phiếu bình chọn có trọng số 1. Các gói Silver, Pearl, Gold đã có sẵn giá trị trong `src/online/community.ts` và sẽ được dùng khi làm phần trả phí.
+Do server kiểm tra, tính theo ngày giờ Việt Nam: 20 lượt bạn bè, 30 lượt theo dõi, nhắn tin với 30 người mới, 20 bình luận, phiếu bình chọn có trọng số 1. Các con số này đã được nới so với tài liệu yêu cầu (1 / 2 / 5 / 4) để không cản việc mời bạn bè. Đổi trong `src/online/community.ts` (bảng `LIMITS`). Mọi người chơi đều chặn được người khác: App Store và Google Play yêu cầu điều này với app có chat và bình luận.
+
+## Ván đánh chậm
+
+Hết hạn (1 hoặc 3 ngày cho mỗi nước) thì thua. Mỗi giờ server tự quét và kết thúc các ván quá hạn (hàm `sweepTimeouts`). Admin có thể chạy ngay bằng hàm `sweepNow`.
+
+## Bài đố mỗi ngày
+
+Kho bài đố nằm trong `src/ui/puzzle/puzzles.json` (150 bài, đủ khoảng 5 tháng). Sinh thêm bằng `npm run gen:puzzles` (đặt `MATE=300` để sinh nhiều hơn). Mọi bài đều được test tự động kiểm chứng: có đúng một lời giải.
