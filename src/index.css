@@ -336,3 +336,5 @@ label.inline { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 8
 .your-turn { color: #b35c00; }
 .variant { display: flex; gap: 8px; align-items: center; color: #e7cf9f; flex-wrap: wrap; justify-content: center; }
 .variant-hint { margin: 0; color: #e7cf9f; font-size: 0.85rem; max-width: 420px; }
+.puzzle-btn { background: #2e8b4b; border-color: #1d6b33; color: #fff; font-weight: 700; }
+.puzzle-btn:hover:not(:disabled) { background: #36a159 !important; }

@@ -10,11 +10,28 @@ type Screen =
   | { kind: 'rules' }
   | { kind: 'help' }
   | { kind: 'tutorial' }
+  | { kind: 'puzzle' }
   | { kind: 'online' }
   | { kind: 'game'; config: GameConfig; key: number };
 
 const Tutorial = lazy(() => import('./ui/tutorial/Tutorial').then((m) => ({ default: m.Tutorial })));
 const HelpPage = lazy(() => import('./ui/help/HelpPage').then((m) => ({ default: m.HelpPage })));
+const PuzzlePage = lazy(() => import('./ui/puzzle/PuzzlePage').then((m) => ({ default: m.PuzzlePage })));
+
+/** Shared puzzle results link to https://…/?puzzle */
+const puzzleLink = () => new URLSearchParams(location.search).has('puzzle');
+
+/** Today's puzzle status for the menu button (read without loading the puzzle pool). */
+function puzzleBadge(): { solved: boolean; streak: number } {
+  try {
+    const s = JSON.parse(localStorage.getItem('cota.puzzles') || 'null') as { lastSolved: number; streak: number } | null;
+    const today = Math.floor((Date.now() + 7 * 3600_000 - Date.UTC(2026, 11, 1)) / 86_400_000) + 1;
+    if (!s) return { solved: false, streak: 0 };
+    return { solved: s.lastSolved === today, streak: s.lastSolved >= today - 1 ? s.streak : 0 };
+  } catch {
+    return { solved: false, streak: 0 };
+  }
+}
 
 /** The tutorial opens by itself the first time the app runs (requirement doc, Help menu). */
 const firstRun = () => {
@@ -44,7 +61,9 @@ const load = <T,>(k: string, d: T): T => {
 
 export default function App() {
   const [joinId, setJoinId] = useState<string | null>(inviteId);
-  const [screen, setScreen] = useState<Screen>(() => (inviteId() ? { kind: 'online' } : firstRun() ? { kind: 'tutorial' } : { kind: 'menu' }));
+  const [screen, setScreen] = useState<Screen>(() =>
+    inviteId() ? { kind: 'online' } : puzzleLink() ? { kind: 'puzzle' } : firstRun() ? { kind: 'tutorial' } : { kind: 'menu' },
+  );
   const [lang, setLangState] = useState<Lang>(() => load('cota.lang', 'vi'));
   const [iconSets, setIconSetsState] = useState<IconSets>(() => {
     const old = load<IconSet>('cota.icons', 'vn');
@@ -94,10 +113,19 @@ export default function App() {
         />
       </Suspense>
     );
-  if (screen.kind === 'tutorial' || screen.kind === 'help')
+  if (screen.kind === 'tutorial' || screen.kind === 'help' || screen.kind === 'puzzle')
     return (
       <Suspense fallback={<div className="online-page loading">…</div>}>
-        {screen.kind === 'tutorial' ? (
+        {screen.kind === 'puzzle' ? (
+          <PuzzlePage
+            lang={lang}
+            iconSets={iconSets}
+            onExit={() => {
+              history.replaceState(null, '', location.pathname);
+              setScreen({ kind: 'menu' });
+            }}
+          />
+        ) : screen.kind === 'tutorial' ? (
           <Tutorial lang={lang} iconSets={iconSets} onExit={() => setScreen({ kind: 'menu' })} />
         ) : (
           <HelpPage
@@ -112,6 +140,7 @@ export default function App() {
   if (screen.kind === 'rules') return <Rules lang={lang} iconSet={iconSets.red} onBack={() => setScreen({ kind: 'menu' })} />;
 
   const start = (config: GameConfig) => setScreen({ kind: 'game', config, key: Date.now() });
+  const pz = puzzleBadge();
 
   return (
     <div className="menu">
@@ -132,6 +161,11 @@ export default function App() {
             🌐 {lang === 'vi' ? 'Chơi online' : 'Play online'}
           </button>
         )}
+        <button className="big puzzle-btn" onClick={() => setScreen({ kind: 'puzzle' })}>
+          🧩 {lang === 'vi' ? 'Đố hôm nay' : 'Daily puzzle'}
+          {pz.solved ? ' ✓' : ''}
+          {pz.streak > 0 ? ` · 🔥${pz.streak}` : ''}
+        </button>
         <button className="primary big" onClick={() => start({ mode: 'pvp', humanSide: 'red', level, variant })}>
           {t.passPlay}
         </button>

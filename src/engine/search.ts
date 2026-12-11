@@ -189,3 +189,12 @@ export function search(s: GameState, level: BotLevel, rand: () => number = Math.
   }
   return { move: best.move, score: best.score, depth: doneDepth, nodes: ctx.nodes };
 }
+
+/** Score every legal move at a fixed depth (used to verify that puzzles have one clear solution). */
+export function scoreMoves(s: GameState, depth: number, qdepth = 4): { move: Move; score: number }[] {
+  const ctx: Ctx = { deadline: Infinity, nodes: 0 };
+  return legalMoves(s)
+    .filter((m) => m.kind !== 'skip')
+    .map((m) => ({ move: m, score: -negamax(play(s, m), depth - 1, -Infinity, Infinity, 1, ctx, qdepth) }))
+    .sort((a, b) => b.score - a.score);
+}

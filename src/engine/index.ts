@@ -25,4 +25,4 @@ export {
   vacantTiles,
 } from './sacrifice';
 export { rangersOf, replayEntry, replayStates } from './replay';
-export { LEVELS, PIECE_VALUE, evaluate, search } from './search';
+export { LEVELS, PIECE_VALUE, evaluate, scoreMoves, search } from './search';
