@@ -1,6 +1,6 @@
 # Câu hỏi về luật Cờ Ta, cần tác giả xác nhận
 
-Bản thử nghiệm hiện tại đã cài toàn bộ luật trong sách luật, **trừ "Hiến tế" (sacrifice)**. Ở những chỗ sách luật chưa nói rõ, app đang chạy theo **cách hiểu tạm** ghi bên dưới. Tác giả chỉ cần trả lời "đúng" hoặc sửa lại; mỗi điểm sửa trong code chỉ mất vài phút.
+Bản thử nghiệm hiện tại đã cài toàn bộ luật trong sách luật, kể cả Hiến tế và HURRAH bằng micro. Ở những chỗ sách luật chưa nói rõ, app đang chạy theo **cách hiểu tạm** ghi bên dưới. Tác giả chỉ cần trả lời "đúng" hoặc sửa lại; mỗi điểm sửa trong code chỉ mất vài phút.
 
 ## A. Ảnh hưởng nhiều đến lối chơi
 
@@ -34,10 +34,15 @@ Bản thử nghiệm hiện tại đã cài toàn bộ luật trong sách luật
 13. **Quân bị bắt sống khi vây** đổi sang phe bắt. Nếu đó là Lính có phù hiệu Biệt kích ẩn thì phù hiệu bị lộ.
 14. **Quân sư hoá thân**: chọn quân ngay ở nước bước vào thành địch, và có thể giữ nguyên là Quân sư.
 
-## C. Chưa có trong bản này
+## C. Hiến tế và HURRAH (đã làm, theo cách hiểu tạm)
 
-- **Hiến tế (sacrifice)**: cần làm giao diện nhiều bước (đối phương chọn quân hoặc chọn ô, có đồng hồ riêng). Sẽ làm ở giai đoạn sau, cùng đồng hồ thi đấu.
-- **HURRAH bằng micro**: bản này dùng nút bấm. Bản sau sẽ nghe micro, ngưỡng âm lượng theo hạng tài khoản như tài liệu yêu cầu.
+15. **Số mạng hồi sinh**: tổng mạng quân trở lại phải là **mức cao nhất đạt được mà không vượt quá** (mạng hiến − 1). Như vậy bên được chọn trước không thể "chọn ít cho thiệt". Ví dụ hiến Diều + Gián điệp (4 mạng) thì được về đúng 3 mạng: Thống chế, hoặc Xe + Lính, ...
+16. **Khi đối phương chọn ô**: đối phương chọn từ 1 ô trở lên (tối đa bằng số mạng). Người hiến chọn số quân **không nhiều hơn số ô**, tổng mạng cao nhất có thể, và tự xếp quân nào vào ô nào.
+17. **Quân hồi sinh đặt ở đâu**: bất kỳ ô trống nào; khi đối phương chọn ô thì đặt vào đúng các ô đó. Gián điệp/Quân nhạc/Bồ câu hồi sinh cũng đặt thẳng lên bàn, không về hậu cứ. Quân sư hồi sinh có thể đứng ngoài thành. **Cần xác nhận.**
+18. **Không được hiến Chúa.** "Dưới 8 quân khác" được đếm là các quân còn sống (trên bàn và ở hậu cứ), không tính Diều và Bồ câu.
+19. **HURRAH**: hô 1 lần cho xung phong ×1, hô 3 lần trong 6 giây cho ×3. Ngưỡng âm lượng hiện là −1 dBFS (gần mức tối đa 0 dBFS ghi trong tài liệu yêu cầu, vì micro gần như không bao giờ ghi đúng 0). Hô không đủ to thì mất lượt xung phong, Lính không được thêm bước, và người chơi vẫn phải đi nước khác. Đã bấm "Bắt đầu hô" thì không huỷ được. Máy không có micro thì có nút bấm thay thế.
+
+Chưa làm: **đồng hồ trong lúc hiến tế** (đối phương có thời gian bằng 1 nước để chọn, ...). Sẽ làm cùng đồng hồ thi đấu ở giai đoạn chơi online.
 
 ## D. Màu ô
 

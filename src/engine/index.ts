@@ -1,7 +1,25 @@
 export * from './types';
 export * from './board';
 export { analyze, legalMoves, movesForPiece, skipMove, surroundLevel } from './rules';
-export { applyMove, resign, letterOf } from './apply';
+export { applyMove, forfeitCharges, resign, letterOf } from './apply';
 export type { ApplyEvents, ApplyOptions } from './apply';
-export { chooseBotMove } from './ai';
+export { botAnswerSacrifice, chooseBotMove } from './ai';
 export type { BotLevel } from './ai';
+export {
+  bestLives,
+  cheapestResurrection,
+  checkOffer,
+  checkPlacements,
+  chooseResurrected,
+  chooseTiles,
+  completeSacrifice,
+  livesOf,
+  maxTiles,
+  pendingPool,
+  requiredLives,
+  resurrectPool,
+  sacrificeEligible,
+  sacrificeable,
+  startSacrifice,
+  vacantTiles,
+} from './sacrifice';

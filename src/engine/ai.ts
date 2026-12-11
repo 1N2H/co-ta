@@ -1,6 +1,7 @@
 import { applyMove } from './apply';
 import { other } from './board';
 import { legalMoves } from './rules';
+import { cheapestResurrection, chooseResurrected } from './sacrifice';
 import type { GameState, Move, PieceType, Side } from './types';
 
 const VALUE: Record<PieceType, number> = {
@@ -77,4 +78,9 @@ export function chooseBotMove(s: GameState, level: BotLevel = 'normal', rand: ()
     }
   }
   return best;
+}
+
+/** When the human sacrifices, the bot (as opponent) chooses which pieces return: the cheapest set. */
+export function botAnswerSacrifice(s: GameState): GameState {
+  return chooseResurrected(s, cheapestResurrection(s, (t) => VALUE[t]));
 }

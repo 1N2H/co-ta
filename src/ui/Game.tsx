@@ -2,7 +2,15 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   analyze,
   applyMove,
+  botAnswerSacrifice,
   chooseBotMove,
+  chooseResurrected,
+  chooseTiles,
+  completeSacrifice,
+  forfeitCharges,
+  maxTiles,
+  sacrificeEligible,
+  startSacrifice,
   initialState,
   movesForPiece,
   other,
@@ -15,8 +23,11 @@ import {
   type Move,
   type Piece,
   type PieceType,
+  type Placement,
   type Side,
 } from '../engine';
+import { HurrahModal } from './HurrahModal';
+import { SacrificeBar, emptySacUi, type SacUi } from './SacrificeBar';
 import { Board, type TargetKind } from './Board';
 import { IconDefs, PieceSvg, lookOf, type IconSets } from './PieceSvg';
 import { PIECE_NAMES, strings, type Lang } from './i18n';
@@ -62,10 +73,20 @@ export function Game({ config, lang, iconSets, onExit }: Props) {
   const [modal, setModal] = useState<Modal>(null);
   const [flipped, setFlipped] = useState(config.mode === 'bot' && config.humanSide === 'green');
   const [lastExtra, setLastExtra] = useState<number | undefined>(undefined);
+  const [sac, setSac] = useState<SacUi>(emptySacUi);
 
   const analysis = useMemo(() => analyze(game), [game]);
+
+  // Development-only hook so automated UI checks can load a position.
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    (window as unknown as { __cota?: unknown }).__cota = { get: () => game, set: (g: GameState) => setGame(g) };
+  }, [game]);
   const botSide = config.mode === 'bot' ? other(config.humanSide) : null;
-  const humanTurn = phase.kind === 'play' && game.turn !== botSide && !game.result;
+  // Whose decision it is: during a sacrifice the opponent chooses first.
+  const actor: Side = game.pending ? (game.pending.stage === 'opponent' ? other(game.pending.side) : game.pending.side) : game.turn;
+  const humanActs = phase.kind === 'play' && actor !== botSide && !game.result;
+  const humanTurn = humanActs && !game.pending;
   const secretSide: Side | null = phase.kind === 'setup' ? null : config.mode === 'bot' ? config.humanSide : game.turn;
 
   // ---- setup: secret Ranger selection -------------------------------------------------
@@ -110,14 +131,64 @@ export function Game({ config, lang, iconSets, onExit }: Props) {
     return map;
   }, [selMoves]);
 
-  const commit = (m: Move, morph?: PieceType) => {
-    const { state } = applyMove(game, m, morph ? { morph } : {});
+  const pushState = (next: GameState, extra?: number) => {
     setPast((p) => [...p, game]);
-    setGame(state);
+    setGame(next);
     setSelected(null);
     setModal(null);
-    setLastExtra(m.express?.to);
+    setSac(emptySacUi());
+    setLastExtra(extra);
   };
+
+  const commit = (m: Move, morph?: PieceType) => {
+    const { state } = applyMove(game, m, morph ? { morph } : {});
+    pushState(state, m.express?.to);
+  };
+
+  // ---- sacrifice -------------------------------------------------------------------------
+  const toggleOffer = (id: number) => {
+    const p = game.pieces[id];
+    if (!sac.offer || p.side !== game.turn || p.type === 'L' || p.zone === 'dead') return;
+    const offer = new Set(sac.offer);
+    if (offer.has(id)) offer.delete(id);
+    else offer.add(id);
+    setSac({ ...sac, offer });
+  };
+
+  const onPendingTile = (tile: number) => {
+    const pend = game.pending!;
+    if (pend.stage === 'opponent' && sac.oppMode === 'tiles') {
+      if (game.board[tile] !== null) return;
+      if (sac.oppPick.includes(tile)) setSac({ ...sac, oppPick: sac.oppPick.filter((x) => x !== tile) });
+      else if (sac.oppPick.length < maxTiles(game)) setSac({ ...sac, oppPick: [...sac.oppPick, tile] });
+      return;
+    }
+    if (pend.stage !== 'player') return;
+    if (sac.placements.some((x) => x.tile === tile)) {
+      setSac({ ...sac, placements: sac.placements.filter((x) => x.tile !== tile) });
+      return;
+    }
+    if (sac.active === null || game.board[tile] !== null) return;
+    if (pend.mode === 'tiles' && !pend.tiles.includes(tile)) return;
+    setSac({ ...sac, placements: [...sac.placements, { piece: sac.active, tile }], active: null });
+  };
+
+  const sacTargets = useMemo(() => {
+    const m = new Map<number, TargetKind>();
+    const pend = game.pending;
+    if (!pend) return m;
+    if (pend.stage === 'opponent' && sac.oppMode === 'tiles') sac.oppPick.forEach((t) => m.set(t, 'chosen'));
+    if (pend.stage === 'player') {
+      const used = new Set(sac.placements.map((x) => x.tile));
+      if (pend.mode === 'tiles') pend.tiles.forEach((t) => !used.has(t) && m.set(t, sac.active !== null ? 'deploy' : 'chosen'));
+      else if (sac.active !== null) game.board.forEach((v, t) => v === null && !used.has(t) && m.set(t, 'deploy'));
+    }
+    return m;
+  }, [game, sac]);
+
+  const ghosts = game.pending
+    ? sac.placements.map(({ piece, tile }: Placement) => ({ tile, look: { ...lookOf(game.pieces[piece], true, false), side: game.pending!.side } }))
+    : undefined;
 
   const chooseMove = (tile: number) => {
     const vs = selMoves.filter((m) => m.to === tile);
@@ -149,6 +220,15 @@ export function Game({ config, lang, iconSets, onExit }: Props) {
       setPhase({ ...phase, picks });
       return;
     }
+    if (sac.offer && !game.pending) {
+      const id = game.board[tile];
+      if (id !== null) toggleOffer(id);
+      return;
+    }
+    if (game.pending) {
+      if (humanActs) onPendingTile(tile);
+      return;
+    }
     if (!humanTurn) return;
     if (targets.has(tile)) {
       chooseMove(tile);
@@ -161,6 +241,10 @@ export function Game({ config, lang, iconSets, onExit }: Props) {
 
   const onDaisClick = (p: Piece) => {
     if (!humanTurn || p.side !== game.turn || p.zone !== 'dais') return;
+    if (sac.offer) {
+      toggleOffer(p.id);
+      return;
+    }
     setSelected(p.id === selected ? null : p.id);
   };
 
@@ -175,12 +259,23 @@ export function Game({ config, lang, iconSets, onExit }: Props) {
     setGame(past[idx]);
     setPast(past.slice(0, idx));
     setSelected(null);
+    setSac(emptySacUi());
     setLastExtra(undefined);
   };
 
   // ---- bot -----------------------------------------------------------------------------
   useEffect(() => {
-    if (phase.kind !== 'play' || game.result || game.turn !== botSide) return;
+    if (phase.kind !== 'play' || game.result || !botSide) return;
+    if (game.pending) {
+      // The human sacrificed: the bot chooses which pieces come back.
+      if (game.pending.stage !== 'opponent' || other(game.pending.side) !== botSide) return;
+      const timer = setTimeout(() => {
+        setGame(botAnswerSacrifice(game));
+        setSac(emptySacUi());
+      }, 700);
+      return () => clearTimeout(timer);
+    }
+    if (game.turn !== botSide) return;
     const timer = setTimeout(() => {
       const m = chooseBotMove(game, config.level);
       const { state } = applyMove(game, m, m.canMorph ? { morph: 'C' } : {});
@@ -214,7 +309,7 @@ export function Game({ config, lang, iconSets, onExit }: Props) {
           {waiting.map((p) => (
             <button
               key={p.id}
-              className={`dais-piece ${selected === p.id ? 'sel' : ''}`}
+              className={`dais-piece ${selected === p.id || sac.offer?.has(p.id) ? 'sel' : ''}`}
               onClick={() => onDaisClick(p)}
               title={names[p.type]}
               disabled={!humanTurn || p.side !== game.turn}
@@ -247,6 +342,10 @@ export function Game({ config, lang, iconSets, onExit }: Props) {
       : `${t.draw} — ${t.reasons[game.result.reason]}`
     : phase.kind === 'setup'
       ? t.chooseRangers(sideName(phase.side))
+      : game.pending
+        ? game.pending.stage === 'opponent'
+          ? t.sacOppTitle(sideName(actor), sideName(game.pending.side), game.pending.target)
+          : t.sacPlaceTitle(sideName(game.pending.side))
       : game.turn === botSide
         ? t.thinking
         : `${sideName(game.turn)} ${t.toMove}`;
@@ -273,15 +372,42 @@ export function Game({ config, lang, iconSets, onExit }: Props) {
             sets={iconSets}
             flipped={flipped}
             selectedTile={selected !== null ? game.pieces[selected].pos : null}
-            targets={targets}
+            targets={game.pending ? sacTargets : targets}
             lastMove={lastMove}
             secretSide={secretSide}
             setupPick={phase.kind === 'setup' ? phase.picks : undefined}
+            marked={sac.offer ?? undefined}
+            ghosts={ghosts}
             onTileClick={onTileClick}
           />
         </main>
 
         <aside className="side-col right">
+          {phase.kind === 'play' && (sac.offer || game.pending) && !game.result && (
+            <SacrificeBar
+              t={t}
+              names={names}
+              sets={iconSets}
+              game={game}
+              ui={sac}
+              setUi={setSac}
+              humanActs={humanActs}
+              sideName={sideName}
+              onStart={(ids) => pushState(startSacrifice(game, ids))}
+              onChoosePieces={(ids) => {
+                setGame(chooseResurrected(game, ids));
+                setSac(emptySacUi());
+              }}
+              onChooseTiles={(tiles) => {
+                setGame(chooseTiles(game, tiles));
+                setSac(emptySacUi());
+              }}
+              onComplete={(pl) => {
+                setGame(completeSacrifice(game, pl));
+                setSac(emptySacUi());
+              }}
+            />
+              )}
           {dais(bottomSide)}
           <div className="panel">
             <div className="charges">
@@ -300,6 +426,15 @@ export function Game({ config, lang, iconSets, onExit }: Props) {
             <div className="actions">
               <button onClick={() => humanTurn && commit(skipMove())} disabled={!humanTurn}>
                 {t.skip}
+              </button>
+              <button
+                onClick={() => {
+                  setSelected(null);
+                  setSac({ ...emptySacUi(), offer: new Set() });
+                }}
+                disabled={!humanTurn || !!sac.offer || !sacrificeEligible(game, game.turn)}
+              >
+                {t.sacrifice}
               </button>
               <button onClick={undo} disabled={past.length === 0 || phase.kind !== 'play'}>
                 {t.undo}
@@ -372,7 +507,7 @@ export function Game({ config, lang, iconSets, onExit }: Props) {
       )}
 
       {modal && (
-        <div className="modal-bg" onClick={() => setModal(null)}>
+        <div className="modal-bg" onClick={() => modal.kind !== 'charge' && setModal(null)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             {modal.kind === 'express' && (
               <>
@@ -411,17 +546,14 @@ export function Game({ config, lang, iconSets, onExit }: Props) {
               </>
             )}
             {modal.kind === 'charge' && (
-              <>
-                <h3 className="hurrah">{t.hurrah}</h3>
-                <p>{t.hurrahHint}</p>
-                <button className="primary big" onClick={() => commit(modal.move)}>
-                  {modal.move.charge === 3 ? t.hurrahTriple : t.hurrahSingle}
-                  {modal.move.reveal ? ` · ${names.R}` : ''}
-                </button>
-                <button className="ghost" onClick={() => setModal(null)}>
-                  {t.cancel}
-                </button>
-              </>
+              <HurrahModal
+                t={t}
+                charge={modal.move.charge === 3 ? 3 : 1}
+                extra={modal.move.reveal ? names.R : undefined}
+                onSuccess={() => commit(modal.move)}
+                onFail={() => pushState(forfeitCharges(game, modal.move.charge === 3 ? 3 : 1))}
+                onCancel={() => setModal(null)}
+              />
             )}
             {modal.kind === 'reveal' && (
               <>

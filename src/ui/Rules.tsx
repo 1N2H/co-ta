@@ -31,6 +31,8 @@ const GENERAL = {
     'Choáng: không đi được trong 1 lượt đầy đủ. Trói: đi được nhưng không ăn được.',
     'Vây: 4 quân địch đứng thẳng hàng quanh một quân (ở biên chỉ cần 3, ở góc 2). Cách 1 ô: bị bắt sống; cách 2 ô: bị tiêu diệt; cách 3 ô: bị choáng.',
     'Được phép bỏ lượt; nếu cả hai bên bỏ lượt hai lần liên tiếp thì hoà.',
+    'HURRAH!!: mỗi bên có 3 lượt xung phong. Hô to vào micro để Lính thêm 1 bước (hô 3 lần: thêm 2 bước). Hô không đủ to vẫn mất lượt xung phong.',
+    'Hiến tế: khi còn Diều hoặc Bồ câu và còn dưới 8 quân khác, có thể hiến chúng (và quân khác) để hồi sinh quân đã chết. Lính 1 mạng, sĩ quan 2, chỉ huy 3; số mạng hồi sinh = số mạng hiến − 1. Đối phương chọn trước: quân nào được về, hoặc đặt ở ô nào.',
   ],
   en: [
     '9×10 board of round tiles; Red moves first. One side’s action is a ply.',
@@ -38,6 +40,8 @@ const GENERAL = {
     'Stunned: cannot move for a full turn. Tied: can move but not kill.',
     'Surround: 4 enemies in line around a piece (3 on the edge, 2 in a corner). At 1 tile it is captured, at 2 destroyed, at 3 stunned.',
     'Skipping is allowed; if both sides skip twice in a row the game is drawn.',
+    'HURRAH!!: each side has 3 charges. Shout into the microphone to give a soldier +1 step (shout 3 times for +2). A weak shout still spends the charge.',
+    'Sacrifice: with a Kite or Pigeon alive and fewer than 8 other pieces, offer them (and other pieces) to bring back the dead. Soldier 1 life, officer 2, commander 3; lives back = lives offered − 1. The opponent chooses first: which pieces return, or where they go.',
   ],
 };
 

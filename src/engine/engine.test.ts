@@ -1,5 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { applyMove, initialState, legalMoves, movesForPiece, parseTile, tileName, analyze } from './index';
+import {
+  applyMove,
+  analyze,
+  botAnswerSacrifice,
+  checkOffer,
+  checkPlacements,
+  chooseResurrected,
+  chooseTiles,
+  completeSacrifice,
+  initialState,
+  legalMoves,
+  movesForPiece,
+  parseTile,
+  pendingPool,
+  requiredLives,
+  sacrificeEligible,
+  startSacrifice,
+  tileName,
+} from './index';
 import type { GameState, PieceType, Side } from './index';
 
 /** Empty board with both Lords placed, so the game is not over. */
@@ -271,4 +289,86 @@ describe('random play', () => {
     }
     expect(finished).toBeGreaterThan(0);
   }, 60_000);
+});
+
+describe('sacrifice', () => {
+  /** Red: Lord, Kite, Spy, 2 Troops; dead red Marshall, Chariot, Troop. Green: Lord + Chariot. */
+  function sacrificePosition() {
+    const s = empty();
+    const kite = place(s, 'K', 'red', 'c1');
+    const spy = place(s, 'S', 'red', 'd2');
+    place(s, 'T', 'red', 'a4');
+    place(s, 'T', 'red', 'c4');
+    const deadM = place(s, 'M', 'red', 'f1');
+    const deadC = place(s, 'C', 'red', 'a1');
+    const deadT = place(s, 'T', 'red', 'i4');
+    for (const id of [deadM, deadC, deadT]) {
+      const p = s.pieces[id];
+      s.board[p.pos!] = null;
+      p.pos = null;
+      p.zone = 'dead';
+      p.diedAs = 'red';
+    }
+    place(s, 'C', 'green', 'h9');
+    return { s, kite, spy, deadM, deadC, deadT };
+  }
+
+  it('is available with a Kite or Pigeon and fewer than 8 other pieces', () => {
+    const { s } = sacrificePosition();
+    expect(sacrificeEligible(s, 'red')).toBe(true);
+    expect(sacrificeEligible(initialState(), 'red')).toBe(false);
+  });
+
+  it('requires a Kite or Pigeon among the offered pieces', () => {
+    const { s, spy } = sacrificePosition();
+    expect(checkOffer(s, [spy])).toBe('need-kite-or-pigeon');
+  });
+
+  it('Kite + Spy (4 lives) brings back 3 lives, opponent picks pieces, player places them', () => {
+    const { s, kite, spy, deadM, deadC, deadT } = sacrificePosition();
+    let st = startSacrifice(s, [kite, spy]);
+    expect(st.pending?.target).toBe(3);
+    expect(st.pieces[kite].zone).toBe('dead');
+    expect(legalMoves(st)).toHaveLength(0);
+    // Only exact best totals are accepted: Marshall (3) or Chariot + Troop (2 + 1).
+    expect(() => chooseResurrected(st, [deadT])).toThrow('wrong-total');
+    st = chooseResurrected(st, [deadC, deadT]);
+    expect(st.pending?.stage).toBe('player');
+    expect(checkPlacements(st, [{ piece: deadC, tile: parseTile('e2') }])).toBe('incomplete');
+    st = completeSacrifice(st, [
+      { piece: deadC, tile: parseTile('e2') },
+      { piece: deadT, tile: parseTile('g4') },
+    ]);
+    expect(st.pending).toBeNull();
+    expect(st.turn).toBe('green');
+    expect(st.pieces[deadC].zone).toBe('board');
+    expect(st.pieces[deadM].zone).toBe('dead');
+    expect(st.history.at(-1)!.san).toBe('KS/Ce2-Tg4');
+  });
+
+  it('opponent may choose tiles instead; the player then picks pieces for them', () => {
+    const { s, kite, spy, deadM } = sacrificePosition();
+    let st = startSacrifice(s, [kite, spy]);
+    st = chooseTiles(st, [parseTile('g10')]);
+    // One tile: the best single piece worth <= 3 lives is the Marshall.
+    expect(requiredLives(st, 1)).toBe(3);
+    st = completeSacrifice(st, [{ piece: deadM, tile: parseTile('g10') }]);
+    expect(st.history.at(-1)!.san).toBe('KS\\Mg10');
+  });
+
+  it('sacrificed types cannot come back', () => {
+    const { s, kite } = sacrificePosition();
+    const deadK = place(s, 'K', 'red', 'h1');
+    s.board[parseTile('h1')] = null;
+    Object.assign(s.pieces[deadK], { pos: null, zone: 'dead', diedAs: 'red' });
+    const st = startSacrifice(s, [kite]);
+    expect(pendingPool(st).some((p) => p.type === 'K')).toBe(false);
+  });
+
+  it('the bot answers with the cheapest valid set', () => {
+    const { s, kite, spy, deadM } = sacrificePosition();
+    // Marshall (value 9) costs the bot less than Chariot + Troop (8 + 1.2).
+    const st = botAnswerSacrifice(startSacrifice(s, [kite, spy]));
+    expect(st.pending?.pieces).toEqual([deadM]);
+  });
 });

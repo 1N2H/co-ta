@@ -81,7 +81,7 @@ function kiteCollateral(s: GameState, attacker: Piece, from: number, target: num
   collateral(s, target, [step(target, dc, dr), step(target, -dc, -dr)], attacker, ev);
 }
 
-function resolveSurrounds(s: GameState, ev: ApplyEvents) {
+export function resolveSurrounds(s: GameState, ev: ApplyEvents) {
   // Repeat until stable: a capture can complete a new formation.
   for (let guard = 0; guard < 10; guard++) {
     const hits: { p: Piece; lvl: 1 | 2 }[] = [];
@@ -105,7 +105,7 @@ function resolveSurrounds(s: GameState, ev: ApplyEvents) {
   }
 }
 
-function checkResult(s: GameState, mover: Side) {
+export function checkResult(s: GameState, mover: Side) {
   const lords = (side: Side) => s.pieces.filter((p) => p.type === 'L' && p.zone === 'board' && p.side === side).length;
   const mine = lords(mover);
   const theirs = lords(other(mover));
@@ -115,6 +115,7 @@ function checkResult(s: GameState, mover: Side) {
 }
 
 export function applyMove(prev: GameState, m: Move, opts: ApplyOptions = {}): { state: GameState; events: ApplyEvents } {
+  if (prev.pending) throw new Error('a sacrifice is in progress');
   const s = cloneState(prev);
   const ev: ApplyEvents = { killed: [], stunned: [], captured: [], destroyed: [] };
   const side = s.turn;
@@ -174,6 +175,16 @@ export function applyMove(prev: GameState, m: Move, opts: ApplyOptions = {}): { 
   s.ply++;
   s.turn = other(side);
   return { state: s, events: ev };
+}
+
+/**
+ * A charge was called but the shout was not loud enough: the charges are lost,
+ * the soldier gets no extra step, and the same player still has to move.
+ */
+export function forfeitCharges(prev: GameState, n: 1 | 3): GameState {
+  const s = cloneState(prev);
+  s.charges[s.turn] = Math.max(0, s.charges[s.turn] - n);
+  return s;
 }
 
 export function resign(prev: GameState, side: Side): GameState {

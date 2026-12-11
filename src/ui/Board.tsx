@@ -1,9 +1,9 @@
 import { COLS, FILES, ROWS, colOf, idx, isWhiteTile, rowOf } from '../engine';
 import type { Analysis } from '../engine/rules';
 import type { GameState, Side } from '../engine';
-import { IconDefs, PieceSvg, lookOf, type IconSets } from './PieceSvg';
+import { IconDefs, PieceSvg, lookOf, type IconSets, type PieceLook } from './PieceSvg';
 
-export type TargetKind = 'move' | 'kill' | 'charge' | 'reveal' | 'deploy';
+export type TargetKind = 'move' | 'kill' | 'charge' | 'reveal' | 'deploy' | 'chosen';
 
 interface Props {
   state: GameState;
@@ -15,6 +15,10 @@ interface Props {
   lastMove: { from: number | null; to: number; extra?: number } | null;
   secretSide: Side | null;
   setupPick?: Set<number>;
+  /** Pieces highlighted for a sacrifice offer. */
+  marked?: Set<number>;
+  /** Semi-transparent pieces drawn on tiles (sacrifice placements). */
+  ghosts?: { tile: number; look: PieceLook }[];
   onTileClick: (tile: number) => void;
 }
 
@@ -30,7 +34,7 @@ export function tileXY(t: number, flipped: boolean): [number, number] {
   return [M + x + 0.5, M + y + 0.5];
 }
 
-export function Board({ state, analysis, sets, flipped, selectedTile, targets, lastMove, secretSide, setupPick, onTileClick }: Props) {
+export function Board({ state, analysis, sets, flipped, selectedTile, targets, lastMove, secretSide, setupPick, marked, ghosts, onTileClick }: Props) {
   const xy = (t: number) => tileXY(t, flipped);
   const lineColor = '#f1d34a';
   // River sits between ranks 5 and 6 (centre line is the same when flipped).
@@ -127,6 +131,7 @@ export function Board({ state, analysis, sets, flipped, selectedTile, targets, l
       const picked = setupPick?.has(p.id);
       return (
         <g key={p.id} className="piece" style={{ transform: `translate(${x}px, ${y}px)` }}>
+          {marked?.has(p.id) && <rect x={-0.48} y={-0.48} width={0.96} height={0.96} rx={0.14} fill="#ff3b30" opacity={0.55} />}
           <PieceSvg look={{ ...look, secretRanger: look.secretRanger || picked }} set={sets[p.side]} />
         </g>
       );
@@ -134,6 +139,8 @@ export function Board({ state, analysis, sets, flipped, selectedTile, targets, l
 
   const marks = [...targets.entries()].map(([t, kind]) => {
     const [x, y] = xy(t);
+    if (kind === 'chosen')
+      return <rect key={`m${t}`} x={x - 0.4} y={y - 0.4} width={0.8} height={0.8} rx={0.12} fill="none" stroke="#ff9f0a" strokeWidth={0.08} className="mark" />;
     if (kind === 'kill')
       return <circle key={`m${t}`} cx={x} cy={y} r={0.44} fill="none" stroke="#ff3b30" strokeWidth={0.07} className="mark" />;
     const fill = kind === 'charge' ? '#ff9f0a' : kind === 'reveal' ? '#f2e85a' : kind === 'deploy' ? '#5ad1ff' : '#34c759';
@@ -168,6 +175,14 @@ export function Board({ state, analysis, sets, flipped, selectedTile, targets, l
       {highlight}
       {tiles}
       {pieces}
+      {ghosts?.map((g) => {
+        const [x, y] = xy(g.tile);
+        return (
+          <g key={`g${g.tile}`} transform={`translate(${x} ${y})`} opacity={0.75} className="mark">
+            <PieceSvg look={g.look} set={sets[g.look.side]} />
+          </g>
+        );
+      })}
       {marks}
       {/* Click layer */}
       {Array.from({ length: COLS * ROWS }, (_, t) => {

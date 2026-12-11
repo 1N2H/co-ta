@@ -710,7 +710,7 @@ function deployMoves(s: GameState, p: Piece): Move[] {
 
 export function movesForPiece(s: GameState, pieceId: number, a: Analysis = analyze(s)): Move[] {
   const p = s.pieces[pieceId];
-  if (s.result || p.side !== s.turn) return [];
+  if (s.result || s.pending || p.side !== s.turn) return [];
   if (p.zone === 'dais') return deployMoves(s, p);
   if (p.zone !== 'board' || p.pos === null) return [];
   if (a.stunned[p.id]) {
@@ -748,7 +748,7 @@ export function movesForPiece(s: GameState, pieceId: number, a: Analysis = analy
 }
 
 export function legalMoves(s: GameState): Move[] {
-  if (s.result) return [];
+  if (s.result || s.pending) return [];
   const a = analyze(s);
   const out: Move[] = [];
   for (const p of s.pieces) {

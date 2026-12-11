@@ -30,7 +30,7 @@ export interface Piece {
   diedAs?: Side;
 }
 
-export type MoveKind = 'step' | 'fire' | 'deploy' | 'swap' | 'pigeon' | 'skip';
+export type MoveKind = 'step' | 'fire' | 'deploy' | 'swap' | 'pigeon' | 'skip' | 'sacrifice';
 
 export interface ExpressPart {
   piece: number;
@@ -60,6 +60,39 @@ export interface Move {
   swapWith?: number;
   /** Pigeon express: the ally that moves after the Pigeon lands. */
   express?: ExpressPart;
+  /** Completed sacrifice (history only). */
+  sacrifice?: {
+    sacrificed: number[];
+    mode: SacrificeMode;
+    placements: Placement[];
+  };
+}
+
+export type SacrificeMode = 'pieces' | 'tiles';
+
+export interface Placement {
+  piece: number;
+  tile: number;
+}
+
+/**
+ * A sacrifice in progress. The sacrificing side keeps the turn while the
+ * opponent makes the first choice (which dead pieces return, or which vacant
+ * tiles they go on) and the sacrificing player then makes the other one.
+ */
+export interface PendingSacrifice {
+  side: Side;
+  sacrificed: number[];
+  /** Lives sacrificed (soldier 1, officer 2, commander 3). */
+  lives: number;
+  /** Lives that may be resurrected: lives - 1. */
+  target: number;
+  stage: 'opponent' | 'player';
+  mode: SacrificeMode | null;
+  /** Dead pieces chosen by the opponent (mode 'pieces'). */
+  pieces: number[];
+  /** Vacant tiles chosen by the opponent (mode 'tiles'). */
+  tiles: number[];
 }
 
 export type ResultReason = 'lord-killed' | 'lord-captured' | 'resign' | 'skips' | 'agreement' | 'timeout';
@@ -95,4 +128,6 @@ export interface GameState {
   consecutiveSkips: number;
   result: GameResult | null;
   history: HistoryEntry[];
+  /** Sacrifice awaiting choices; no normal moves are legal meanwhile. */
+  pending: PendingSacrifice | null;
 }

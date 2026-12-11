@@ -128,6 +128,7 @@ export function initialState(opts: SetupOptions = {}): GameState {
     consecutiveSkips: 0,
     result: null,
     history: [],
+    pending: null,
   };
 }
 
@@ -140,5 +141,8 @@ export function cloneState(s: GameState): GameState {
     lastSwapPly: { ...s.lastSwapPly },
     history: s.history.slice(),
     result: s.result ? { ...s.result } : null,
+    pending: s.pending
+      ? { ...s.pending, sacrificed: s.pending.sacrificed.slice(), pieces: s.pending.pieces.slice(), tiles: s.pending.tiles.slice() }
+      : null,
   };
 }
