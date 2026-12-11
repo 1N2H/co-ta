@@ -194,7 +194,8 @@ export function act(d: Docs, uid: string, action: Action, now: number): ActResul
     const next: PublicGame = {
       ...p,
       clock,
-      state: encodeState(publicView(state)),
+      // A finished game is public in full (Rangers included) so it can be replayed.
+      state: encodeState(state.result ? state : publicView(state)),
       version: pub.version + 1,
       updatedAt: now,
     };

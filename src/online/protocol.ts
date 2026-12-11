@@ -139,6 +139,24 @@ export interface UserProfile {
   losses: number;
   draws: number;
   createdAt: number;
+  /** Default avatar id, e.g. "K-blue" (see profile.ts). */
+  avatar?: string;
+  /** ISO country code, fixed after registration (Regular tier). */
+  country?: string;
+  bio?: string;
+  /** Firestore Timestamp written by the client every minute (presence). */
+  lastSeen?: { toMillis(): number };
+  /** Highest rating reached. */
+  peak?: number;
+}
+
+/** users/{uid}/ratings/{gameId}: one point of the rating graph per rated game. */
+export interface RatingPoint {
+  at: number;
+  rating: number;
+  delta: number;
+  opponent: string;
+  result: 'win' | 'loss' | 'draw';
 }
 
 export const NEW_PLAYER = { rating: 1500, rd: 350, vol: 0.06 };

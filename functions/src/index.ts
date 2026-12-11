@@ -16,6 +16,8 @@ import {
   type UserProfile,
 } from '../../src/online/protocol';
 import { GameError, act, joinGame as joinDocs, newGame, ratingUpdate, setRangers, type Docs } from '../../src/online/server';
+import { AVATARS, COUNTRIES, DEFAULT_AVATAR, checkBio } from '../../src/online/profile';
+import type { RatingPoint } from '../../src/online/protocol';
 
 initializeApp();
 setGlobalOptions({ region: 'asia-southeast1', maxInstances: 10 });
@@ -75,6 +77,7 @@ export const setUsername = onCall(async (req) =>
     const username = String(req.data?.username ?? '').trim();
     if (!USERNAME_RE.test(username)) throw new GameError('bad-username');
     const lower = username.toLowerCase();
+    const country = COUNTRIES.includes(String(req.data?.country)) ? String(req.data.country) : undefined;
     await db.runTransaction(async (tx) => {
       const [taken, me] = await Promise.all([tx.get(usernames.doc(lower)), tx.get(users.doc(uid))]);
       if (taken.exists && taken.data()!.uid !== uid) throw new GameError('username-taken');
@@ -84,10 +87,51 @@ export const setUsername = onCall(async (req) =>
         if (old !== lower) tx.delete(usernames.doc(old));
         tx.update(users.doc(uid), { username, usernameLower: lower });
       } else {
-        const p: UserProfile = { username, usernameLower: lower, ...NEW_PLAYER, games: 0, wins: 0, losses: 0, draws: 0, createdAt: now };
+        const p: UserProfile = {
+          username,
+          usernameLower: lower,
+          ...NEW_PLAYER,
+          games: 0,
+          wins: 0,
+          losses: 0,
+          draws: 0,
+          createdAt: now,
+          avatar: DEFAULT_AVATAR,
+          country,
+          bio: '',
+          peak: NEW_PLAYER.rating,
+        };
         tx.set(users.doc(uid), p);
       }
       tx.set(usernames.doc(lower), { uid });
+    });
+    return { ok: true };
+  }),
+);
+
+/** Regular tier: avatar from the defaults, a short bio, and the country once (fixed afterwards). */
+export const updateProfile = onCall(async (req) =>
+  guard(async () => {
+    const uid = uidOf(req);
+    const patch: Partial<UserProfile> = {};
+    await db.runTransaction(async (tx) => {
+      const me = await profile(tx, uid);
+      if (req.data?.avatar !== undefined) {
+        if (!AVATARS.includes(String(req.data.avatar))) throw new GameError('bad-avatar');
+        patch.avatar = String(req.data.avatar);
+      }
+      if (req.data?.bio !== undefined) {
+        const bio = String(req.data.bio).trim();
+        const err = checkBio(bio);
+        if (err) throw new GameError(err);
+        patch.bio = bio;
+      }
+      if (req.data?.country !== undefined) {
+        if (me.country) throw new GameError('country-fixed');
+        if (!COUNTRIES.includes(String(req.data.country))) throw new GameError('bad-country');
+        patch.country = String(req.data.country);
+      }
+      tx.update(users.doc(uid), patch);
     });
     return { ok: true };
   }),
@@ -244,9 +288,22 @@ export const play = onCall(async (req) =>
         let rb = {};
         if (d.pub.rated) {
           const u = ratingUpdate(a, b, res);
-          ra = u.red;
-          rb = u.green;
-          r.pub.ratingDelta = { red: Math.round(u.red.rating - a.rating), green: Math.round(u.green.rating - b.rating) };
+          const dr = Math.round(u.red.rating - a.rating);
+          const dg = Math.round(u.green.rating - b.rating);
+          ra = { ...u.red, peak: Math.max(a.peak ?? a.rating, u.red.rating) };
+          rb = { ...u.green, peak: Math.max(b.peak ?? b.rating, u.green.rating) };
+          r.pub.ratingDelta = { red: dr, green: dg };
+          const now = Date.now();
+          const outcome = (side: 'red' | 'green'): RatingPoint['result'] => (!res.winner ? 'draw' : res.winner === side ? 'win' : 'loss');
+          const pt = (rating: number, delta: number, opponent: string, side: 'red' | 'green'): RatingPoint => ({
+            at: now,
+            rating: Math.round(rating),
+            delta,
+            opponent,
+            result: outcome(side),
+          });
+          tx.set(users.doc(red).collection('ratings').doc(gameId), pt(u.red.rating, dr, b.username, 'red'));
+          tx.set(users.doc(green).collection('ratings').doc(gameId), pt(u.green.rating, dg, a.username, 'green'));
         }
         tx.update(users.doc(red), { ...stat(a, 'red'), ...ra });
         tx.update(users.doc(green), { ...stat(b, 'green'), ...rb });

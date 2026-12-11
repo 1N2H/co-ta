@@ -1,0 +1,88 @@
+import { useEffect, useState } from 'react';
+import { collection, doc, limit, onSnapshot, orderBy, query, where } from 'firebase/firestore';
+import { decodeState, type PublicGame, type RatingPoint, type UserProfile } from '../../online/protocol';
+import { fb } from '../../firebase/client';
+import type { Side } from '../../engine';
+
+export function useProfile(uid: string | null) {
+  const [p, setP] = useState<UserProfile | null | undefined>(undefined);
+  useEffect(() => {
+    if (!uid) return;
+    return onSnapshot(
+      doc(fb().db, 'users', uid),
+      (s) => setP(s.exists() ? (s.data() as UserProfile) : null),
+      () => setP(null),
+    );
+  }, [uid]);
+  return p;
+}
+
+export function useRatingPoints(uid: string) {
+  const [pts, setPts] = useState<RatingPoint[]>([]);
+  useEffect(
+    () =>
+      onSnapshot(
+        query(collection(fb().db, 'users', uid, 'ratings'), orderBy('at', 'asc'), limit(500)),
+        (s) => setPts(s.docs.map((d) => d.data() as RatingPoint)),
+        () => setPts([]),
+      ),
+    [uid],
+  );
+  return pts;
+}
+
+export interface GameRow {
+  id: string;
+  g: PublicGame;
+  side: Side;
+  outcome: 'win' | 'loss' | 'draw' | null;
+  opponent?: { uid: string; name: string; rating: number };
+}
+
+/** Last 100 games of a player (newest first). */
+export function useGames(uid: string) {
+  const [rows, setRows] = useState<GameRow[] | null>(null);
+  useEffect(
+    () =>
+      onSnapshot(
+        query(collection(fb().db, 'games'), where('uids', 'array-contains', uid), orderBy('updatedAt', 'desc'), limit(100)),
+        (s) =>
+          setRows(
+            s.docs.map((d) => {
+              const g = d.data() as PublicGame;
+              const side: Side = g.players.red?.uid === uid ? 'red' : 'green';
+              const opp = side === 'red' ? g.players.green : g.players.red;
+              const outcome = g.result ? (g.result.winner === null ? 'draw' : g.result.winner === side ? 'win' : 'loss') : null;
+              return { id: d.id, g, side, outcome, opponent: opp };
+            }),
+          ),
+        () => setRows([]),
+      ),
+    [uid],
+  );
+  return rows;
+}
+
+export interface OpeningStat {
+  san: string;
+  games: number;
+  win: number;
+  draw: number;
+  loss: number;
+}
+
+/** Group finished games by the player's own first move. */
+export function openingStats(rows: GameRow[]): OpeningStat[] {
+  const map = new Map<string, OpeningStat>();
+  for (const r of rows) {
+    if (!r.outcome) continue;
+    const hist = decodeState(r.g.state).history;
+    const first = hist.find((h) => h.side === r.side && h.move.kind !== 'skip');
+    if (!first) continue;
+    const st = map.get(first.san) ?? { san: first.san, games: 0, win: 0, draw: 0, loss: 0 };
+    st.games++;
+    st[r.outcome]++;
+    map.set(first.san, st);
+  }
+  return [...map.values()].sort((a, b) => b.games - a.games).slice(0, 10);
+}

@@ -1,7 +1,7 @@
 import { describe, expect, it, beforeAll } from 'vitest';
 import { initializeApp, type FirebaseApp } from 'firebase/app';
 import { connectAuthEmulator, createUserWithEmailAndPassword, getAuth } from 'firebase/auth';
-import { connectFirestoreEmulator, doc, getDoc, getFirestore } from 'firebase/firestore';
+import { collection, connectFirestoreEmulator, doc, getDoc, getDocs, getFirestore, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/functions';
 import { movesForPiece, parseTile, tileName } from '../src/engine';
 import { decodeState, moveKey, withSecrets, type PublicGame, type SecretDoc } from '../src/online/protocol';
@@ -81,6 +81,21 @@ describe('online play through the emulators', () => {
     ).rejects.toThrow(/not-your-turn|illegal/);
   });
 
+  it('lets players edit their profile within the Regular limits', async () => {
+    const me = alice.auth.currentUser!.uid;
+    await alice.call('updateProfile', { avatar: 'K-blue', bio: 'Thích chơi cờ Ta', country: 'VN' });
+    const p = (await getDoc(doc(alice.fs, 'users', me))).data()!;
+    expect(p.avatar).toBe('K-blue');
+    expect(p.country).toBe('VN');
+    await expect(alice.call('updateProfile', { country: 'US' })).rejects.toThrow(/country-fixed/);
+    await expect(alice.call('updateProfile', { bio: 'đồ vcl' })).rejects.toThrow(/bio-inappropriate/);
+    await expect(alice.call('updateProfile', { avatar: 'Z-red' })).rejects.toThrow(/bad-avatar/);
+    // Presence: only lastSeen, only with the server time, only on your own profile.
+    await updateDoc(doc(alice.fs, 'users', me), { lastSeen: serverTimestamp() });
+    await expect(updateDoc(doc(alice.fs, 'users', me), { rating: 3000 })).rejects.toThrow(/permission|false for 'update'/i);
+    await expect(updateDoc(doc(bob.fs, 'users', me), { lastSeen: serverTimestamp() })).rejects.toThrow(/permission|false for 'update'/i);
+  });
+
   it('updates ratings when a rated game ends', async () => {
     const g = await game(bob, gameId);
     await bob.call('play', { gameId, version: g.version, action: { type: 'resign' } });
@@ -90,6 +105,12 @@ describe('online play through the emulators', () => {
     expect(a.games).toBe(1);
     expect(a.wins).toBe(1);
     expect(a.rating).toBeGreaterThan(1500);
+    expect(a.peak).toBe(a.rating);
+    const points = await getDocs(collection(alice.fs, 'users', alice.auth.currentUser!.uid, 'ratings'));
+    expect(points.docs.map((d) => d.data().result)).toEqual(['win']);
+    // The finished game is public in full, so both players can replay it.
+    const finished = decodeState((await game(bob, gameId)).state);
+    expect(finished.pieces.filter((p) => p.ranger)).toHaveLength(4);
   });
 
   it('pairs two new players through automatch, but not far-apart ratings at once', async () => {

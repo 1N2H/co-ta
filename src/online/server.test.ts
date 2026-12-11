@@ -71,11 +71,12 @@ describe('online game service', () => {
     expect(pub(r).history.at(-1)?.move.kind).toBe('skip');
   });
 
-  it('resigning ends the game', () => {
+  it('resigning ends the game, and the finished game reveals the Rangers', () => {
     const { d } = started();
     const r = act(d, 'bob', { type: 'resign' }, 4000);
     expect(r.pub.status).toBe('finished');
     expect(r.pub.result?.winner).toBe('red');
+    expect(pub(r).pieces.filter((p) => p.ranger)).toHaveLength(4);
   });
 
   it('a hidden Ranger can be revealed online by its owner only', () => {

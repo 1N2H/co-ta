@@ -14,6 +14,8 @@ import {
   parseTile,
   pendingPool,
   placementAllowed,
+  replayEntry,
+  replayStates,
   requiredLives,
   sacrificeEligible,
   startSacrifice,
@@ -478,5 +480,50 @@ describe('author report: Spy next to an enemy Band', () => {
     place(s, 'B', 'red', 'e3');
     const spy = place(s, 'S', 'red', 'e2');
     expect(analyze(s).bandBonus[spy]).toBe(1);
+  });
+});
+
+describe('replay', () => {
+  it('reproduces random games exactly from their history', () => {
+    let seed = 777;
+    const rand = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+    for (let g = 0; g < 15; g++) {
+      let s = initialState({ rangers: { red: [2, 8], green: [0, 5] } });
+      for (let i = 0; i < 120 && !s.result; i++) {
+        const ms = legalMoves(s).filter((m) => m.kind !== 'skip');
+        const m = ms[Math.floor(rand() * ms.length)];
+        s = applyMove(s, m, m.canMorph ? { morph: 'K' } : {}).state;
+      }
+      const states = replayStates(s);
+      const last = states.at(-1)!;
+      expect(states).toHaveLength(s.history.length + 1);
+      expect(last.board).toEqual(s.board);
+      expect(last.pieces).toEqual(s.pieces);
+      expect(last.result).toEqual(s.result);
+    }
+  }, 60_000);
+
+  it('replays a sacrifice in both modes', () => {
+    const s = initialState({ rangers: { red: [0, 2], green: [3, 5] } });
+    // Kill most of Red's army so a sacrifice is allowed.
+    let killed = 0;
+    for (const p of s.pieces) {
+      if (p.side === 'red' && p.zone === 'board' && ['H', 'C', 'G', 'E', 'T', 'M'].includes(p.type) && killed < 13) {
+        s.board[p.pos!] = null;
+        p.pos = null;
+        p.zone = 'dead';
+        p.diedAs = 'red';
+        killed++;
+      }
+    }
+    const kite = s.pieces.find((p) => p.type === 'K' && p.side === 'red')!.id;
+    const spy = s.pieces.find((p) => p.type === 'S' && p.side === 'red')!.id;
+    let st = startSacrifice(s, [kite, spy]);
+    st = chooseTiles(st, [parseTile('e5'), parseTile('d5')]);
+    const pool = pendingPool(st);
+    const m = pool.find((p) => p.type === 'M')!;
+    st = completeSacrifice(st, [{ piece: m.id, tile: parseTile('e5') }]);
+    const again = replayEntry(s, st.history.at(-1)!);
+    expect(again.board).toEqual(st.board);
   });
 });

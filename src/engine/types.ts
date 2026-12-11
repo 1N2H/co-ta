@@ -65,6 +65,8 @@ export interface Move {
     sacrificed: number[];
     mode: SacrificeMode;
     placements: Placement[];
+    /** Tiles the opponent offered (mode 'tiles'), needed to replay the game. */
+    tiles?: number[];
   };
 }
 

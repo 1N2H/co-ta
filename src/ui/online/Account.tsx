@@ -12,6 +12,8 @@ import {
 import { call, errorCode, fb } from '../../firebase/client';
 import { USERNAME_RE } from '../../online/protocol';
 import { errorText, type OnlineStrings } from './strings';
+import { CountrySelect } from './ProfilePage';
+import type { Lang } from '../i18n';
 
 type Remember = 'session' | 'd4' | 'w4' | 'forever';
 const DURATION: Record<Remember, number> = { session: 0, d4: 4 * 864e5, w4: 28 * 864e5, forever: 0 };
@@ -121,8 +123,10 @@ export function SignIn({ s, onBack }: { s: OnlineStrings; onBack: () => void }) 
   );
 }
 
-export function UsernameForm({ s, onSignOut }: { s: OnlineStrings; onSignOut: () => void }) {
+export function UsernameForm({ s, lang, onSignOut }: { s: OnlineStrings; lang: Lang; onSignOut: () => void }) {
   const [name, setName] = useState('');
+  // Country is fixed after registration (Regular tier); guess it from the browser.
+  const [country, setCountry] = useState(() => (navigator.language.split('-')[1] ?? (lang === 'vi' ? 'VN' : '')).toUpperCase());
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const valid = USERNAME_RE.test(name);
@@ -135,12 +139,16 @@ export function UsernameForm({ s, onSignOut }: { s: OnlineStrings; onSignOut: ()
           e.preventDefault();
           setBusy(true);
           setErr(null);
-          call('setUsername', { username: name })
+          call('setUsername', { username: name, country })
             .catch((x) => setErr(errorText(s, errorCode(x))))
             .finally(() => setBusy(false));
         }}
       >
         <input value={name} onChange={(e) => setName(e.target.value.trim())} maxLength={20} autoFocus />
+        <label>
+          {lang === 'vi' ? 'Quốc gia (không đổi được sau này)' : 'Country (cannot be changed later)'}
+          <CountrySelect value={country} onChange={setCountry} lang={lang} />
+        </label>
         <button className="primary" type="submit" disabled={!valid || busy}>
           {s.save}
         </button>

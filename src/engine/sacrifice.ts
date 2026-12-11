@@ -210,7 +210,7 @@ export function completeSacrifice(prev: GameState, placements: Placement[]): Gam
     charge: 0,
     reveal: false,
     canMorph: false,
-    sacrifice: { sacrificed: pend.sacrificed.slice(), mode, placements: placements.slice() },
+    sacrifice: { sacrificed: pend.sacrificed.slice(), mode, placements: placements.slice(), ...(mode === 'tiles' ? { tiles: pend.tiles.slice() } : {}) },
   };
   const offered = pend.sacrificed.map((id) => letterOf(prev.pieces[id])).join('');
   const back = placements.map(({ piece, tile }) => `${letterOf(s.pieces[piece])}${tileName(tile)}`).join('-');

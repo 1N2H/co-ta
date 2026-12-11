@@ -13,7 +13,7 @@ interface Props {
   onBack: () => void;
 }
 
-export function Lobby({ s, uid, profile, onOpen, onSignOut, onBack }: Props) {
+export function Lobby({ s, uid, profile, onOpen, onSignOut }: Props) {
   const [preset, setPreset] = useState('m10');
   const [invitePreset, setInvitePreset] = useState('m10');
   const [rated, setRated] = useState(false);
@@ -103,9 +103,6 @@ export function Lobby({ s, uid, profile, onOpen, onSignOut, onBack }: Props) {
 
   return (
     <div className="lobby">
-      <button className="ghost back" onClick={onBack}>
-        {s.back}
-      </button>
       <div className="card profile">
         <div>
           <div className="uname">{profile.username}</div>
