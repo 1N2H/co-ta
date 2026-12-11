@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "build:relative": "tsc -b && vite build --base ./",
-    "build:functions": "tsc -p functions/tsconfig.json && esbuild functions/src/index.ts --bundle --platform=node --format=esm --target=node22 --packages=external --outfile=functions/lib/index.js"
+    "build:functions": "tsc -p functions/tsconfig.json && esbuild functions/src/index.ts --bundle --platform=node --format=esm --target=node22 --packages=external --outfile=functions/lib/index.js",
+    "test:ai": "vitest run -c vitest.ai.config.ts"
   },
   "dependencies": {
     "firebase": "^13.5.0",

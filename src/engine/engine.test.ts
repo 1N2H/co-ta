@@ -535,8 +535,10 @@ describe('beginner variant', () => {
     expect(s.pieces.some((p) => ['S', 'B', 'P', 'K'].includes(p.type))).toBe(false);
     expect(s.pieces.some((p) => p.ranger)).toBe(false);
     expect(s.pieces.every((p, i) => p.id === i && (p.pos === null || s.board[p.pos] === i))).toBe(true);
-    expect(s.pieces.filter((p) => p.side === 'red')).toHaveLength(17);
-    expect(s.board[parseTile('c1')]).toBeNull();
+    expect(s.pieces.filter((p) => p.side === 'red')).toHaveLength(18);
+    // A Troop guards the Kite's square, so the back row is not open to a Gun.
+    expect(s.pieces[s.board[parseTile('c1')]!].type).toBe('T');
+    expect(s.pieces[s.board[parseTile('g10')]!].type).toBe('T');
     expect(legalMoves(s).length).toBeGreaterThan(15);
     expect(sacrificeEligible(s, 'red')).toBe(false);
   });
@@ -549,4 +551,23 @@ describe('beginner variant', () => {
     }
     expect(replayStates(s).at(-1)!.board).toEqual(s.board);
   });
+});
+
+describe('beginner opening safety', () => {
+  it('no early Lord kill that Red cannot prevent', () => {
+    const s0 = initialState({ variant: 'beginner' });
+    const lordKill = (s: ReturnType<typeof initialState>) =>
+      legalMoves(s).some((m) => m.kills.some((t) => s.pieces[s.board[t]!]?.type === 'L'));
+    for (const r1 of legalMoves(s0).filter((m) => m.kind !== 'skip')) {
+      const s1 = applyMove(s0, r1).state;
+      expect(lordKill(s1)).toBe(false);
+      for (const g1 of legalMoves(s1).filter((m) => m.kills.length > 0)) {
+        const s2 = applyMove(s1, g1).state;
+        if (s2.result) throw new Error('lost already');
+        // Red always has some reply after which the Lord is safe.
+        const defended = legalMoves(s2).some((r2) => !lordKill(applyMove(s2, r2).state));
+        expect(defended).toBe(true);
+      }
+    }
+  }, 120_000);
 });

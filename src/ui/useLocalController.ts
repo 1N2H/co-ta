@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import {
   applyMove,
   botAnswerSacrifice,
-  chooseBotMove,
   chooseResurrected,
   chooseTiles,
   completeSacrifice,
@@ -18,6 +17,7 @@ import {
   type Variant,
 } from '../engine';
 import { randomRangerCols, type Controller, type CtrlPhase } from './controller';
+import { botMove } from './botWorker';
 
 export interface GameConfig {
   mode: 'pvp' | 'bot';
@@ -59,14 +59,24 @@ export function useLocalController(config: GameConfig, thinkingLabel: string): C
       return () => clearTimeout(timer);
     }
     if (game.turn !== botSide) return;
-    const timer = setTimeout(() => {
-      const m = chooseBotMove(game, config.level);
-      const { state } = applyMove(game, m, m.canMorph ? { morph: 'C' } : {});
-      setPast((p) => [...p, game]);
-      setGame(state);
-      setLastExtra(m.express?.to);
-    }, 450);
-    return () => clearTimeout(timer);
+    let cancelled = false;
+    const started = Date.now();
+    botMove(game, config.level).then((m) => {
+      // Ignore stale answers (undo or a new game while the computer was thinking).
+      if (cancelled) return;
+      const apply = () => {
+        if (cancelled) return;
+        const { state } = applyMove(game, m, m.canMorph ? { morph: 'M' } : {});
+        setPast((p) => [...p, game]);
+        setGame(state);
+        setLastExtra(m.express?.to);
+      };
+      // A short pause feels more natural than an instant reply.
+      setTimeout(apply, Math.max(0, 400 - (Date.now() - started)));
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [game, phase, botSide, config.level]);
 
   const actor: Side = game.pending ? (game.pending.stage === 'opponent' ? other(game.pending.side) : game.pending.side) : game.turn;

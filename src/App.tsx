@@ -3,7 +3,7 @@ import { Game, type GameConfig } from './ui/Game';
 import { Rules } from './ui/Rules';
 import { strings, type Lang } from './ui/i18n';
 import { IconDefs, PieceSvg, type IconSet, type IconSets } from './ui/PieceSvg';
-import type { Side, Variant } from './engine';
+import type { BotLevel, Side, Variant } from './engine';
 
 type Screen =
   | { kind: 'menu' }
@@ -51,7 +51,7 @@ export default function App() {
     return load<IconSets>('cota.iconSets', { red: old, green: old });
   });
   const [humanSide, setHumanSide] = useState<Side>('red');
-  const [level, setLevel] = useState<'easy' | 'normal'>('normal');
+  const [level, setLevel] = useState<BotLevel>(() => load<BotLevel>('cota.level', 'normal'));
   const [variant, setVariant] = useState<Variant>(() => load<Variant>('cota.variant', 'standard'));
   const t = strings(lang);
 
@@ -149,9 +149,22 @@ export default function App() {
             </label>
             <label>
               {t.level}
-              <select value={level} onChange={(e) => setLevel(e.target.value as 'easy' | 'normal')}>
+              <select
+                value={level}
+                onChange={(e) => {
+                  const v = e.target.value as BotLevel;
+                  setLevel(v);
+                  try {
+                    localStorage.setItem('cota.level', JSON.stringify(v));
+                  } catch {
+                    /* storage unavailable */
+                  }
+                }}
+              >
                 <option value="easy">{t.easy}</option>
                 <option value="normal">{t.normal}</option>
+                <option value="hard">{lang === 'vi' ? 'Khó' : 'Hard'}</option>
+                <option value="expert">{lang === 'vi' ? 'Cao thủ' : 'Expert'}</option>
               </select>
             </label>
           </div>

@@ -90,6 +90,13 @@ export interface SetupOptions {
 /** Pieces left out of the beginner variant. */
 export const BEGINNER_OMITS: PieceType[] = ['S', 'B', 'P', 'K'];
 
+/**
+ * In the beginner variant a Troop stands where the Kite would: with c1/g10
+ * empty, a Gun on the back row could fire straight through the Advisor at the
+ * Lord in the first few moves.
+ */
+const BEGINNER_REPLACE: Partial<Record<PieceType, PieceType>> = { K: 'T' };
+
 export function initialState(opts: SetupOptions = {}): GameState {
   const pieces: Piece[] = [];
   const board: (number | null)[] = new Array(TILES).fill(null);
@@ -97,6 +104,7 @@ export function initialState(opts: SetupOptions = {}): GameState {
   const rangers = beginner ? { red: [], green: [] } : (opts.rangers ?? { red: [3, 5], green: [3, 5] });
 
   const add = (type: PieceType, side: Side, pos: number | null, ranger = false) => {
+    if (beginner && pos !== null && BEGINNER_REPLACE[type]) type = BEGINNER_REPLACE[type]!;
     if (beginner && BEGINNER_OMITS.includes(type)) return;
     const p: Piece = {
       id: pieces.length,
