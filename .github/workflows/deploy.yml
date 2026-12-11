@@ -52,7 +52,12 @@ jobs:
         run: |
           printf '%s' "$KEY" > "$RUNNER_TEMP/sa.json"
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
-          npx --yes firebase-tools@14 deploy --only firestore,functions --project co-ta-65320 --non-interactive --force
+          # APIs the Firebase CLI needs but does not enable by itself (no-op once enabled).
+          gcloud auth activate-service-account --key-file="$RUNNER_TEMP/sa.json" --quiet
+          gcloud services enable cloudbilling.googleapis.com --project co-ta-65320 --quiet
+          deploy() { npx --yes firebase-tools@14 deploy --only firestore,functions --project co-ta-65320 --non-interactive --force; }
+          # Newly enabled APIs can take a few minutes to propagate: retry once.
+          deploy || { echo "Retrying in 90 s…"; sleep 90; deploy; }
       - name: Build web app with online play
         if: steps.backend.outcome == 'success'
         run: VITE_ONLINE=1 npm run build
