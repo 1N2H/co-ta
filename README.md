@@ -5,6 +5,7 @@
 Cờ Ta (Cota) is a web version of the Cờ Ta board game, with plans to package it as a mobile app. The rules follow the author's rulebook.
 
 - **Rules engine** (`src/engine/`): pure TypeScript with no UI dependency: board, move generation, move application, game notation and an AI opponent. The online game service uses the same engine to validate moves.
+- **Game AI** (`src/engine/search.ts`): computer opponent using iterative-deepening alpha-beta (negamax) search with quiescence search, move ordering and a hand-tuned evaluation function. Four difficulty levels (easy, normal, hard, expert) set search depth, time budget and randomness. The search runs in a Web Worker so the UI stays responsive.
 - **UI** (`src/ui/`): React with an SVG board.
 - **Online play** (`src/online/`, `functions/`): Firebase Auth, Firestore and Cloud Functions. Players can only read game state; every change goes through Cloud Functions. Includes game clocks, hidden pieces and Glicko-2 ratings.
 - **Testing and CI/CD:** unit tests for the rules, online-play tests on Firebase emulators, and a GitHub Actions pipeline that tests, builds and deploys to Firebase Hosting on every push to `main`.
