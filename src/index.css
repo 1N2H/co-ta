@@ -59,8 +59,22 @@ select { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid 
 .status.over { background: var(--accent); color: var(--ink); box-shadow: none; }
 
 .game-body { flex: 1; display: grid; grid-template-columns: minmax(150px, 220px) minmax(0, 1fr) minmax(220px, 300px); gap: 12px; padding: 0 12px 12px; align-items: start; }
-.board-wrap { display: flex; justify-content: center; }
-.board { width: 100%; max-width: min(720px, calc((100vh - 70px) * 0.9)); height: auto; user-select: none; touch-action: manipulation; filter: drop-shadow(0 10px 24px #0008); }
+.board-wrap { display: flex; justify-content: center; min-width: 0; overflow-x: auto; }
+/* --fit: the largest board that shows the whole field without scrolling (board is ~0.9 as wide as tall). */
+.board {
+  --chrome: 70px;
+  --fit: min(720px, calc((100vh - var(--chrome)) * 0.9));
+  width: calc(min(100%, var(--fit)) * var(--board-zoom, 1));
+  flex-shrink: 0; height: auto; user-select: none; touch-action: manipulation; filter: drop-shadow(0 10px 24px #0008);
+}
+@supports (height: 100dvh) { .board { --fit: min(720px, calc((100dvh - var(--chrome)) * 0.9)); } }
+.board-zoom { display: flex; gap: 2px; justify-content: center; margin-top: 6px; background: #00000030; border-radius: 999px; padding: 2px; align-self: center; }
+.board-zoom button { color: #fbeed2; min-width: 40px; padding: 4px 10px; font-weight: 700; }
+.board-zoom button:disabled { opacity: 0.35; }
+.board-zoom button:hover:not(:disabled), .game-head .ghost:hover:not(:disabled) { background: #ffffff26; }
+.head-tools { display: flex; align-items: center; gap: 6px; }
+.head-tools .board-zoom { margin-top: 0; }
+.board-wrap:has(> .board-zoom) > .board { --chrome: 120px; }
 .board .coord { font-size: 0.3px; fill: #6b5332; text-anchor: middle; font-weight: 600; }
 .board .piece { transition: transform 0.28s ease; }
 .board .mark { pointer-events: none; }
@@ -126,7 +140,6 @@ select { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid 
   .side-col { flex-direction: row; flex-wrap: wrap; }
   .side-col .dais { flex: 1; min-width: 150px; }
   .side-col.right .panel { flex-basis: 100%; }
-  .board { max-width: 100%; }
   .board-wrap { order: -1; }
   button.big { min-width: 0; width: 100%; }
 }
@@ -144,6 +157,8 @@ select { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid 
 .meter-fill { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #34c759, #ff9f0a, #ff3b30); transition: width 0.05s linear; }
 .meter-goal { position: absolute; top: 0; bottom: 0; width: 3px; background: var(--ink); }
 .shout-count { text-align: center; font-size: 1.4rem; font-weight: 800; margin: 4px 0; }
+/* Phone held upright: use the full width (the page scrolls). Landscape keeps the height fit. */
+@media (max-width: 900px) and (orientation: portrait) { .board { --fit: 100%; } }
 @media (prefers-reduced-motion: reduce) { .board .piece, .meter-fill { transition: none; } }
 .sac-panel { display: flex; flex-direction: column; gap: 8px; border: 3px solid #ff9f0a; }
 .sac-panel > button { width: 100%; }
@@ -183,7 +198,7 @@ select { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid 
 .dot-side.green { background: var(--green); }
 .gname { font-weight: 600; }
 .online-top { width: 100%; max-width: min(720px, calc((100vh - 70px) * 0.9)); display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
-.board-wrap { flex-direction: column; align-items: center; }
+.board-wrap { flex-direction: column; align-items: center; align-items: safe center; }
 .players { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .player { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 6px; background: #00000040; border-radius: 12px; padding: 6px 10px; border: 2px solid transparent; }
 .player.red { border-left: 6px solid var(--red); }
@@ -199,7 +214,7 @@ select { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid 
 .invite-row { display: flex; gap: 6px; }
 .invite-row input { flex: 1; min-width: 0; }
 .error-bar { background: #b3261e; color: #fff; text-align: center; padding: 6px; font-weight: 600; }
-.online-top + .board { max-width: min(720px, calc((100vh - 160px) * 0.9)); }
+.online-top + .board { --chrome: 160px; }
 
 /* ---------- profile, history, replay ---------- */
 .online-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
@@ -338,3 +353,24 @@ label.inline { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 8
 .variant-hint { margin: 0; color: #e7cf9f; font-size: 0.85rem; max-width: 420px; }
 .puzzle-btn { background: #2e8b4b; border-color: #1d6b33; color: #fff; font-weight: 700; }
 .puzzle-btn:hover:not(:disabled) { background: #36a159 !important; }
+
+/* ---------- small screens (after the base rules so they win) ---------- */
+@media (max-width: 600px) {
+  .game-head { flex-wrap: wrap; row-gap: 6px; }
+  .game-head .status { order: 3; flex-basis: 100%; }
+  .setup-bar { flex-wrap: wrap; justify-content: flex-end; width: calc(100vw - 24px); }
+  .setup-bar > :first-child { flex-basis: 100%; }
+}
+/* Short landscape screens: keep the setup bar off the board, in the bottom-right corner. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .setup-bar { left: auto; right: 8px; bottom: 8px; transform: none; max-width: 34vw; flex-wrap: wrap; padding: 8px 10px; font-size: 0.85rem; }
+}
+@media (max-width: 600px) { .head-tools .board-zoom button { min-width: 30px; padding: 4px 6px; } .head-tools > .ghost { padding-inline: 6px; } }
+/* Landscape phones: board on the left at full height, panels on the right (scrollable). */
+@media (max-height: 500px) and (orientation: landscape) {
+  .game-body, .tutorial-body, .replay-body { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
+  .game-body > .board-wrap { grid-column: 1; grid-row: 1 / span 2; order: 0; }
+  .game-body > .side-col { grid-column: 2; flex-direction: column; }
+  .game-body > .side-col .dais { min-width: 0; }
+  .game-body > .side-col.right, .tutorial-body > .lesson, .replay-body > .side-col { max-height: calc(100dvh - 70px); overflow-y: auto; }
+}

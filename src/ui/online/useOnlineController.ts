@@ -93,7 +93,8 @@ export function useOnlineController(gameId: string, uid: string, s: OnlineString
     undo: () => {},
     sacStart: (ids) => send({ type: 'sacStart', ids }),
     sacPieces: (ids) => send({ type: 'sacPieces', ids }),
-    sacTiles: (tiles) => send({ type: 'sacTiles', tiles }),
+    sacTile: (tile) => send({ type: 'sacTile', tile }),
+    sacPlace: (piece) => send({ type: 'sacPlace', piece }),
     sacComplete: (placements) => send({ type: 'sacComplete', placements }),
     finishSetup: (cols) => {
       setBusy(true);

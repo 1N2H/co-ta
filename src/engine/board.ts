@@ -157,7 +157,13 @@ export function cloneState(s: GameState): GameState {
     history: s.history.slice(),
     result: s.result ? { ...s.result } : null,
     pending: s.pending
-      ? { ...s.pending, sacrificed: s.pending.sacrificed.slice(), pieces: s.pending.pieces.slice(), tiles: s.pending.tiles.slice() }
+      ? {
+          ...s.pending,
+          sacrificed: s.pending.sacrificed.slice(),
+          pieces: s.pending.pieces.slice(),
+          tiles: s.pending.tiles.slice(),
+          placed: (s.pending.placed ?? []).slice(),
+        }
       : null,
   };
 }

@@ -3,7 +3,8 @@ import {
   applyMove,
   botAnswerSacrifice,
   chooseResurrected,
-  chooseTiles,
+  chooseTile,
+  placeOnTile,
   completeSacrifice,
   forfeitCharges,
   initialState,
@@ -110,7 +111,8 @@ export function useLocalController(config: GameConfig, thinkingLabel: string): C
     },
     sacStart: (ids) => push(startSacrifice(game, ids)),
     sacPieces: (ids) => setGame(chooseResurrected(game, ids)),
-    sacTiles: (tiles) => setGame(chooseTiles(game, tiles)),
+    sacTile: (tile) => setGame(chooseTile(game, tile)),
+    sacPlace: (piece) => setGame(placeOnTile(game, piece)),
     sacComplete: (pl) => setGame(completeSacrifice(game, pl)),
     finishSetup: (cols) => {
       if (phase.kind !== 'setup') return;

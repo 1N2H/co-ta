@@ -32,7 +32,10 @@ export interface Controller {
   undo(): void;
   sacStart(ids: number[]): void;
   sacPieces(ids: number[]): void;
-  sacTiles(tiles: number[]): void;
+  /** Opponent picks the next tile (tiles mode: the sides take turns). */
+  sacTile(tile: number): void;
+  /** Sacrificing player puts a piece on the tile just picked. */
+  sacPlace(piece: number): void;
   sacComplete(placements: Placement[]): void;
   finishSetup(cols: number[]): void;
 }

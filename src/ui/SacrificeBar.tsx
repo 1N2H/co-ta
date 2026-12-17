@@ -2,7 +2,8 @@ import {
   checkOffer,
   checkPlacements,
   livesOf,
-  maxTiles,
+  livesLeft,
+  piecesForTile,
   other,
   pendingPool,
   requiredLives,
@@ -38,7 +39,8 @@ interface Props {
   sideName: (s: Side) => string;
   onStart: (ids: number[]) => void;
   onChoosePieces: (ids: number[]) => void;
-  onChooseTiles: (tiles: number[]) => void;
+  onChooseTile: (tile: number) => void;
+  onPlace: (piece: number) => void;
   onComplete: (p: Placement[]) => void;
 }
 
@@ -55,7 +57,7 @@ function PieceButton({ p, sets, on, onClick, label }: { p: Piece; sets: IconSets
   );
 }
 
-export function SacrificeBar({ t, names, sets, game, ui, setUi, humanActs, sideName, onStart, onChoosePieces, onChooseTiles, onComplete }: Props) {
+export function SacrificeBar({ t, names, sets, game, ui, setUi, humanActs, sideName, onStart, onChoosePieces, onChooseTile, onPlace, onComplete }: Props) {
   const pend = game.pending;
   const nameOf = (p: Piece) => names[p.type === 'T' && p.ranger && p.revealed ? 'R' : p.type];
 
@@ -104,7 +106,7 @@ export function SacrificeBar({ t, names, sets, game, ui, setUi, humanActs, sideN
       );
     const need = requiredLives(game);
     const title = t.sacOppTitle(sideName(opp), sideName(pend.side), pend.target);
-    if (!ui.oppMode)
+    if (!ui.oppMode && pend.mode !== 'tiles')
       return (
         <div className="panel sac-panel">
           <b>{title}</b>
@@ -149,33 +151,54 @@ export function SacrificeBar({ t, names, sets, game, ui, setUi, humanActs, sideN
         </div>
       );
     }
+    // Tiles mode: one tile at a time, the sacrificing player answers each with a piece.
     return (
       <div className="panel sac-panel">
         <div>
           <b>{title}</b>
-          <div className="muted">{t.sacTilesHint(maxTiles(game))}</div>
-          <div>{t.sacTilesChosen(ui.oppPick.length)}</div>
+          <div className="muted">{t.sacTilesHint}</div>
+          <div>{t.sacLeft(livesLeft(game))}</div>
         </div>
-        <button onClick={() => setUi({ ...ui, oppMode: null, oppPick: [] })}>{t.sacBack}</button>
-        <button className="primary" disabled={ui.oppPick.length === 0} onClick={() => onChooseTiles(ui.oppPick)}>
+        {pend.mode !== 'tiles' && <button onClick={() => setUi({ ...ui, oppMode: null, oppPick: [] })}>{t.sacBack}</button>}
+        <button className="primary" disabled={ui.oppPick.length !== 1} onClick={() => onChooseTile(ui.oppPick[0])}>
           {t.sacConfirmChoice}
         </button>
       </div>
     );
   }
 
-  // 3. Sacrificing player places the pieces
-  const candidates = pend.mode === 'pieces' ? pend.pieces.map((id) => game.pieces[id]) : pool;
+  // 3. Sacrificing player
+  if (pend.mode === 'tiles') {
+    const tile = pend.tiles[pend.tiles.length - 1];
+    const options = piecesForTile(game, tile);
+    return (
+      <div className="panel sac-panel">
+        <div>
+          <b>{t.sacPlaceTitle(sideName(pend.side))}</b>
+          <div className="muted">{t.sacPlaceOne}</div>
+          <div>{t.sacLeft(livesLeft(game))}</div>
+          <div className="pool">
+            {options.map((p) => (
+              <PieceButton key={p.id} p={p} sets={sets} label={nameOf(p)} on={ui.active === p.id} onClick={() => setUi({ ...ui, active: ui.active === p.id ? null : p.id })} />
+            ))}
+          </div>
+        </div>
+        <button className="primary" disabled={!humanActs || ui.active === null} onClick={() => ui.active !== null && onPlace(ui.active)}>
+          {t.sacConfirmChoice}
+        </button>
+      </div>
+    );
+  }
+  // Mode 'pieces': place all the pieces the opponent chose.
   const placed = new Set(ui.placements.map((x) => x.piece));
-  const need = pend.mode === 'tiles' ? requiredLives(game, pend.tiles.length) : 0;
   const ok = checkPlacements(game, ui.placements) === null;
   return (
     <div className="panel sac-panel">
       <div>
         <b>{t.sacPlaceTitle(sideName(pend.side))}</b>
-        <div className="muted">{pend.mode === 'tiles' ? t.sacPlaceTilesHint(need) : t.sacPlaceHint}</div>
+        <div className="muted">{t.sacPlaceHint}</div>
         <div className="pool">
-          {candidates.map((p) => (
+          {pend.pieces.map((id) => game.pieces[id]).map((p) => (
             <PieceButton
               key={p.id}
               p={p}

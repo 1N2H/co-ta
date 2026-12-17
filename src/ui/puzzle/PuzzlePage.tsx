@@ -4,6 +4,7 @@ import { Board, type TargetKind } from '../Board';
 import type { Lang } from '../i18n';
 import type { IconSets } from '../PieceSvg';
 import { PUZZLES, currentStreak, dayNumber, loadStats, puzzleOfDay, puzzleState, recordSolve, saveStats, shareText, type Puzzle } from './daily';
+import { BoardZoom } from '../BoardZoom';
 
 const T = {
   vi: {
@@ -176,6 +177,7 @@ export function PuzzlePage({ lang, iconSets, onExit }: { lang: Lang; iconSets: I
             spotlight={hint && status !== 'solved' ? [hintTile!] : undefined}
             onTileClick={onTile}
           />
+          <BoardZoom lang={lang} />
         </main>
         <aside className="lesson">
           <h2>{puzzle.kind === 'mate' ? t.mate(side) : t.win(side)}</h2>

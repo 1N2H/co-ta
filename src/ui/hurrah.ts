@@ -4,8 +4,29 @@
  * Requirement (req doc, Regular tier): the shout must reach 0 dBFS. A signal
  * that clips sits just under full scale, so the check uses a small margin.
  * Higher tiers will lower the threshold (-10, -20, -30 dBFS) once accounts exist.
+ *
+ * Without a microphone (none present, or access refused) the shout counts as
+ * -99 dBFS, so it fails and the charge is spent (author's ruling). The player is
+ * warned before starting and may still cancel then.
  */
 export const HURRAH_THRESHOLD_DBFS = -1;
+export const NO_MIC_DBFS = -99;
+/** Time allowed for one shout, and for three shouts (author: 7 seconds). */
+export const SINGLE_MS = 3500;
+export const TRIPLE_MS = 7000;
+
+/** false when the device has no audio input at all; null when it cannot tell. */
+export async function hasMicrophone(): Promise<boolean | null> {
+  const md = typeof navigator !== 'undefined' ? navigator.mediaDevices : undefined;
+  if (!md?.getUserMedia) return false;
+  if (!md.enumerateDevices) return null;
+  try {
+    const list = await md.enumerateDevices();
+    return list.some((d) => d.kind === 'audioinput');
+  } catch {
+    return null;
+  }
+}
 
 export type HurrahResult = 'ok' | 'quiet' | 'no-mic' | 'cancelled';
 
@@ -21,14 +42,19 @@ export interface HurrahOptions {
 
 export async function listenForHurrah(o: HurrahOptions): Promise<HurrahResult> {
   const threshold = o.thresholdDb ?? HURRAH_THRESHOLD_DBFS;
-  const timeout = o.timeoutMs ?? (o.shouts > 1 ? 6000 : 3500);
+  const timeout = o.timeoutMs ?? (o.shouts > 1 ? TRIPLE_MS : SINGLE_MS);
   let stream: MediaStream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
     });
   } catch {
+    o.onLevel?.(NO_MIC_DBFS, 0);
     return 'no-mic';
+  }
+  if (o.signal?.aborted) {
+    stream.getTracks().forEach((t) => t.stop());
+    return 'cancelled';
   }
   const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
   const ctx = new Ctx();
@@ -37,6 +63,9 @@ export async function listenForHurrah(o: HurrahOptions): Promise<HurrahResult> {
   analyser.fftSize = 2048;
   src.connect(analyser);
   const buf = new Float32Array(analyser.fftSize);
+  // Some browsers create the context suspended; the clock starts once audio flows,
+  // i.e. after the player has pressed "Allow" on a first-time permission prompt.
+  if (ctx.state === 'suspended') await ctx.resume().catch(() => {});
 
   const stop = () => {
     stream.getTracks().forEach((t) => t.stop());

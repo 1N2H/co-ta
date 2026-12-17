@@ -93,8 +93,12 @@ export interface PendingSacrifice {
   mode: SacrificeMode | null;
   /** Dead pieces chosen by the opponent (mode 'pieces'). */
   pieces: number[];
-  /** Vacant tiles chosen by the opponent (mode 'tiles'). */
+  /** Tiles chosen by the opponent so far (mode 'tiles'), in order. */
   tiles: number[];
+  /** Mode 'tiles': pieces already put back, one per chosen tile (the two sides take turns). */
+  placed: Placement[];
+  /** Mode 'tiles': total lives that must come back (the best reachable total). */
+  goal: number;
 }
 
 export type ResultReason = 'lord-killed' | 'lord-captured' | 'resign' | 'skips' | 'agreement' | 'timeout';

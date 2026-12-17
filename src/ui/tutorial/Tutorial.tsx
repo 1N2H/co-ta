@@ -5,6 +5,7 @@ import type { Lang } from '../i18n';
 import { IconDefs, PieceSvg, type IconSets } from '../PieceSvg';
 import { LESSONS } from './lessons';
 import { demoMove, lessonState } from './play';
+import { BoardZoom } from '../BoardZoom';
 
 const PROGRESS_KEY = 'cota.tutorialStep';
 export const SEEN_KEY = 'cota.tutorialSeen';
@@ -167,6 +168,7 @@ export function Tutorial({ lang, iconSets, onExit }: { lang: Lang; iconSets: Ico
             spotlight={spotlight}
             onTileClick={onTile}
           />
+          <BoardZoom lang={lang} />
         </main>
         <aside className="lesson">
           <div className="progress">

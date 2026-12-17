@@ -44,8 +44,8 @@ export const FAQ: Faq[] = [
     keys: ['hurrah', 'ho', 'mic', 'micro', 'microphone', 'xung phong', 'charge', 'am thanh'],
     q: { vi: 'HURRAH không nhận tiếng / micro không chạy?', en: 'HURRAH does not hear me / microphone not working?' },
     a: {
-      vi: 'Hãy dùng trang co-ta-65320.web.app (không dùng link xem thử), cho phép trình duyệt dùng micro khi được hỏi, rồi hô thật to và gần micro. Ô màu cam khi chọn Lính là ô cần hô HURRAH. Nếu thiết bị không có micro, app sẽ hiện nút bấm thay thế.',
-      en: 'Use co-ta-65320.web.app (not the preview link), allow microphone access when asked, and shout loudly close to the mic. Orange tiles when a Troop is selected need a HURRAH. Without a microphone, a button appears instead.',
+      vi: 'Hãy dùng trang co-ta-65320.web.app (không dùng link xem thử), cho phép trình duyệt dùng micro khi được hỏi, rồi hô thật to và gần micro. Ô màu cam khi chọn Lính là ô cần hô HURRAH. Nếu thiết bị không có micro hoặc bạn không cho phép, tiếng hô tính là −99 dBFS (thất bại, mất lượt xung phong); app sẽ cảnh báo trước khi bắt đầu để bạn có thể huỷ. Thời gian chỉ tính sau khi bạn bấm “Cho phép”.',
+      en: 'Use co-ta-65320.web.app (not the preview link), allow microphone access when asked, and shout loudly close to the mic. Orange tiles when a Troop is selected need a HURRAH. Without a microphone, or if access is refused, the shout counts as −99 dBFS (it fails and the charge is spent); the app warns you before you start so you can cancel. The time only starts after you press “Allow”.',
     },
   },
   {

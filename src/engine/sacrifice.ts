@@ -85,19 +85,14 @@ export function startSacrifice(prev: GameState, ids: number[]): GameState {
     p.diedAs = p.side;
   }
   const lives = ids.reduce((a, id) => a + livesOf(s.pieces[id].type), 0);
-  s.pending = { side: s.turn, sacrificed: ids.slice(), lives, target: lives - 1, stage: 'opponent', mode: null, pieces: [], tiles: [] };
+  s.pending = { side: s.turn, sacrificed: ids.slice(), lives, target: lives - 1, stage: 'opponent', mode: null, pieces: [], tiles: [], placed: [], goal: 0 };
   return s;
 }
 
+/** Dead pieces that may still come back in this sacrifice. */
 export function pendingPool(s: GameState): Piece[] {
   const p = s.pending!;
-  let pool = resurrectPool(s, p.side, typesOf(s, p.sacrificed));
-  // When the opponent picked tiles and none is in the castle, a restrained
-  // Advisor has nowhere to stand, so it cannot be among the pieces returned.
-  if (p.mode === 'tiles' && !advisorUnlocked(s, p.side) && !p.tiles.some((t) => inCastle(p.side, t))) {
-    pool = pool.filter((x) => x.type !== 'A');
-  }
-  return pool;
+  return resurrectPool(s, p.side, typesOf(s, p.sacrificed));
 }
 
 /**
@@ -108,7 +103,6 @@ export function pendingPool(s: GameState): Piece[] {
 export function placementAllowed(s: GameState, piece: number, tile: number, placements: Placement[] = []): boolean {
   const pend = s.pending;
   if (!pend || s.board[tile] !== null) return false;
-  if (pend.mode === 'tiles' && !pend.tiles.includes(tile)) return false;
   if (s.pieces[piece].type !== 'A' || inCastle(pend.side, tile)) return true;
   const back = new Set([...placements.map((x) => x.piece), piece]);
   const after = { ...s, pieces: s.pieces.map((p) => (back.has(p.id) ? { ...p, zone: 'board' as const } : p)) };
@@ -143,19 +137,83 @@ export function chooseResurrected(prev: GameState, ids: number[]): GameState {
   return s;
 }
 
-export function maxTiles(s: GameState): number {
-  return Math.min(vacantTiles(s).length, pendingPool(s).length, s.pending!.target);
+// ---------------------------------------------------------------------------
+// Mode 'tiles' (author-confirmed): the two sides take turns. The opponent picks
+// one vacant tile, the sacrificing player puts one piece on it, and so on until
+// the lives are used. The total must still be the best reachable one, so each
+// piece offered keeps that total reachable.
+// ---------------------------------------------------------------------------
+
+const livedSum = (s: GameState, placed: Placement[]) => placed.reduce((a, x) => a + livesOf(s.pieces[x.piece].type), 0);
+
+/** Lives still to bring back in mode 'tiles'. */
+export function livesLeft(s: GameState): number {
+  const p = s.pending!;
+  const goal = p.mode === 'tiles' ? p.goal : requiredLives(s);
+  return goal - livedSum(s, p.placed);
 }
 
-/** Opponent's first choice: which vacant tiles the returning pieces go on. */
-export function chooseTiles(prev: GameState, tiles: number[]): GameState {
+/** Pieces the sacrificing player may put on `tile` now. */
+export function piecesForTile(s: GameState, tile: number): Piece[] {
+  const left = livesLeft(s);
+  const pool = pendingPool(s);
+  return pool.filter((p) => {
+    const w = livesOf(p.type);
+    if (w > left || !placementAllowed(s, p.id, tile, s.pending!.placed)) return false;
+    // Taking this piece must keep the best total reachable.
+    return w + bestLives(pool.filter((q) => q.id !== p.id), left - w) === left;
+  });
+}
+
+/** Vacant tiles the opponent may choose now (some piece must be able to go there). */
+export function tileChoices(s: GameState): number[] {
+  return vacantTiles(s).filter((t) => piecesForTile(s, t).length > 0);
+}
+
+/** Opponent: pick the next tile (this also chooses mode 'tiles' on the first pick). */
+export function chooseTile(prev: GameState, tile: number): GameState {
   const pend = prev.pending;
-  if (!pend || pend.stage !== 'opponent') throw new Error('not-choosing');
-  if (tiles.length === 0 || tiles.length > maxTiles(prev)) throw new Error('bad-count');
-  if (new Set(tiles).size !== tiles.length || tiles.some((t) => prev.board[t] !== null)) throw new Error('bad-tile');
+  if (!pend || pend.stage !== 'opponent' || pend.mode === 'pieces') throw new Error('not-choosing');
   const s = cloneState(prev);
-  s.pending = { ...s.pending!, stage: 'player', mode: 'tiles', tiles: tiles.slice() };
+  const p = s.pending!;
+  if (p.mode !== 'tiles') {
+    p.mode = 'tiles';
+    p.goal = requiredLives(s);
+  }
+  if (prev.board[tile] !== null || piecesForTile(s, tile).length === 0) throw new Error('bad-tile');
+  p.tiles.push(tile);
+  p.stage = 'player';
   return s;
+}
+
+/** Sacrificing player: put a piece on the tile the opponent just picked. */
+export function placeOnTile(prev: GameState, piece: number): GameState {
+  const pend = prev.pending;
+  if (!pend || pend.stage !== 'player' || pend.mode !== 'tiles') throw new Error('not-placing');
+  const tile = pend.tiles[pend.tiles.length - 1];
+  if (!piecesForTile(prev, tile).some((p) => p.id === piece)) throw new Error('bad-piece');
+  const s = cloneState(prev);
+  revive(s, piece, tile, pend.side);
+  const p = s.pending!;
+  p.placed.push({ piece, tile });
+  // More lives to bring back and somewhere to put them: the opponent picks again.
+  if (livesLeft(s) > 0 && tileChoices(s).length > 0) {
+    p.stage = 'opponent';
+    return s;
+  }
+  return finishSacrifice(s, prev, p.placed);
+}
+
+function revive(s: GameState, piece: number, tile: number, side: Side) {
+  const p = s.pieces[piece];
+  p.zone = 'board';
+  p.pos = tile;
+  p.side = side;
+  p.stunUntil = 0;
+  p.veteran = false;
+  if (p.ranger) p.revealed = true;
+  delete p.diedAs;
+  s.board[tile] = p.id;
 }
 
 export function checkPlacements(s: GameState, placements: Placement[]): string | null {
@@ -166,35 +224,26 @@ export function checkPlacements(s: GameState, placements: Placement[]): string |
   if (new Set(tiles).size !== tiles.length || new Set(pieces).size !== pieces.length) return 'duplicate';
   if (tiles.some((t) => s.board[t] !== null)) return 'bad-tile';
   if (placements.some((x) => !placementAllowed(s, x.piece, x.tile, placements))) return 'advisor-castle';
-  if (pend.mode === 'pieces') {
-    const want = new Set(pend.pieces);
-    if (pieces.length !== want.size || pieces.some((id) => !want.has(id))) return 'incomplete';
-  } else {
-    if (tiles.some((t) => !pend.tiles.includes(t))) return 'bad-tile';
-    const err = checkPieces(s, pieces, pend.tiles.length);
-    if (err) return err;
-  }
+  if (pend.mode !== 'pieces') return 'not-placing';
+  const want = new Set(pend.pieces);
+  if (pieces.length !== want.size || pieces.some((id) => !want.has(id))) return 'incomplete';
   return null;
 }
 
-/** Sacrificing player's final choice; ends the ply. */
+/** Mode 'pieces': the sacrificing player places all the chosen pieces; ends the ply. */
 export function completeSacrifice(prev: GameState, placements: Placement[]): GameState {
   const err = checkPlacements(prev, placements);
   if (err) throw new Error(err);
   const pend = prev.pending!;
   const s = cloneState(prev);
+  for (const { piece, tile } of placements) revive(s, piece, tile, pend.side);
+  return finishSacrifice(s, prev, placements);
+}
+
+/** Close the sacrifice: surrounds, result, notation; the ply ends. */
+function finishSacrifice(s: GameState, prev: GameState, placements: Placement[]): GameState {
+  const pend = prev.pending!;
   const ev: ApplyEvents = { killed: [], stunned: [], captured: [], destroyed: [] };
-  for (const { piece, tile } of placements) {
-    const p = s.pieces[piece];
-    p.zone = 'board';
-    p.pos = tile;
-    p.side = pend.side;
-    p.stunUntil = 0;
-    p.veteran = false;
-    if (p.ranger) p.revealed = true;
-    delete p.diedAs;
-    s.board[tile] = p.id;
-  }
   s.pending = null;
   s.consecutiveSkips = 0;
   resolveSurrounds(s, ev);

@@ -6,7 +6,11 @@ import {
   checkOffer,
   checkPlacements,
   chooseResurrected,
-  chooseTiles,
+  chooseTile,
+  livesLeft,
+  piecesForTile,
+  placeOnTile,
+  tileChoices,
   completeSacrifice,
   initialState,
   legalMoves,
@@ -16,7 +20,6 @@ import {
   placementAllowed,
   replayEntry,
   replayStates,
-  requiredLives,
   sacrificeEligible,
   startSacrifice,
   isWhiteTile,
@@ -351,14 +354,46 @@ describe('sacrifice', () => {
     expect(st.history.at(-1)!.san).toBe('KS/Ce2-Tg4');
   });
 
-  it('opponent may choose tiles instead; the player then picks pieces for them', () => {
+  it('opponent may choose tiles instead; the player then picks a piece for each', () => {
     const { s, kite, spy, deadM } = sacrificePosition();
     let st = startSacrifice(s, [kite, spy]);
-    st = chooseTiles(st, [parseTile('g10')]);
-    // One tile: the best single piece worth <= 3 lives is the Marshall.
-    expect(requiredLives(st, 1)).toBe(3);
-    st = completeSacrifice(st, [{ piece: deadM, tile: parseTile('g10') }]);
+    st = chooseTile(st, parseTile('g10'));
+    expect(st.pending?.stage).toBe('player');
+    expect(livesLeft(st)).toBe(3);
+    st = placeOnTile(st, deadM);
+    expect(st.pending).toBeNull();
     expect(st.history.at(-1)!.san).toBe('KS\\Mg10');
+  });
+
+  it('tiles mode alternates: one tile, one piece, until the lives are used up', () => {
+    const { s, kite, spy, deadC, deadT } = sacrificePosition();
+    let st = startSacrifice(s, [kite, spy]);
+    st = chooseTile(st, parseTile('e2'));
+    st = placeOnTile(st, deadC);
+    // Chariot = 2 lives, one left: the opponent picks the next tile.
+    expect(st.pending?.stage).toBe('opponent');
+    expect(livesLeft(st)).toBe(1);
+    expect(st.pieces[deadC].pos).toBe(parseTile('e2'));
+    const tile = parseTile('g4');
+    expect(tileChoices(st)).toContain(tile);
+    st = chooseTile(st, tile);
+    expect(piecesForTile(st, tile).map((p) => p.id)).toEqual([deadT]);
+    st = placeOnTile(st, deadT);
+    expect(st.pending).toBeNull();
+    expect(st.turn).toBe('green');
+    const again = replayEntry(s, st.history.at(-1)!);
+    expect(again.board).toEqual(st.board);
+  });
+
+  it('tiles mode refuses an occupied tile and a piece worth more than the lives left', () => {
+    const { s, kite, spy, deadM, deadC } = sacrificePosition();
+    let st = startSacrifice(s, [kite, spy]);
+    const occupied = st.board.findIndex((v) => v !== null);
+    expect(() => chooseTile(st, occupied)).toThrow();
+    st = placeOnTile(chooseTile(st, parseTile('e2')), deadC);
+    st = chooseTile(st, parseTile('g4'));
+    expect(piecesForTile(st, parseTile('g4')).some((p) => p.id === deadM)).toBe(false);
+    expect(() => placeOnTile(st, deadM)).toThrow();
   });
 
   it('sacrificed types cannot come back', () => {
@@ -519,10 +554,10 @@ describe('replay', () => {
     const kite = s.pieces.find((p) => p.type === 'K' && p.side === 'red')!.id;
     const spy = s.pieces.find((p) => p.type === 'S' && p.side === 'red')!.id;
     let st = startSacrifice(s, [kite, spy]);
-    st = chooseTiles(st, [parseTile('e5'), parseTile('d5')]);
-    const pool = pendingPool(st);
-    const m = pool.find((p) => p.type === 'M')!;
-    st = completeSacrifice(st, [{ piece: m.id, tile: parseTile('e5') }]);
+    while (st.pending) {
+      st = chooseTile(st, tileChoices(st)[0]);
+      st = placeOnTile(st, piecesForTile(st, st.pending!.tiles.at(-1)!)[0].id);
+    }
     const again = replayEntry(s, st.history.at(-1)!);
     expect(again.board).toEqual(st.board);
   });

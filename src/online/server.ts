@@ -5,16 +5,16 @@ import {
   cheapestResurrection,
   checkPlacements,
   chooseResurrected,
-  chooseTiles,
+  chooseTile,
   completeSacrifice,
   forfeitCharges,
   initialState,
-  livesOf,
   movesForPiece,
   other,
-  pendingPool,
+  piecesForTile,
+  placeOnTile,
   placementAllowed,
-  requiredLives,
+  tileChoices,
   resign,
   skipMove,
   startSacrifice,
@@ -157,29 +157,19 @@ export function actorOf(s: GameState): Side {
 /** Fill in an expired sacrifice decision automatically. */
 function autoSacrifice(s: GameState): GameState {
   const p = s.pending!;
-  if (p.stage === 'opponent') return chooseResurrected(s, cheapestResurrection(s, () => 1));
-  // Player stage: place pieces on the first tiles that are allowed.
-  const pieces = p.mode === 'pieces' ? p.pieces : pickForTiles(s);
-  const tiles = p.mode === 'tiles' ? p.tiles : vacantTiles(s);
+  if (p.stage === 'opponent') {
+    if (p.mode === 'tiles') return chooseTile(s, tileChoices(s)[0]);
+    return chooseResurrected(s, cheapestResurrection(s, () => 1));
+  }
+  if (p.mode === 'tiles') return placeOnTile(s, piecesForTile(s, p.tiles[p.tiles.length - 1])[0].id);
+  // Mode 'pieces': put each piece on the first tile that is allowed.
+  const tiles = vacantTiles(s);
   const placements: Placement[] = [];
-  for (const piece of pieces) {
+  for (const piece of p.pieces) {
     const tile = tiles.find((t) => !placements.some((x) => x.tile === t) && placementAllowed(s, piece, t, placements));
     if (tile !== undefined) placements.push({ piece, tile });
   }
   return checkPlacements(s, placements) === null ? completeSacrifice(s, placements) : { ...s, pending: null, turn: other(p.side), ply: s.ply + 1 };
-}
-
-function pickForTiles(s: GameState): number[] {
-  const p = s.pending!;
-  const need = requiredLives(s, p.tiles.length);
-  const pool = pendingPool(s);
-  // Any valid set will do for an automatic choice.
-  for (let mask = 1; mask < 1 << Math.min(pool.length, 12); mask++) {
-    const ids = pool.filter((_, i) => mask & (1 << i));
-    if (ids.length > p.tiles.length) continue;
-    if (ids.reduce((a, q) => a + livesOf(q.type), 0) === need) return ids.map((q) => q.id);
-  }
-  return [];
 }
 
 function finish(pub: PublicGame, result: GameResult): PublicGame {
@@ -272,8 +262,11 @@ export function act(d: Docs, uid: string, action: Action, now: number): ActResul
       case 'sacPieces':
         s = chooseResurrected(s, action.ids);
         break;
-      case 'sacTiles':
-        s = chooseTiles(s, action.tiles);
+      case 'sacTile':
+        s = chooseTile(s, action.tile);
+        break;
+      case 'sacPlace':
+        s = placeOnTile(s, action.piece);
         break;
       case 'sacComplete':
         s = completeSacrifice(s, action.placements);

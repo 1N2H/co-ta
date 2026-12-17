@@ -2,7 +2,7 @@
 
 Bản thử nghiệm hiện tại đã cài toàn bộ luật trong sách luật, kể cả Hiến tế và HURRAH bằng micro. Ở những chỗ sách luật chưa nói rõ, app đang chạy theo **cách hiểu tạm** ghi bên dưới. Tác giả chỉ cần trả lời "đúng" hoặc sửa lại; mỗi điểm sửa trong code chỉ mất vài phút.
 
-## Đã xác nhận với tác giả (11/12/2026)
+## Đã xác nhận với tác giả, đợt 1–2 (11/12/2026)
 
 - **Vây:** tính cả kiểu **4 góc chéo** (trên-trái, trên-phải, dưới-phải, dưới-trái) lẫn kiểu trên–dưới–trái–phải. Ở biên chỉ tính kiểu trên–dưới–trái–phải, cần 3 quân (ở góc 2). → **Đã sửa.**
 - **Quân nhạc:** bay tới cả 16 ô cách 2. → Đúng như app.
@@ -18,25 +18,22 @@ Bản thử nghiệm hiện tại đã cài toàn bộ luật trong sách luật
 
 - **Gián điệp cạnh Quân nhạc địch** (tác giả báo lỗi): Gián điệp Đỏ ở e8 cạnh Quân nhạc Xanh e9 vẫn đi đủ {2-3}. → **Đã sửa:** Gián điệp đang tàng hình (ở đất địch) không bị Quân nhạc địch làm yếu; Quân nhạc phe mình vẫn tăng nó lên {2-4}. *(Cần xác nhận: Gián điệp ở đất nhà, cạnh Quân nhạc địch, có bị −1 không?)*
 
-## A. Còn chờ xác nhận
+## Đã xác nhận với tác giả, đợt 3 (12/2026)
 
-7. **Lính sang đất địch được đi ngang**: tính theo vị trí *đầu* nước đi. Khi "HURRAH" thêm bước, Lính đi thẳng một hướng, không rẽ, trừ bước chéo bắt buộc khi qua sông.
+- **Diều** bay đúng *d* ô theo 7 hướng còn lại, không bị cản. → Đúng như app.
+- **Lính sang đất địch đi ngang** tính theo vị trí đầu nước; HURRAH đi thẳng một hướng. → Đúng như app.
+- **Biệt kích đã lộ diện** đi chéo tiến ở cả đất nhà lẫn đất địch; chéo lùi khi là cựu binh. → Đúng như app.
+- **Choáng** đủ 1 lượt; **Gián điệp phá hoại** chỉ tác động Lính và Biệt kích; **hoà do bỏ lượt** 4 nước liền. → Đúng như app.
+- **Quân nhạc** không tác động Diều và Bồ câu. **Pháo được cổ vũ:** đi {1-4} và bắn được theo đường chéo, **tầm bắn vẫn {2-9}**. → **Đã sửa** (trước đây app tăng tầm lên 10).
+- **Biệt kích bị bắt sống khi vây:** ngoài đời thì lộ, nhưng **trong app vẫn ẩn**; bên mất quân mất luôn thông tin về nó, bên bắt biết đó là Biệt kích. → **Đã sửa.**
+- **Quân sư hoá thân:** khi chọn hoá thân thì không được chọn lại Quân sư; nhưng người chơi được quyền **từ chối hoá thân**. → **Đã sửa.**
+- **Hiến tế, số mạng:** mức cao nhất không vượt quá (mạng hiến − 1). → Đúng như app.
+- **Hiến tế, chọn ô:** hai bên **luân phiên**: đối phương chọn 1 ô, người hiến chọn 1 quân hồi sinh đặt vào đó; nếu còn mạng thì lặp lại. → **Đã sửa** (trước đây đối phương chọn hết ô một lần).
+- **Điều kiện hiến tế:** đếm **tất cả quân còn sống**, dưới 10 thì được hiến; không được hiến Chúa. → **Đã sửa** (trước đây là "dưới 8 quân khác, không tính Diều và Bồ câu").
+- **HURRAH:** hô 3 lần trong **7 giây**. Máy không có micro (hoặc không cho phép micro) thì tiếng hô tính là **−99 dBFS**, tức là thất bại và mất lượt xung phong; app cảnh báo trước khi bấm "Bắt đầu hô" để người chơi còn huỷ được. Lần đầu dùng máy, thời gian chỉ bắt đầu tính **sau khi bấm "Cho phép"** micro. → **Đã sửa.**
 
-- **Vây ở khoảng cách 2–3** khi quân bị vây **không** nằm sát biên, mà vị trí cần đứng lại rơi ra ngoài bàn → app coi là **không vây được**.
-- **Diều**: ô đến cách Diều đúng *d* ô (d = khoảng cách tới quân điều khiển), theo 7 hướng còn lại, bay không bị cản.
+## Còn chờ xác nhận
 
-## B. Chi tiết nhỏ
-
-9. **Choáng 1 lượt đầy đủ**: quân bị choáng không đi được trong nước kế tiếp của đối phương và nước kế tiếp của phe mình, sau đó hết choáng.
-10. **Gián điệp phá hoại**: "troops bị choáng" → app áp dụng cho Lính và Biệt kích của địch đứng kề. Quân chỉ huy (Chúa, Quân sư, Thống chế) không bị ảnh hưởng.
-11. **Quân nhạc cổ vũ**: không tác động lên Diều và Bồ câu (đúng sách). Pháo được Quân nhạc cổ vũ thì tầm bắn cũng tăng +1 (2–10).
-12. **Hoà do bỏ lượt**: 4 nước bỏ liên tiếp (mỗi bên 2 lần) thì hoà.
-13. **Quân bị bắt sống khi vây** đổi sang phe bắt. Nếu đó là Lính có phù hiệu Biệt kích ẩn thì phù hiệu bị lộ.
-14. **Quân sư hoá thân**: chọn quân ngay ở nước bước vào thành địch, và có thể giữ nguyên là Quân sư.
-
-## C. HURRAH (đã làm, theo cách hiểu tạm)
-
-19. **HURRAH**: hô 1 lần cho xung phong ×1, hô 3 lần trong 6 giây cho ×3. Ngưỡng âm lượng hiện là −1 dBFS (gần mức tối đa 0 dBFS ghi trong tài liệu yêu cầu, vì micro gần như không bao giờ ghi đúng 0). Hô không đủ to thì mất lượt xung phong, Lính không được thêm bước, và người chơi vẫn phải đi nước khác. Đã bấm "Bắt đầu hô" thì không huỷ được. Máy không có micro thì có nút bấm thay thế.
-
-Chưa làm: **đồng hồ trong lúc hiến tế** (đối phương có thời gian bằng 1 nước để chọn, ...). Sẽ làm cùng đồng hồ thi đấu ở giai đoạn chơi online.
-
+1. **Gián điệp ở đất nhà, cạnh Quân nhạc địch**, có bị −1 bước không? (App hiện: Gián điệp tàng hình ở đất địch thì không bị; ở đất nhà thì bị.)
+2. **Vây ở khoảng cách 2–3** khi quân bị vây **không** nằm sát biên, mà vị trí cần đứng lại rơi ra ngoài bàn → app coi là **không vây được**. Đúng chưa?
+3. **Đồng hồ khi hiến tế (chơi online):** mỗi bước chọn (đối phương chọn ô hoặc quân, người hiến đặt quân) tính vào đồng hồ của bên đang chọn. Chơi giờ tổng: hết giờ thì thua như thường. Chơi giờ mỗi nước: hết giờ thì app tự chọn phương án rẻ nhất cho bên đó. Đúng chưa?

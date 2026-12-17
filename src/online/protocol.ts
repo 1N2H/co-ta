@@ -70,7 +70,8 @@ export type Action =
   | { type: 'forfeit'; charge: 1 | 3 }
   | { type: 'sacStart'; ids: number[] }
   | { type: 'sacPieces'; ids: number[] }
-  | { type: 'sacTiles'; tiles: number[] }
+  | { type: 'sacTile'; tile: number }
+  | { type: 'sacPlace'; piece: number }
   | { type: 'sacComplete'; placements: Placement[] }
   | { type: 'claimTimeout' };
 

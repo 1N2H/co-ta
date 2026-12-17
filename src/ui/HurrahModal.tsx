@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { HURRAH_THRESHOLD_DBFS, listenForHurrah } from './hurrah';
+import { HURRAH_THRESHOLD_DBFS, hasMicrophone, listenForHurrah } from './hurrah';
 import type { Strings } from './i18n';
 
 interface Props {
@@ -20,9 +20,13 @@ export function HurrahModal({ t, charge, extra, onSuccess, onFail, onCancel }: P
   const [level, setLevel] = useState(-100);
   const [count, setCount] = useState(0);
   const abort = useRef<AbortController | null>(null);
+  const [mic, setMic] = useState<boolean | null>(null);
   const shouts = charge === 3 ? 3 : 1;
 
   useEffect(() => () => abort.current?.abort(), []);
+  useEffect(() => {
+    void hasMicrophone().then(setMic);
+  }, []);
 
   const listen = async () => {
     abort.current = new AbortController();
@@ -55,6 +59,7 @@ export function HurrahModal({ t, charge, extra, onSuccess, onFail, onCancel }: P
       {stage === 'ready' && (
         <>
           <p className="muted">{shouts === 3 ? t.hurrahMic3 : t.hurrahMic1}</p>
+          {mic === false ? <p className="warn">{t.hurrahNoMicWarn}</p> : <p className="muted small">{t.hurrahAllowNote}</p>}
           <button className="primary big" onClick={listen}>
             🎤 {t.hurrahStart}
           </button>
@@ -82,12 +87,12 @@ export function HurrahModal({ t, charge, extra, onSuccess, onFail, onCancel }: P
       {stage === 'no-mic' && (
         <>
           <p className="warn">{t.hurrahNoMic}</p>
-          <button className="primary big" onClick={onSuccess}>
-            {t.hurrah}
+          <button className="primary" onClick={onFail}>
+            {t.ok}
           </button>
         </>
       )}
-      {(stage === 'ready' || stage === 'no-mic') && (
+      {stage === 'ready' && (
         <button
           className="ghost"
           onClick={() => {

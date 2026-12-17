@@ -7,6 +7,7 @@ import { Board } from '../Board';
 import { strings, type Lang } from '../i18n';
 import { IconDefs, PieceSvg, lookOf, type IconSets } from '../PieceSvg';
 import type { ProfileStrings } from './profileStrings';
+import { BoardZoom } from '../BoardZoom';
 
 interface Props {
   gameId: string;
@@ -146,6 +147,7 @@ export function ReplayPage({ gameId, me, lang, iconSets, p, onBack, onProfile }:
             secretSide={null}
             onTileClick={() => {}}
           />
+          <BoardZoom lang={lang} />
         </main>
         <aside className="side-col right">
           <div className="panel">

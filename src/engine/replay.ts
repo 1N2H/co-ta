@@ -1,6 +1,6 @@
 import { applyMove } from './apply';
 import { initialState } from './board';
-import { chooseResurrected, chooseTiles, completeSacrifice, startSacrifice } from './sacrifice';
+import { chooseResurrected, chooseTile, completeSacrifice, placeOnTile, startSacrifice } from './sacrifice';
 import type { GameState, HistoryEntry, Side } from './types';
 
 /** Columns of each side's Rangers, read from any state of the game (piece ids never change). */
@@ -21,8 +21,10 @@ export function replayEntry(s: GameState, h: HistoryEntry): GameState {
   if (m.kind === 'sacrifice' && m.sacrifice) {
     const sac = m.sacrifice;
     let st = startSacrifice(s, sac.sacrificed);
-    st = sac.mode === 'pieces' ? chooseResurrected(st, sac.placements.map((x) => x.piece)) : chooseTiles(st, sac.tiles ?? sac.placements.map((x) => x.tile));
-    return completeSacrifice(st, sac.placements);
+    if (sac.mode === 'pieces') return completeSacrifice(chooseResurrected(st, sac.placements.map((x) => x.piece)), sac.placements);
+    // Mode 'tiles': the sides took turns, one tile then one piece.
+    for (const { piece, tile } of sac.placements) st = placeOnTile(chooseTile(st, tile), piece);
+    return st;
   }
   return applyMove(s, m, h.morph ? { morph: h.morph } : {}).state;
 }

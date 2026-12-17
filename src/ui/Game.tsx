@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   analyze,
   colOf,
-  maxTiles,
+  tileChoices,
   movesForPiece,
   other,
   placementAllowed,
@@ -21,6 +21,7 @@ import { IconDefs, PieceSvg, lookOf, type IconSets } from './PieceSvg';
 import { PIECE_NAMES, strings, type Lang } from './i18n';
 import { randomRangerCols, type Controller } from './controller';
 import { useLocalController, type GameConfig } from './useLocalController';
+import { BoardZoom } from './BoardZoom';
 
 export type { GameConfig } from './useLocalController';
 
@@ -114,13 +115,12 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
 
   const onPendingTile = (tile: number) => {
     const pend = game.pending!;
-    if (pend.stage === 'opponent' && sac.oppMode === 'tiles') {
-      if (game.board[tile] !== null) return;
-      if (sac.oppPick.includes(tile)) setSac({ ...sac, oppPick: sac.oppPick.filter((x) => x !== tile) });
-      else if (sac.oppPick.length < maxTiles(game)) setSac({ ...sac, oppPick: [...sac.oppPick, tile] });
+    if (pend.stage === 'opponent' && (sac.oppMode === 'tiles' || pend.mode === 'tiles')) {
+      // One tile at a time.
+      if (tileChoices(game).includes(tile)) setSac({ ...sac, oppPick: sac.oppPick[0] === tile ? [] : [tile] });
       return;
     }
-    if (pend.stage !== 'player') return;
+    if (pend.stage !== 'player' || pend.mode !== 'pieces') return;
     if (sac.placements.some((x) => x.tile === tile)) {
       setSac({ ...sac, placements: sac.placements.filter((x) => x.tile !== tile) });
       return;
@@ -133,12 +133,14 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
     const m = new Map<number, TargetKind>();
     const pend = game.pending;
     if (!pend) return m;
-    if (pend.stage === 'opponent' && sac.oppMode === 'tiles') sac.oppPick.forEach((t) => m.set(t, 'chosen'));
-    if (pend.stage === 'player') {
+    if (pend.stage === 'opponent' && (sac.oppMode === 'tiles' || pend.mode === 'tiles')) {
+      tileChoices(game).forEach((t) => m.set(t, 'deploy'));
+      sac.oppPick.forEach((t) => m.set(t, 'chosen'));
+    }
+    if (pend.stage === 'player' && pend.mode === 'tiles') m.set(pend.tiles[pend.tiles.length - 1], 'chosen');
+    if (pend.stage === 'player' && pend.mode === 'pieces' && sac.active !== null) {
       const used = new Set(sac.placements.map((x) => x.tile));
-      const ok = (t: number) => sac.active !== null && placementAllowed(game, sac.active, t, sac.placements);
-      if (pend.mode === 'tiles') pend.tiles.forEach((t) => !used.has(t) && m.set(t, ok(t) ? 'deploy' : 'chosen'));
-      else if (sac.active !== null) game.board.forEach((v, t) => v === null && !used.has(t) && ok(t) && m.set(t, 'deploy'));
+      game.board.forEach((v, t) => v === null && !used.has(t) && placementAllowed(game, sac.active!, t, sac.placements) && m.set(t, 'deploy'));
     }
     return m;
   }, [game, sac]);
@@ -278,9 +280,12 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
           ← {t.menu}
         </button>
         <div className={`status ${game.result ? 'over' : ''} turn-${game.turn}`}>{statusText}</div>
-        <button className="ghost" onClick={() => setFlipped((f) => !f)}>
-          ⟲ {t.flip}
-        </button>
+        <div className="head-tools">
+          <BoardZoom lang={lang} />
+          <button className="ghost" onClick={() => setFlipped((f) => !f)}>
+            ⟲ {t.flip}
+          </button>
+        </div>
       </header>
       {c.error && <div className="error-bar">{c.error}</div>}
 
@@ -318,7 +323,8 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
               sideName={sideName}
               onStart={(ids) => c.sacStart(ids)}
               onChoosePieces={(ids) => c.sacPieces(ids)}
-              onChooseTiles={(tiles) => c.sacTiles(tiles)}
+              onChooseTile={(tile) => c.sacTile(tile)}
+              onPlace={(piece) => c.sacPlace(piece)}
               onComplete={(pl) => c.sacComplete(pl)}
             />
           )}
