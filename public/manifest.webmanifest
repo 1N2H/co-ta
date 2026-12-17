@@ -1,0 +1,29 @@
+{
+  "id": "./",
+  "name": "Cờ Ta",
+  "short_name": "Cờ Ta",
+  "description": "Cờ Ta (Cota): cờ chiến thuật Việt Nam thời Trịnh–Nguyễn. Chơi với máy, 2 người một máy, đố hằng ngày và chơi online.",
+  "lang": "vi",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#2a1d12",
+  "theme_color": "#2a1d12",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "shortcuts": [
+    {
+      "name": "Đố hôm nay",
+      "short_name": "Đố",
+      "url": "./?puzzle",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}

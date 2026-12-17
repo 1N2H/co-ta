@@ -12,6 +12,8 @@ describe('FAQ assistant', () => {
     ['how do I invite a friend', 'online'],
     ['điểm xếp hạng tính sao', 'rating'],
     ['khi nào hoà', 'draw'],
+    ['làm sao cài app lên điện thoại', 'install'],
+    ['can I play offline without internet', 'install'],
   ])('%s → %s', (q, id) => {
     expect(answer(q)?.id).toBe(id);
   });

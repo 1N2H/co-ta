@@ -1,0 +1,64 @@
+/* Cờ Ta service worker. Generated at build time: vite.config.ts fills in the version and the file list. */
+const VERSION = '__VERSION__';
+const FILES = __FILES__;
+const CACHE = 'cota-' + VERSION;
+const scope = self.registration.scope;
+const INDEX = new URL('index.html', scope).href;
+
+self.addEventListener('install', (event) => {
+  // Cache the whole app so it opens and plays offline (online play still needs a connection).
+  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new URL(f, scope).href))));
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('cota-') && k !== CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim()),
+  );
+});
+
+// The page asks the waiting worker to take over once the player accepts the update.
+self.addEventListener('message', (event) => {
+  if (event.data === 'skip-waiting') self.skipWaiting();
+});
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  // Only our own files: Firebase, Google sign-in (/__/auth) and other hosts go straight to the network.
+  if (url.origin !== self.location.origin || url.pathname.startsWith('/__/')) return;
+
+  if (req.mode === 'navigate') {
+    // Pages: network first so a new version shows at once; the cached app when offline.
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res.ok) {
+            const copy = res.clone();
+            void caches.open(CACHE).then((c) => c.put(INDEX, copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match(INDEX, { ignoreVary: true }).then((r) => r || caches.match(scope, { ignoreVary: true })).then((r) => r || Response.error())),
+    );
+    return;
+  }
+
+  // Files (hashed scripts, styles, piece images): cache first.
+  event.respondWith(
+    caches.match(req, { ignoreVary: true }).then(
+      (hit) =>
+        hit ||
+        fetch(req).then((res) => {
+          if (res.ok && res.type === 'basic') {
+            const copy = res.clone();
+            void caches.open(CACHE).then((c) => c.put(req, copy));
+          }
+          return res;
+        }),
+    ),
+  );
+});

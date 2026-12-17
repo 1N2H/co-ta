@@ -374,3 +374,10 @@ label.inline { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 8
   .game-body > .side-col .dais { min-width: 0; }
   .game-body > .side-col.right, .tutorial-body > .lesson, .replay-body > .side-col { max-height: calc(100dvh - 70px); overflow-y: auto; }
 }
+
+/* ---------- installable app ---------- */
+.install-btn { background: #3a2a1a !important; color: #fbeed2; border-color: #e1cfa6 !important; }
+.offline-note { background: #00000040; color: #fbeed2; border-radius: 12px; padding: 8px 12px; max-width: 460px; text-align: center; font-size: 0.9rem; }
+.update-toast { position: fixed; left: 0; right: 0; margin: 0 auto; width: max-content; top: 12px; z-index: 50; background: var(--panel); color: var(--ink); border-radius: 14px; padding: 8px 10px 8px 14px; display: flex; gap: 8px; align-items: center; box-shadow: 0 10px 30px #000a; max-width: calc(100vw - 24px); font-weight: 600; }
+.update-toast .ghost { color: var(--ink); }
+.update-toast > span { flex: 1; min-width: 0; }

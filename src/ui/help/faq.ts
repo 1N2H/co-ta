@@ -49,6 +49,15 @@ export const FAQ: Faq[] = [
     },
   },
   {
+    id: 'install',
+    keys: ['cai', 'cai dat', 'tai', 'tai app', 'ung dung', 'app', 'man hinh chinh', 'offline', 'ngoai tuyen', 'khong co mang', 'install', 'home screen', 'download', 'iphone', 'android'],
+    q: { vi: 'Cài Cờ Ta lên điện thoại / chơi không cần mạng?', en: 'Install Cờ Ta on my phone / play offline?' },
+    a: {
+      vi: 'Mở co-ta-65320.web.app. Trên Android hoặc máy tính (Chrome, Edge), bấm nút “📲 Cài ứng dụng” ở menu. Trên iPhone/iPad, mở bằng Safari, bấm nút Chia sẻ rồi chọn “Thêm vào MH chính”. Sau khi cài, app mở như ứng dụng thường và chơi được cả khi không có mạng (với máy, 2 người, đố hôm nay, hướng dẫn); chơi online thì cần mạng. Khi có bản mới, app sẽ hỏi bạn có muốn cập nhật không.',
+      en: 'Open co-ta-65320.web.app. On Android or a computer (Chrome, Edge), press “📲 Install the app” in the menu. On iPhone/iPad, open it in Safari, tap Share, then “Add to Home Screen”. Once installed it opens like a normal app and works offline (computer, pass-and-play, daily puzzle, tutorial); online play needs a connection. When a new version is out, the app asks whether to update.',
+    },
+  },
+  {
     id: 'ranger',
     keys: ['biet kich', 'ranger', 'phu hieu', 'insignia'],
     q: { vi: 'Biệt kích là gì?', en: 'What is a Ranger?' },

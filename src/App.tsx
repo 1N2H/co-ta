@@ -1,6 +1,7 @@
 import { Suspense, lazy, useState } from 'react';
 import { Game, type GameConfig } from './ui/Game';
 import { Rules } from './ui/Rules';
+import { InstallButton, OfflineNote, usePwa } from './ui/Pwa';
 import { strings, type Lang } from './ui/i18n';
 import { IconDefs, PieceSvg, type IconSet, type IconSets } from './ui/PieceSvg';
 import type { BotLevel, Side, Variant } from './engine';
@@ -65,6 +66,7 @@ export default function App() {
     inviteId() ? { kind: 'online' } : puzzleLink() ? { kind: 'puzzle' } : firstRun() ? { kind: 'tutorial' } : { kind: 'menu' },
   );
   const [lang, setLangState] = useState<Lang>(() => load('cota.lang', 'vi'));
+  const pwaState = usePwa();
   const [iconSets, setIconSetsState] = useState<IconSets>(() => {
     const old = load<IconSet>('cota.icons', 'vn');
     return load<IconSets>('cota.iconSets', { red: old, green: old });
@@ -141,6 +143,7 @@ export default function App() {
 
   const start = (config: GameConfig) => setScreen({ kind: 'game', config, key: Date.now() });
   const pz = puzzleBadge();
+  const { online } = pwaState;
 
   return (
     <div className="menu">
@@ -157,7 +160,7 @@ export default function App() {
 
       <div className="menu-buttons">
         {ONLINE && (
-          <button className="primary big online-btn" onClick={() => setScreen({ kind: 'online' })}>
+          <button className="primary big online-btn" disabled={!online} onClick={() => setScreen({ kind: 'online' })}>
             🌐 {lang === 'vi' ? 'Chơi online' : 'Play online'}
           </button>
         )}
@@ -231,7 +234,9 @@ export default function App() {
         <button className="big" onClick={() => setScreen({ kind: 'help' })}>
           ❓ {lang === 'vi' ? 'Hướng dẫn' : 'Help'}
         </button>
+        <InstallButton lang={lang} />
       </div>
+      <OfflineNote lang={lang} />
 
       <div className="settings">
         {(['red', 'green'] as Side[]).map((side) => (
