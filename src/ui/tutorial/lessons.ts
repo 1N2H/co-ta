@@ -273,8 +273,8 @@ export const LESSONS: Lesson[] = [
     id: 'sacrifice',
     title: { vi: 'Hiến tế', en: 'Sacrifice' },
     text: {
-      vi: 'Khi còn Diều hoặc Bồ câu và chỉ còn dưới 8 quân khác, bạn có thể hiến chúng (và quân khác) để hồi sinh quân đã chết. Lính 1 mạng, sĩ quan 2 mạng, chỉ huy 3 mạng. Số mạng hồi sinh bằng số mạng hiến trừ 1. Đối phương chọn trước: quân nào được về, hoặc đặt ở ô nào. Sau đó bạn làm phần còn lại.',
-      en: 'With a Kite or Pigeon alive and fewer than 8 other pieces, you may offer them (and other pieces) to bring back the dead. Soldier 1 life, officer 2, commander 3; lives back = lives offered − 1. The opponent chooses first: which pieces return, or where they go. You make the other choice.',
+      vi: 'Khi còn Diều hoặc Bồ câu và tổng số quân còn sống dưới 10, bạn có thể hiến chúng (và quân khác, trừ Chúa) để hồi sinh quân đã chết. Lính 1 mạng, sĩ quan 2 mạng, chỉ huy 3 mạng. Số mạng hồi sinh bằng số mạng hiến trừ 1. Đối phương chọn trước: hoặc chọn những quân được về, rồi bạn đặt chúng; hoặc chọn ô, khi đó hai bên luân phiên: đối phương chọn một ô, bạn đặt một quân vào đó, lặp lại cho đến hết số mạng.',
+      en: 'With a Kite or Pigeon alive and fewer than 10 living pieces in all, you may offer them (and other pieces, never the Lord) to bring back the dead. Soldier 1 life, officer 2, commander 3; lives back = lives offered − 1. The opponent chooses first: either which pieces return (then you place them), or the tiles, taking turns: they pick a tile, you put a piece on it, until the lives are used.',
     },
     pieces: ['rL e1', 'gL e10', 'rK c1', 'rP dais'],
     spotlight: ['c1'],

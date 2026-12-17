@@ -138,6 +138,16 @@ export function setRangers(d: Docs, uid: string, cols: number[], now: number): D
   };
 }
 
+/**
+ * Each side's hidden Rangers (piece ids). A captured hidden Ranger changes owner
+ * and stays hidden, so the secret moves to the capturer.
+ */
+export function secretsOf(state: GameState): Record<Side, number[]> {
+  const out: Record<Side, number[]> = { red: [], green: [] };
+  for (const p of state.pieces) if (p.ranger && !p.revealed && p.zone !== 'dead') out[p.side].push(p.id);
+  return out;
+}
+
 /** Whose decision it is: during a sacrifice the opponent chooses first. */
 export function actorOf(s: GameState): Side {
   if (s.pending) return s.pending.stage === 'opponent' ? other(s.pending.side) : s.pending.side;
@@ -244,7 +254,7 @@ export function act(d: Docs, uid: string, action: Action, now: number): ActResul
       case 'move': {
         const m = movesForPiece(s, action.key.piece).find((x) => sameKey(action.key, moveKey(x)));
         if (!m) throw new GameError('illegal');
-        const morph = m.canMorph && action.morph && action.morph !== 'L' ? action.morph : undefined;
+        const morph = m.canMorph && action.morph && action.morph !== 'L' && action.morph !== 'A' ? action.morph : undefined;
         s = applyMove(s, m, morph ? { morph } : {}).state;
         break;
       }

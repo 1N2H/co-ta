@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { initialState, movesForPiece, parseTile, tileName, type GameState } from '../engine';
-import { ratingUpdate, act, joinGame, newGame, setRangers, GameError, type Docs } from './server';
+import { ratingUpdate, act, joinGame, newGame, secretsOf, setRangers, GameError, type Docs } from './server';
 import { CLOCK_PRESETS, decodeState, moveKey, withSecrets, type ClockPreset } from './protocol';
 import { glicko2 } from './glicko';
 
@@ -102,6 +102,16 @@ describe('online game service', () => {
     const r = act(d, 'alice', { type: 'move', key: moveKey(reveal!) }, 4000);
     expect(pub(r).pieces[ranger].ranger).toBe(true);
     expect(pub(r).pieces[ranger].revealed).toBe(true);
+  });
+
+  it('secrets follow captured hidden Rangers to their new owner', () => {
+    const { d, secrets } = started();
+    const s = decodeState(d.priv.state);
+    expect(secretsOf(s).red.sort()).toEqual(secrets.alice.rangerIds.sort());
+    const id = secrets.bob.rangerIds[0];
+    s.pieces[id].side = 'red'; // as after a surround capture
+    expect(secretsOf(s).red).toContain(id);
+    expect(secretsOf(s).green).not.toContain(id);
   });
 
   it('initial public state equals the engine start position', () => {

@@ -473,8 +473,9 @@ function gunMoves(s: GameState, a: Analysis, p: Piece): Move[] {
     riverLaw: true,
     crossingManeuver: true,
   });
-  const fire = applyBonus(2, 9, bonus);
-  if (!fire.clamped && !a.tied[p.id]) {
+  // Firing range is always {2-9}; a Band only adds diagonal firing (author-confirmed).
+  const fire = { min: 2, max: 9 };
+  if (!normal.clamped && !a.tied[p.id]) {
     const dirs = bonus > 0 ? [...ORTHO, ...DIAG] : ORTHO;
     for (const [dc, dr] of dirs) {
       let screens = 0;

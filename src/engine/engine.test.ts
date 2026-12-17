@@ -318,7 +318,7 @@ describe('sacrifice', () => {
     return { s, kite, spy, deadM, deadC, deadT };
   }
 
-  it('is available with a Kite or Pigeon and fewer than 8 other pieces', () => {
+  it('is available with a Kite or Pigeon and fewer than 10 living pieces', () => {
     const { s } = sacrificePosition();
     expect(sacrificeEligible(s, 'red')).toBe(true);
     expect(sacrificeEligible(initialState(), 'red')).toBe(false);
@@ -571,3 +571,77 @@ describe('beginner opening safety', () => {
     }
   }, 120_000);
 });
+
+describe('author answers, round 3', () => {
+  it('a boosted Gun moves up to 4 and fires diagonally, but its range stays 9', () => {
+    const s = empty();
+    const g = place(s, 'G', 'red', 'a1');
+    place(s, 'B', 'red', 'b1'); // ally Band next to the Gun, off the diagonal
+    const normal = dests(s, g, (m) => m.kind === 'step');
+    expect(normal).toContain('a5'); // 4 steps up the a-file (the red Lord blocks rank 1 at e1)
+    place(s, 'T', 'red', 'c3'); // screen on the diagonal
+    place(s, 'C', 'green', 'e5'); // target 4 diagonal steps away
+    expect(movesForPiece(s, g).some((m) => m.kind === 'fire' && tileName(m.to) === 'e5')).toBe(true);
+    // Straight up the a-file: screen a5, target 10 tiles away would need range 10.
+    const s2 = empty();
+    const g2 = place(s2, 'G', 'red', 'a1');
+    place(s2, 'B', 'red', 'b1');
+    place(s2, 'T', 'red', 'a5');
+    place(s2, 'C', 'green', 'a10'); // 9 tiles: allowed
+    expect(movesForPiece(s2, g2).some((m) => m.kind === 'fire' && tileName(m.to) === 'a10')).toBe(true);
+    const s3 = empty();
+    const g3 = place(s3, 'G', 'red', 'a1');
+    place(s3, 'B', 'red', 'b1');
+    place(s3, 'T', 'red', 'a5');
+    place(s3, 'C', 'green', 'i1'); // other direction: 8 tiles along rank 1, screen needed
+    expect(movesForPiece(s3, g3).filter((m) => m.kind === 'fire')).toHaveLength(0);
+  });
+
+  it('a captured hidden Ranger stays hidden and changes owner', () => {
+    const s = empty();
+    const r = place(s, 'T', 'green', 'e5', { ranger: true });
+    place(s, 'T', 'red', 'e4');
+    place(s, 'C', 'red', 'd5');
+    place(s, 'C', 'red', 'f5');
+    const c = place(s, 'C', 'red', 'e8');
+    const m = movesForPiece(s, c).find((x) => tileName(x.to) === 'e6')!;
+    const { state } = applyMove(s, m);
+    expect(state.pieces[r].side).toBe('red');
+    expect(state.pieces[r].ranger).toBe(true);
+    expect(state.pieces[r].revealed).toBe(false);
+  });
+
+  it('the Advisor cannot morph into itself (it may still refuse)', () => {
+    const s = empty();
+    const a = place(s, 'A', 'red', 'd9');
+    s.pieces[a].type = 'A';
+    const m = { ...blankMoveLike(a, 'd9', 'e8'), canMorph: true };
+    const after = applyMove(s, m, { morph: 'A' }).state;
+    expect(after.pieces[a].type).toBe('A');
+    expect(applyMove(s, m, { morph: 'C' }).state.pieces[a].type).toBe('C');
+  });
+
+  it('sacrifice needs fewer than 10 living pieces in all', () => {
+    const s = empty();
+    place(s, 'K', 'red', 'c1');
+    for (const t of ['a4', 'b4', 'c4', 'd4', 'f4', 'g4', 'h4']) place(s, 'T', 'red', t);
+    // Lord + Kite + 7 Troops = 9 pieces
+    expect(sacrificeEligible(s, 'red')).toBe(true);
+    place(s, 'T', 'red', 'i4');
+    expect(sacrificeEligible(s, 'red')).toBe(false);
+  });
+});
+
+function blankMoveLike(piece: number, from: string, to: string) {
+  return {
+    kind: 'step' as const,
+    piece,
+    from: parseTile(from),
+    to: parseTile(to),
+    path: [parseTile(to)],
+    kills: [],
+    charge: 0 as const,
+    reveal: false,
+    canMorph: false,
+  };
+}

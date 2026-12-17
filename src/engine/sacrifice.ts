@@ -5,7 +5,7 @@ import type { GameState, Move, Piece, PieceType, Placement, SacrificeMode, Side 
 
 /**
  * Sacrifice (rule book): a side that still has its Kite and/or Pigeon alive
- * (deployed or on the dais) and fewer than 8 other living pieces may sacrifice
+ * (deployed or on the dais) and fewer than 10 living pieces in all may sacrifice
  * the Kite and/or Pigeon, plus any other pieces, to bring back dead pieces.
  * Lives: soldier 1, officer 2, commander 3; lives resurrected = sacrificed - 1.
  * The opponent first chooses either WHICH dead pieces return or WHERE they go;
@@ -21,12 +21,13 @@ export const livesOf = (t: PieceType) => LIVES[rankOf(t)];
 
 const alive = (p: Piece) => p.zone === 'board' || p.zone === 'dais';
 
+/** Allowed with a Kite or Pigeon alive and fewer than 10 living pieces in all (author-confirmed). */
+export const SACRIFICE_MAX_ALIVE = 10;
+
 export function sacrificeEligible(s: GameState, side: Side): boolean {
   if (s.result || s.pending || s.turn !== side) return false;
   const mine = s.pieces.filter((p) => p.side === side && alive(p));
-  const hasKP = mine.some((p) => p.type === 'K' || p.type === 'P');
-  const others = mine.filter((p) => p.type !== 'K' && p.type !== 'P').length;
-  return hasKP && others < 8;
+  return mine.some((p) => p.type === 'K' || p.type === 'P') && mine.length < SACRIFICE_MAX_ALIVE;
 }
 
 /** Own living pieces that may be offered (the Lord never). */

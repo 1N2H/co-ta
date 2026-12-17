@@ -93,8 +93,9 @@ export function resolveSurrounds(s: GameState, ev: ApplyEvents) {
     if (hits.length === 0) return;
     for (const { p, lvl } of hits) {
       if (lvl === 1) {
+        // A captured hidden Ranger stays hidden: its new owner knows, the
+        // side that lost it does not (author-confirmed).
         p.side = other(p.side);
-        if (p.ranger) p.revealed = true;
         p.veteran = false;
         ev.captured.push(p.id);
       } else {
@@ -163,7 +164,8 @@ export function applyMove(prev: GameState, m: Move, opts: ApplyOptions = {}): { 
       if (p.type === 'K' && m.kills.length) kiteCollateral(s, p, from, m.to, ev);
       if (m.charge) s.charges[side] -= m.charge;
       if (m.reveal) p.revealed = true;
-      if (m.canMorph && opts.morph && opts.morph !== 'L') p.type = opts.morph;
+      // The Advisor may refuse to morph, but cannot morph into the Lord or itself.
+      if (m.canMorph && opts.morph && opts.morph !== 'L' && opts.morph !== 'A') p.type = opts.morph;
     }
   }
 

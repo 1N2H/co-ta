@@ -13,7 +13,8 @@ import {
   type RatingPoint,
   type UserProfile,
 } from '../../src/online/protocol';
-import { GameError, act, joinGame as joinDocs, newGame, ratingUpdate, setRangers } from '../../src/online/server';
+import { GameError, act, joinGame as joinDocs, newGame, ratingUpdate, secretsOf, setRangers } from '../../src/online/server';
+import { decodeState } from '../../src/online/protocol';
 import { AVATARS, COUNTRIES, DEFAULT_AVATAR, checkBio } from '../../src/online/profile';
 import { CHALLENGE_MULTIPLIER } from '../../src/online/community';
 import { db, games, guard, info, loadGame, profile, queue, saveGame, secretRef, uidOf, usernames, users } from './common';
@@ -282,6 +283,10 @@ async function applyAction(tx: Transaction, gameId: string, uid: string, action:
     tx.update(users.doc(green), { ...stat(b, 'green'), ...rb });
   }
   saveGame(tx, gameId, r);
+  // Keep each player's view of their own hidden Rangers up to date (captures move them).
+  const secrets = secretsOf(decodeState(r.priv.state));
+  tx.set(secretRef(gameId, red), { side: 'red', rangerIds: secrets.red });
+  tx.set(secretRef(gameId, green), { side: 'green', rangerIds: secrets.green });
 }
 
 export const play = onCall(async (req) =>

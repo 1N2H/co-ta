@@ -62,8 +62,8 @@ export const FAQ: Faq[] = [
     keys: ['hien te', 'sacrifice', 'hoi sinh', 'resurrect', 'mang'],
     q: { vi: 'Hiến tế dùng thế nào?', en: 'How does Sacrifice work?' },
     a: {
-      vi: 'Khi còn Diều hoặc Bồ câu và còn dưới 8 quân khác, nút Hiến tế sáng lên. Chọn quân để hiến (phải có Diều hoặc Bồ câu). Số mạng hồi sinh bằng số mạng hiến trừ 1. Đối phương chọn trước: quân nào được về, hoặc đặt ở ô nào.',
-      en: 'With a Kite or Pigeon alive and fewer than 8 other pieces, the Sacrifice button lights up. Pick the pieces to offer (a Kite or Pigeon is required). Lives back = lives offered − 1. The opponent chooses first: which pieces return, or where.',
+      vi: 'Khi còn Diều hoặc Bồ câu và tổng số quân còn sống dưới 10, nút Hiến tế sáng lên. Chọn quân để hiến (phải có Diều hoặc Bồ câu). Số mạng hồi sinh bằng số mạng hiến trừ 1. Đối phương chọn trước: quân nào được về, hoặc đặt ở ô nào.',
+      en: 'With a Kite or Pigeon alive and fewer than 10 living pieces in all, the Sacrifice button lights up. Pick the pieces to offer (a Kite or Pigeon is required). Lives back = lives offered − 1. The opponent chooses first: which pieces return, or where.',
     },
   },
   {
