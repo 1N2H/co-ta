@@ -19,6 +19,7 @@ export function HurrahModal({ t, charge, extra, onSuccess, onFail, onCancel }: P
   const [stage, setStage] = useState<Stage>('ready');
   const [level, setLevel] = useState(-100);
   const [count, setCount] = useState(0);
+  const [best, setBest] = useState(-100);
   const abort = useRef<AbortController | null>(null);
   const [mic, setMic] = useState<boolean | null>(null);
   const shouts = charge === 3 ? 3 : 1;
@@ -32,11 +33,13 @@ export function HurrahModal({ t, charge, extra, onSuccess, onFail, onCancel }: P
     abort.current = new AbortController();
     setStage('listening');
     setCount(0);
+    setBest(-100);
     const r = await listenForHurrah({
       shouts,
       signal: abort.current.signal,
       onLevel: (db, c) => {
         setLevel(db);
+        setBest((b) => Math.max(b, db));
         setCount(c);
       },
     });
@@ -79,6 +82,7 @@ export function HurrahModal({ t, charge, extra, onSuccess, onFail, onCancel }: P
       {stage === 'quiet' && (
         <>
           <p className="warn">{t.hurrahQuiet}</p>
+          <p className="muted small">{t.hurrahPeak(best, HURRAH_THRESHOLD_DBFS)}</p>
           <button className="primary" onClick={onFail}>
             {t.ok}
           </button>

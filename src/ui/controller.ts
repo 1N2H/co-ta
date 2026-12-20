@@ -1,4 +1,4 @@
-import type { GameState, Move, PieceType, Placement, Side } from '../engine';
+import { RANGER_COUNT, TROOP_COLS, type GameState, type Move, type PieceType, type Placement, type Side } from '../engine';
 
 export type CtrlPhase = { kind: 'setup'; side: Side } | { kind: 'wait'; text: string } | { kind: 'play' };
 
@@ -13,6 +13,8 @@ export interface Controller {
   controls: (side: Side) => boolean;
   /** Side whose hidden Rangers are shown on this screen. */
   secretSide: Side | null;
+  /** Who decides now, when the controller knows better than the game state (online: a side that took over a sacrifice). */
+  actor?: Side;
   /** Side we are waiting on elsewhere (the computer or the remote player). */
   remote: Side | null;
   remoteLabel: string;
@@ -40,9 +42,9 @@ export interface Controller {
   finishSetup(cols: number[]): void;
 }
 
-export function randomRangerCols(): number[] {
-  const cols = [0, 2, 3, 4, 5, 6, 8];
-  const a = cols.splice(Math.floor(Math.random() * cols.length), 1)[0];
-  const b = cols[Math.floor(Math.random() * cols.length)];
-  return [a, b];
+export function randomRangerCols(side: Side): number[] {
+  const cols = [...TROOP_COLS];
+  const out: number[] = [];
+  while (out.length < RANGER_COUNT[side]) out.push(cols.splice(Math.floor(Math.random() * cols.length), 1)[0]);
+  return out.sort((a, b) => a - b);
 }

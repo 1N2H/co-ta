@@ -21,6 +21,7 @@ import {
   replayEntry,
   replayStates,
   sacrificeEligible,
+  skipMove,
   startSacrifice,
   isWhiteTile,
   surroundLevel,
@@ -236,9 +237,10 @@ describe('pieces', () => {
   it('deploying from the dais ends the ply', () => {
     const s = initialState();
     const band = s.pieces.find((p) => p.type === 'B' && p.side === 'red')!;
-    const m = movesForPiece(s, band.id).find((x) => tileName(x.to) === 'b7')!;
+    // Rule book v2: a Band deploys on its lower 4 rows only.
+    const m = movesForPiece(s, band.id).find((x) => tileName(x.to) === 'b4')!;
     expect(m).toBeTruthy();
-    expect(movesForPiece(s, band.id).some((x) => tileName(x.to) === 'b9')).toBe(false);
+    expect(movesForPiece(s, band.id).some((x) => tileName(x.to) === 'b5')).toBe(false);
     const st = applyMove(s, m).state;
     expect(st.turn).toBe('green');
   });
@@ -492,7 +494,7 @@ describe('author-confirmed rules', () => {
 });
 
 describe('author report: Spy next to an enemy Band', () => {
-  it('an invisible Spy in the enemy castle keeps its full {2-3} range', () => {
+  it('an enemy Band discourages even an invisible Spy: {2-3} becomes {2-2} (author, round 4)', () => {
     // Position from the author's screenshot: red Spy e8, green Band e9.
     const s = empty();
     // move the green Lord off e10 so e10 is vacant, as in the screenshot
@@ -507,7 +509,12 @@ describe('author report: Spy next to an enemy Band', () => {
     place(s, 'T', 'green', 'd7');
     place(s, 'G', 'red', 'f7');
     const spy = place(s, 'S', 'red', 'e8');
-    expect(dests(s, spy)).toEqual(['b7', 'b9', 'c8', 'd9', 'e10', 'f9', 'g8', 'h7', 'h9']);
+    const a = analyze(s);
+    expect(a.bandBonus[spy]).toBe(-1);
+    // The Band is tied by the Spy next to it (cannot kill) but its aura stays.
+    const band = s.board[parseTile('e9')]!;
+    expect(a.tied[band]).toBe(true);
+    expect(dests(s, spy)).toEqual(['c8', 'e10', 'g8']);
   });
 
   it('an allied Band still boosts the Spy to {2-4}', () => {
@@ -680,3 +687,88 @@ function blankMoveLike(piece: number, from: string, to: string) {
     canMorph: false,
   };
 }
+
+describe('author feedback, round 4', () => {
+  it('a charging Ranger may turn after crossing the river and take the Kite (Tb5 x d6)', () => {
+    const s = empty();
+    const tr = place(s, 'T', 'red', 'b5', { ranger: true, revealed: true });
+    place(s, 'K', 'green', 'd6');
+    place(s, 'T', 'green', 'd8');
+    const kills = movesForPiece(s, tr).filter((m) => m.kills.length > 0);
+    expect(kills.map((m) => [tileName(m.to), m.charge])).toEqual([['d6', 1]]);
+    // Without a charge it only gets across.
+    expect(dests(s, tr, (m) => m.charge === 0)).toEqual(['a6', 'c6']);
+  });
+
+  it('a plain Troop also moves like normal after crossing: sideways is fine once across', () => {
+    const s = empty();
+    const tr = place(s, 'T', 'red', 'e5');
+    // River Law: crossing costs 2, so a Troop needs a triple charge (max 3) to cross and step aside.
+    expect(dests(s, tr, (m) => m.charge === 3)).toEqual(expect.arrayContaining(['c6', 'd7', 'f7', 'g6']));
+  });
+
+  it('the Gun still continues straight up after crossing', () => {
+    const s = empty();
+    const g = place(s, 'G', 'red', 'e5');
+    // e5 -> d6/f6 costs 2 (River Law), one step left: straight up only.
+    expect(dests(s, g).filter((t) => t.endsWith('6') || t.endsWith('7'))).toEqual(['d6', 'd7', 'f6', 'f7']);
+  });
+
+  it('tiles option: the opponent may not pick a tile in its own castle', () => {
+    const { s, kite, spy } = sacrificePositionR4();
+    const st = startSacrifice(s, [kite, spy]);
+    expect(tileChoices(st)).not.toContain(parseTile('e9'));
+    expect(tileChoices(st)).toContain(parseTile('e6'));
+    expect(() => chooseTile(st, parseTile('e9'))).toThrow('bad-tile');
+  });
+
+  it('Band, Pigeon and Spy deploy on their lower 4, 6 and 8 rows', () => {
+    const s = initialState();
+    const rows = (type: PieceType, side: Side) => {
+      const p = s.pieces.find((q) => q.type === type && q.side === side)!;
+      const st = { ...s, turn: side };
+      return [...new Set(movesForPiece(st, p.id).map((m) => Number(tileName(m.to).slice(1))))].sort((a, b) => a - b);
+    };
+    expect(rows('B', 'red')).toEqual([2, 3, 4]);
+    expect(rows('P', 'red')).toEqual([2, 3, 4, 5, 6]);
+    expect(rows('S', 'red')).toEqual([2, 3, 4, 5, 6, 7, 8]);
+    expect(rows('B', 'green')).toEqual([7, 8, 9]);
+  });
+
+  it('Red hides 2 Rangers, Green 3', () => {
+    const s = initialState({ rangers: { red: [0, 8], green: [2, 4, 6] } });
+    expect(s.pieces.filter((p) => p.ranger && p.side === 'red')).toHaveLength(2);
+    expect(s.pieces.filter((p) => p.ranger && p.side === 'green')).toHaveLength(3);
+  });
+
+  it('a side may not skip a third ply in a row', () => {
+    let s = initialState();
+    const skip = () => (s = applyMove(s, skipMove()).state);
+    const move = () => {
+      const m = legalMoves(s).find((x) => x.kind !== 'skip')!;
+      s = applyMove(s, m).state;
+    };
+    skip(); // red 1
+    move(); // green
+    skip(); // red 2
+    move(); // green
+    expect(legalMoves(s).some((m) => m.kind === 'skip')).toBe(false);
+    move(); // red moves instead
+    move(); // green
+    expect(legalMoves(s).some((m) => m.kind === 'skip')).toBe(true);
+  });
+});
+
+function sacrificePositionR4() {
+  const s = empty();
+  const kite = place(s, 'K', 'red', 'c1');
+  const spy = place(s, 'S', 'red', 'd2');
+  const dead = place(s, 'C', 'red', 'a1');
+  const q = s.pieces[dead];
+  s.board[q.pos!] = null;
+  q.pos = null;
+  q.zone = 'dead';
+  q.diedAs = 'red';
+  return { s, kite, spy };
+}
+

@@ -207,8 +207,8 @@ export const LESSONS: Lesson[] = [
     id: 'ranger',
     title: { vi: 'Biệt kích', en: 'Ranger' },
     text: {
-      vi: 'Trước ván, mỗi bên bí mật chọn 2 Lính làm Biệt kích. Khi lộ diện, Biệt kích đi được cả chéo và không theo Luật Sông. Lộ diện là một lựa chọn trong nước đi; đối phương chỉ biết khi bạn lộ diện.',
-      en: 'Before the game each side secretly picks 2 Troops as Rangers. Once revealed, a Ranger may also move diagonally and ignores the River Law. Revealing is part of a move; the opponent only learns it then.',
+      vi: 'Trước ván, mỗi bên bí mật chọn Lính làm Biệt kích (Đỏ 2, Xanh 3). Khi lộ diện, Biệt kích đi được cả chéo và không theo Luật Sông. Lộ diện là một lựa chọn trong nước đi; đối phương chỉ biết khi bạn lộ diện.',
+      en: 'Before the game each side secretly picks Troops as Rangers (Red 2, Green 3). Once revealed, a Ranger may also move diagonally and ignores the River Law. Revealing is part of a move; the opponent only learns it then.',
     },
     pieces: ['rL e1', 'gL e10', 'rT! d4'],
     showMoves: 'd4',
@@ -221,8 +221,8 @@ export const LESSONS: Lesson[] = [
     id: 'band',
     title: { vi: 'Quân nhạc {2-2}', en: 'Band {2-2}' },
     text: {
-      vi: 'Quân nhạc được thả vào 7 hàng phía nhà, sau đó bay tới ô cách 2 ô. Quân nhạc không ăn quân, nhưng cổ vũ: quân ta đứng kề được +1 bước tối đa, quân địch đứng kề bị −1. Diều và Bồ câu không bị ảnh hưởng.',
-      en: 'The Band deploys on its own lower 7 rows, then flies to tiles 2 away. It cannot kill, but its morale aura gives adjacent allies +1 max step and adjacent enemies −1. Kites and Pigeons are not affected.',
+      vi: 'Quân nhạc được thả vào 4 hàng phía nhà, sau đó bay tới ô cách 2 ô. Quân nhạc không ăn quân, nhưng cổ vũ: quân ta đứng kề được +1 bước tối đa, quân địch đứng kề bị −1. Diều và Bồ câu không bị ảnh hưởng.',
+      en: 'The Band deploys on its own lower 4 rows, then flies to tiles 2 away. It cannot kill, but its morale aura gives adjacent allies +1 max step and adjacent enemies −1. Kites and Pigeons are not affected.',
     },
     pieces: ['rL e1', 'gL e10', 'rB dais', 'rT d3'],
     demo: [{ from: 'dais:B', to: 'e4' }],
@@ -231,8 +231,8 @@ export const LESSONS: Lesson[] = [
     id: 'spy',
     title: { vi: 'Gián điệp {2-3}', en: 'Spy {2-3}' },
     text: {
-      vi: 'Gián điệp được thả vào thành nhà hoặc 3 hàng cuối bên địch. Nó đi chéo, có thể đổi hướng sau mỗi bước và phải rẽ ít nhất một lần. Trên đất địch, Gián điệp tàng hình: không bị vây, chỉ Gián điệp địch hoặc quân chỉ huy mới hạ được. Nó phá hoại quân địch đứng kề: sĩ quan bị trói, Lính bị choáng.',
-      en: 'The Spy deploys in its own castle or the enemy’s last 3 rows. It moves diagonally, may turn after each step and must turn at least once. On enemy soil it is invisible: it cannot be surrounded and only the enemy Spy or a commander can kill it. It sabotages adjacent enemies: officers are tied, soldiers stunned.',
+      vi: 'Gián điệp được thả vào 8 hàng phía nhà. Nó đi chéo, có thể đổi hướng sau mỗi bước và phải rẽ ít nhất một lần. Trên đất địch, Gián điệp tàng hình: không bị vây, chỉ Gián điệp địch hoặc quân chỉ huy mới hạ được. Nó phá hoại quân địch đứng kề: sĩ quan bị trói, Lính bị choáng.',
+      en: 'The Spy deploys on its own lower 8 rows. It moves diagonally, may turn after each step and must turn at least once. On enemy soil it is invisible: it cannot be surrounded and only the enemy Spy or a commander can kill it. It sabotages adjacent enemies: officers are tied, soldiers stunned.',
     },
     pieces: ['rL e1', 'gL e10', 'rS e8', 'gT d7', 'gC c9'],
     showMoves: 'e8',
@@ -283,8 +283,8 @@ export const LESSONS: Lesson[] = [
     id: 'win',
     title: { vi: 'Thắng, hoà và bỏ lượt', en: 'Winning, draws and skipping' },
     text: {
-      vi: 'Bạn thắng khi hạ được Chúa đối phương, kể cả khi bắt sống Chúa bằng vây. Được phép bỏ lượt. Nếu cả hai bên cùng bỏ lượt hai lần liên tiếp, ván hoà. Hết giờ, hoặc đối phương đầu hàng, bạn cũng thắng.',
-      en: 'You win by killing the enemy Lord, or capturing it with a surround. Skipping a ply is allowed; if both sides skip twice in a row, the game is drawn. You also win if the opponent runs out of time or resigns.',
+      vi: 'Bạn thắng khi hạ được Chúa đối phương, kể cả khi bắt sống Chúa bằng vây. Được phép bỏ lượt, nhưng không quá 2 lần liên tiếp. Nếu cả hai bên cùng bỏ lượt hai lần liên tiếp, ván hoà. Hết giờ, hoặc đối phương đầu hàng, bạn cũng thắng.',
+      en: 'You win by killing the enemy Lord, or capturing it with a surround. Skipping a ply is allowed, but not three times in a row; if both sides skip twice in a row, the game is drawn. You also win if the opponent runs out of time or resigns.',
     },
     pieces: ['rL e1', 'gL e10', 'rC e7'],
     spotlight: ['e7', 'e8', 'e9', 'e10'],

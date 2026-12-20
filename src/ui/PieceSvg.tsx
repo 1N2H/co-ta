@@ -1,4 +1,5 @@
 import type { Piece, PieceType, Side } from '../engine';
+import type { PieceFx } from '../engine/rules';
 
 export type IconSet = 'vn' | 'intl';
 /** Each side may use its own symbol set (Asian vs European version); only colour marks the side. */
@@ -38,10 +39,19 @@ export interface PieceLook {
   secretRanger?: boolean;
   stunned?: boolean;
   dim?: boolean;
+  /** Effects on the piece, each coloured by the side that caused it (author's request). */
+  fx?: { boost?: Side; discourage?: Side; stun?: Side; tied?: Side };
 }
 
-export function lookOf(p: Piece, showSecret: boolean, stunned: boolean): PieceLook {
+export function lookOf(p: Piece, showSecret: boolean, stunned: boolean, fx?: PieceFx): PieceLook {
+  const enemy: Side = p.side === 'red' ? 'green' : 'red';
   return {
+    fx: fx && {
+      boost: fx.boost > 0 ? p.side : undefined,
+      discourage: fx.discourage > 0 ? enemy : undefined,
+      stun: stunned ? (fx.stunBy ?? enemy) : undefined,
+      tied: fx.tiedBy ?? undefined,
+    },
     type: p.type,
     side: p.side,
     ranger: p.type === 'T' && p.ranger && p.revealed,
@@ -69,14 +79,33 @@ export function PieceSvg({ look, set }: { look: PieceLook; set: IconSet }) {
       <rect x={-0.4} y={-0.4} width={0.8} height={0.8} fill={SIDE_COLOR[look.side]} mask={`url(#ico-${set}-${icon})`} />
       {look.ranger && <circle cx={0} cy={0.22} r={0.06} fill="#f2e85a" stroke="#9c8f00" strokeWidth={0.012} />}
       {look.secretRanger && (
-        <circle cx={0.27} cy={-0.27} r={0.075} fill="#f2e85a" stroke="#9c8f00" strokeWidth={0.015} strokeDasharray="0.03 0.02" />
+        <circle cx={0} cy={0.22} r={0.06} fill="#f2e85a" stroke="#9c8f00" strokeWidth={0.015} strokeDasharray="0.03 0.02" />
       )}
-      {look.stunned && (
-        <g>
-          <path d={TOKEN} fill="#5b5b7a" opacity={0.45} />
-          <text x={0} y={-0.32} fontSize={0.28} textAnchor="middle">
-            💫
-          </text>
+      {look.stunned && <path d={TOKEN} fill="#5b5b7a" opacity={0.45} />}
+      {look.fx?.boost && <FxBadge x={-0.32} y={-0.3} side={look.fx.boost} glyph="plus" />}
+      {look.fx?.discourage && <FxBadge x={0.32} y={-0.3} side={look.fx.discourage} glyph="minus" />}
+      {look.fx?.stun && <FxBadge x={-0.34} y={0.27} side={look.fx.stun} glyph="stun" />}
+      {look.fx?.tied && <FxBadge x={0.34} y={0.27} side={look.fx.tied} glyph="cuffs" />}
+    </g>
+  );
+}
+
+type Glyph = 'plus' | 'minus' | 'stun' | 'cuffs';
+
+/** Small round badge in the colour of the side that caused the effect. */
+function FxBadge({ x, y, side, glyph }: { x: number; y: number; side: Side; glyph: Glyph }) {
+  const w = { stroke: '#fff', strokeWidth: 0.032, strokeLinecap: 'round' as const, fill: 'none' };
+  return (
+    <g transform={`translate(${x} ${y})`} className={`fx fx-${glyph}`}>
+      <circle r={0.115} fill={SIDE_COLOR[side]} stroke="#fff" strokeWidth={0.022} />
+      {glyph === 'plus' && <path d="M -0.06 0 H 0.06 M 0 -0.06 V 0.06" {...w} />}
+      {glyph === 'minus' && <path d="M -0.06 0 H 0.06" {...w} />}
+      {glyph === 'stun' && <path d="M 0 -0.075 L 0.02 -0.02 L 0.075 0 L 0.02 0.02 L 0 0.075 L -0.02 0.02 L -0.075 0 L -0.02 -0.02 Z" fill="#fff" />}
+      {glyph === 'cuffs' && (
+        <g {...w} strokeWidth={0.024}>
+          <circle cx={-0.042} cy={0.018} r={0.036} />
+          <circle cx={0.042} cy={0.018} r={0.036} />
+          <path d="M -0.042 -0.018 Q 0 -0.07 0.042 -0.018" />
         </g>
       )}
     </g>

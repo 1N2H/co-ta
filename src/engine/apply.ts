@@ -43,6 +43,7 @@ function collateral(s: GameState, landing: number, tiles: (number | null)[], att
     if (rankOf(q.type) === 'soldier') kill(s, q, ev);
     else {
       q.stunUntil = Math.max(q.stunUntil, s.ply + STUN_PLIES);
+      q.stunBy = attacker.side;
       ev.stunned.push(q.id);
     }
   }
@@ -123,8 +124,10 @@ export function applyMove(prev: GameState, m: Move, opts: ApplyOptions = {}): { 
 
   if (m.kind === 'skip') {
     s.consecutiveSkips++;
+    s.skipStreak![side]++;
   } else {
     s.consecutiveSkips = 0;
+    s.skipStreak![side] = 0;
     const p = s.pieces[m.piece];
 
     if (m.kind === 'deploy') {
@@ -207,7 +210,8 @@ export function letterOf(p: Piece): string {
 function notate(prev: GameState, m: Move, opts: ApplyOptions, ev: ApplyEvents): string {
   if (m.kind === 'skip') return '—';
   const p = prev.pieces[m.piece];
-  const charge = m.charge === 1 ? '—' : m.charge === 3 ? '———' : '';
+  // Rule book v2: the charge mark follows the piece letter (T—b5); a triple charge is ——.
+  const charge = m.charge === 1 ? '—' : m.charge === 3 ? '——' : '';
   const vet = p.veteran ? 'v' : '';
   const x = (n: number) => '×'.repeat(n);
   const extraKills = ev.killed.length + ev.captured.length;
@@ -224,7 +228,7 @@ function notate(prev: GameState, m: Move, opts: ApplyOptions, ev: ApplyEvents): 
     }
   } else {
     const letter = m.reveal ? 'T>R' : letterOf(p);
-    san = `${charge}${vet}${letter}${x(extraKills)}${tileName(m.to)}`;
+    san = `${vet}${letter}${charge}${x(extraKills)}${tileName(m.to)}`;
     if (m.canMorph && opts.morph) san += `>${opts.morph}`;
   }
   for (const id of ev.captured) {

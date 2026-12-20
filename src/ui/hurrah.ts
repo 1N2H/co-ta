@@ -40,6 +40,53 @@ export interface HurrahOptions {
   signal?: AbortSignal;
 }
 
+/** Peak level (dBFS) of one block of samples. */
+function peakDb(buf: Float32Array): number {
+  let peak = 0;
+  for (const v of buf) peak = Math.max(peak, Math.abs(v));
+  return peak > 0 ? 20 * Math.log10(peak) : -100;
+}
+
+/**
+ * Microphone test: reports the live level and the loudest peak until stopped, so a
+ * player can see whether their device can reach the HURRAH threshold. Resolves with
+ * the loudest peak, or null without a usable microphone.
+ */
+export async function micTest(onLevel: (db: number, max: number) => void, signal: AbortSignal): Promise<number | null> {
+  let stream: MediaStream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+    });
+  } catch {
+    return null;
+  }
+  const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+  const ctx = new Ctx();
+  const analyser = ctx.createAnalyser();
+  analyser.fftSize = 2048;
+  ctx.createMediaStreamSource(stream).connect(analyser);
+  if (ctx.state === 'suspended') await ctx.resume().catch(() => {});
+  const buf = new Float32Array(analyser.fftSize);
+  let max = -100;
+  return new Promise((resolve) => {
+    const tick = () => {
+      if (signal.aborted) {
+        stream.getTracks().forEach((t) => t.stop());
+        void ctx.close();
+        resolve(max);
+        return;
+      }
+      analyser.getFloatTimeDomainData(buf);
+      const db = peakDb(buf);
+      max = Math.max(max, db);
+      onLevel(db, max);
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+}
+
 export async function listenForHurrah(o: HurrahOptions): Promise<HurrahResult> {
   const threshold = o.thresholdDb ?? HURRAH_THRESHOLD_DBFS;
   const timeout = o.timeoutMs ?? (o.shouts > 1 ? TRIPLE_MS : SINGLE_MS);
@@ -84,9 +131,7 @@ export async function listenForHurrah(o: HurrahOptions): Promise<HurrahResult> {
         return;
       }
       analyser.getFloatTimeDomainData(buf);
-      let peak = 0;
-      for (const v of buf) peak = Math.max(peak, Math.abs(v));
-      const db = peak > 0 ? 20 * Math.log10(peak) : -100;
+      const db = peakDb(buf);
       const now = performance.now();
       if (db >= threshold) {
         if (armed) {

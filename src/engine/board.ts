@@ -78,11 +78,13 @@ export const LIVES: Record<Rank, number> = { soldier: 1, officer: 2, commander: 
 
 /** Back row from a1 to i1 for Red; Green mirrors it (180° rotation). */
 const RED_BACK: PieceType[] = ['C', 'H', 'K', 'A', 'L', 'M', 'E', 'H', 'C'];
-const TROOP_COLS = [0, 2, 3, 4, 5, 6, 8];
+export const TROOP_COLS = [0, 2, 3, 4, 5, 6, 8];
+/** Rangers per side (rule book v2: Red 2, Green 3, to balance the first move). */
+export const RANGER_COUNT: Record<Side, number> = { red: 2, green: 3 };
 const GUN_COLS = [1, 7];
 
 export interface SetupOptions {
-  /** Columns (0..8) of the two Troops that are secretly Rangers, per side. */
+  /** Columns (0..8) of the Troops that are secretly Rangers, per side (see RANGER_COUNT). */
   rangers?: Record<Side, number[]>;
   variant?: Variant;
 }
@@ -101,7 +103,7 @@ export function initialState(opts: SetupOptions = {}): GameState {
   const pieces: Piece[] = [];
   const board: (number | null)[] = new Array(TILES).fill(null);
   const beginner = opts.variant === 'beginner';
-  const rangers = beginner ? { red: [], green: [] } : (opts.rangers ?? { red: [3, 5], green: [3, 5] });
+  const rangers = beginner ? { red: [], green: [] } : (opts.rangers ?? { red: [3, 5], green: [2, 4, 6] });
 
   const add = (type: PieceType, side: Side, pos: number | null, ranger = false) => {
     if (beginner && pos !== null && BEGINNER_REPLACE[type]) type = BEGINNER_REPLACE[type]!;
@@ -140,6 +142,7 @@ export function initialState(opts: SetupOptions = {}): GameState {
     charges: { red: 3, green: 3 },
     lastSwapPly: { red: -10, green: -10 },
     consecutiveSkips: 0,
+    skipStreak: { red: 0, green: 0 },
     result: null,
     history: [],
     pending: null,
@@ -154,6 +157,7 @@ export function cloneState(s: GameState): GameState {
     board: s.board.slice(),
     charges: { ...s.charges },
     lastSwapPly: { ...s.lastSwapPly },
+    skipStreak: { red: s.skipStreak?.red ?? 0, green: s.skipStreak?.green ?? 0 },
     history: s.history.slice(),
     result: s.result ? { ...s.result } : null,
     pending: s.pending

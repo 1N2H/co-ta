@@ -89,8 +89,9 @@ describe('community through the emulators', () => {
     const g = (await getDoc(doc(dave.fs, 'games', gameId))).data()!;
     expect(g.challenge).toBe(true);
     expect(g.status).toBe('setup');
-    await carol.call('chooseRangers', { gameId, cols: [0, 2] });
-    await dave.call('chooseRangers', { gameId, cols: [0, 2] });
+    const carolRed = g.players.red.uid === carol.uid();
+    await carol.call('chooseRangers', { gameId, cols: carolRed ? [0, 2] : [0, 2, 4] });
+    await dave.call('chooseRangers', { gameId, cols: carolRed ? [0, 2, 4] : [0, 2] });
     const live = (await getDoc(doc(dave.fs, 'games', gameId))).data()!;
     await dave.call('play', { gameId, version: live.version, action: { type: 'resign' } });
     const done = (await getDoc(doc(carol.fs, 'games', gameId))).data()!;

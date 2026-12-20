@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
+  RANGER_COUNT,
   analyze,
+  skipAllowed,
   colOf,
   tileChoices,
   movesForPiece,
@@ -8,6 +10,7 @@ import {
   placementAllowed,
   sacrificeEligible,
   tileName,
+  type GameState,
   type Move,
   type Piece,
   type PieceType,
@@ -73,7 +76,7 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
 
   const analysis = useMemo(() => analyze(game), [game]);
   // Whose decision it is: during a sacrifice the opponent chooses first.
-  const actor: Side = game.pending ? (game.pending.stage === 'opponent' ? other(game.pending.side) : game.pending.side) : game.turn;
+  const actor: Side = c.actor ?? (game.pending ? (game.pending.stage === 'opponent' ? other(game.pending.side) : game.pending.side) : game.turn);
   const humanActs = phase.kind === 'play' && c.controls(actor) && !game.result && !c.busy;
   const humanTurn = humanActs && !game.pending;
 
@@ -145,6 +148,25 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
     return m;
   }, [game, sac]);
 
+  // What the last move cost: pieces that left the board or changed side since the previous state.
+  const prevGame = useRef<GameState | null>(null);
+  const fallen = useMemo(() => {
+    const prev = prevGame.current;
+    if (!prev || game.history.length !== prev.history.length + 1) return undefined;
+    return prev.pieces
+      .filter((p) => p.zone === 'board' && p.pos !== null)
+      .filter((p) => {
+        const now = game.pieces[p.id];
+        // A plain kill on the destination tile is obvious already; mark only the others.
+        const plainKill = now && now.zone !== 'board' && p.pos === game.history.at(-1)?.move.to;
+        return now && !plainKill && (now.zone !== 'board' || now.side !== p.side);
+      })
+      .map((p) => ({ tile: p.pos!, look: lookOf(p, c.secretSide === p.side, false), captured: game.pieces[p.id].zone === 'board' }));
+  }, [game]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    prevGame.current = game;
+  }, [game]);
+
   const ghosts = game.pending
     ? sac.placements.map(({ piece, tile }: Placement) => ({ tile, look: { ...lookOf(game.pieces[piece], true, false), side: game.pending!.side } }))
     : undefined;
@@ -175,7 +197,7 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
       if (p.type !== 'T' || p.side !== phase.side) return;
       const next = new Set(picks);
       if (next.has(id)) next.delete(id);
-      else if (next.size < 2) next.add(id);
+      else if (next.size < RANGER_COUNT[phase.side]) next.add(id);
       setPicks(next);
       return;
     }
@@ -264,7 +286,7 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
     : phase.kind === 'wait'
       ? phase.text
       : phase.kind === 'setup'
-        ? t.chooseRangers(sideName(phase.side))
+        ? t.chooseRangers(sideName(phase.side), RANGER_COUNT[phase.side])
         : game.pending
           ? game.pending.stage === 'opponent'
             ? t.sacOppTitle(sideName(actor), sideName(game.pending.side), game.pending.target)
@@ -306,6 +328,7 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
             setupPick={phase.kind === 'setup' ? picks : undefined}
             marked={sac.offer ?? undefined}
             ghosts={ghosts}
+            fallen={fallen}
             onTileClick={onTileClick}
           />
         </main>
@@ -349,7 +372,7 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
               )}
             </div>
             <div className="actions">
-              <button onClick={() => humanTurn && c.skip()} disabled={!humanTurn}>
+              <button onClick={() => humanTurn && c.skip()} disabled={!humanTurn || !skipAllowed(game)} title={skipAllowed(game) ? undefined : t.noThirdSkip}>
                 {t.skip}
               </button>
               <button
@@ -382,6 +405,21 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
                 <i className="dot reveal" /> {names.R}
               </span>
             </div>
+            <div className="legend fx-legend">
+              <span>
+                <i className="fxdot">+</i> {lang === 'vi' ? 'được cổ vũ' : 'boosted'}
+              </span>
+              <span>
+                <i className="fxdot">−</i> {lang === 'vi' ? 'bị làm nản' : 'discouraged'}
+              </span>
+              <span>
+                <i className="fxdot">✦</i> {lang === 'vi' ? 'bị choáng' : 'stunned'}
+              </span>
+              <span>
+                <i className="fxdot">⛓</i> {lang === 'vi' ? 'bị trói (không ăn được)' : 'tied (cannot kill)'}
+              </span>
+              <span className="muted">{lang === 'vi' ? 'màu = phe gây ra' : 'colour = side that caused it'}</span>
+            </div>
             <h3>{t.moves}</h3>
             <ol className="movelist">
               {turns.map((r) => (
@@ -406,13 +444,13 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
       {phase.kind === 'setup' && (
         <div className="setup-bar">
           <div>
-            <b>{t.chooseRangers(sideName(phase.side))}</b>
+            <b>{t.chooseRangers(sideName(phase.side), RANGER_COUNT[phase.side])}</b>
             {c.shared && <div className="muted">{t.chooseRangersHint}</div>}
           </div>
-          <button onClick={() => c.finishSetup(randomRangerCols())} disabled={c.busy}>
+          <button onClick={() => c.finishSetup(randomRangerCols(phase.side))} disabled={c.busy}>
             {t.random}
           </button>
-          <button className="primary" disabled={picks.size !== 2 || c.busy} onClick={() => c.finishSetup([...picks].map((id) => colOf(game.pieces[id].pos!)))}>
+          <button className="primary" disabled={picks.size !== RANGER_COUNT[phase.side] || c.busy} onClick={() => c.finishSetup([...picks].map((id) => colOf(game.pieces[id].pos!)))}>
             {t.done}
           </button>
         </div>

@@ -57,19 +57,21 @@ describe('online play through the emulators', () => {
     const g = await game(bob, gameId);
     expect(g.status).toBe('setup');
     aliceSide = g.players.red!.name.startsWith('alice') ? 'red' : 'green';
-    await alice.call('chooseRangers', { gameId, cols: [0, 4] });
-    await bob.call('chooseRangers', { gameId, cols: [2, 6] });
+    // Red picks 2 Rangers, Green 3.
+    await alice.call('chooseRangers', { gameId, cols: aliceSide === 'red' ? [0, 4] : [0, 4, 8] });
+    await bob.call('chooseRangers', { gameId, cols: aliceSide === 'red' ? [2, 6, 8] : [2, 6] });
     expect((await game(alice, gameId)).status).toBe('active');
   });
 
   it('keeps hidden Rangers secret', async () => {
     const mine = (await getDoc(doc(alice.fs, 'games', gameId, 'secret', alice.auth.currentUser!.uid))).data() as SecretDoc;
-    expect(mine.rangerIds).toHaveLength(2);
+    const n = aliceSide === 'red' ? 2 : 3; // Red hides 2 Rangers, Green 3
+    expect(mine.rangerIds).toHaveLength(n);
     await expect(getDoc(doc(bob.fs, 'games', gameId, 'secret', alice.auth.currentUser!.uid))).rejects.toThrow(/permission|false for 'get'/i);
     await expect(getDoc(doc(alice.fs, 'games', gameId, 'private', 'state'))).rejects.toThrow(/permission|false for 'get'/i);
     const pub = decodeState((await game(bob, gameId)).state);
     expect(pub.pieces.some((p) => p.ranger)).toBe(false);
-    expect(withSecrets(pub, mine).pieces.filter((p) => p.ranger)).toHaveLength(2);
+    expect(withSecrets(pub, mine).pieces.filter((p) => p.ranger)).toHaveLength(n);
   });
 
   it('accepts legal moves in turn and rejects the rest', async () => {
@@ -117,7 +119,7 @@ describe('online play through the emulators', () => {
     expect(points.docs.map((d) => d.data().result)).toEqual(['win']);
     // The finished game is public in full, so both players can replay it.
     const finished = decodeState((await game(bob, gameId)).state);
-    expect(finished.pieces.filter((p) => p.ranger)).toHaveLength(4);
+    expect(finished.pieces.filter((p) => p.ranger)).toHaveLength(5);
   });
 
   it('pairs two new players through automatch, but not far-apart ratings at once', async () => {
@@ -145,8 +147,9 @@ describe('online play through the emulators', () => {
   it('the hourly sweep ends correspondence games whose player ran out of days', async () => {
     const { gameId: id } = await alice.call<{ gameId: string }>('createGame', { preset: 'c1', rated: false });
     await bob.call('joinGame', { gameId: id });
-    await alice.call('chooseRangers', { gameId: id, cols: [0, 2] });
-    await bob.call('chooseRangers', { gameId: id, cols: [0, 2] });
+    const aliceRed = (await game(alice, id)).players.red!.name.startsWith('alice');
+    await alice.call('chooseRangers', { gameId: id, cols: aliceRed ? [0, 2] : [0, 2, 4] });
+    await bob.call('chooseRangers', { gameId: id, cols: aliceRed ? [0, 2, 4] : [0, 2] });
     const g = await game(alice, id);
     expect(g.deadline).toBeGreaterThan(Date.now() + 23 * 3600_000);
     // Pretend the player to move has been away for two days (emulator admin write).

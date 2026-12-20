@@ -32,8 +32,25 @@ Bản thử nghiệm hiện tại đã cài toàn bộ luật trong sách luật
 - **Điều kiện hiến tế:** đếm **tất cả quân còn sống**, dưới 10 thì được hiến; không được hiến Chúa. → **Đã sửa** (trước đây là "dưới 8 quân khác, không tính Diều và Bồ câu").
 - **HURRAH:** hô 3 lần trong **7 giây**. Máy không có micro (hoặc không cho phép micro) thì tiếng hô tính là **−99 dBFS**, tức là thất bại và mất lượt xung phong; app cảnh báo trước khi bấm "Bắt đầu hô" để người chơi còn huỷ được. Lần đầu dùng máy, thời gian chỉ bắt đầu tính **sau khi bấm "Cho phép"** micro. → **Đã sửa.**
 
+## Đợt 4 (12/2026): luật v2 (rule_2.docx) và góp ý của tác giả
+
+- **Thả quân:** Quân nhạc vào 4 hàng phía nhà, Bồ câu 6 hàng, Gián điệp 8 hàng. → **Đã sửa.**
+- **Biệt kích:** Đỏ 2, Xanh 3. → **Đã sửa** (cả chơi online).
+- **Bỏ lượt:** không được bỏ 3 lượt liên tiếp (trừ khi không còn nước nào khác). → **Đã sửa.**
+- **Hiến tế kiểu chọn ô:** đối phương không được chọn ô trong thành của chính mình. → **Đã sửa.**
+- **Ký hiệu:** dấu xung phong đặt sau tên quân (T—b5), xung phong ×3 là ——. → **Đã sửa.**
+- **Gián điệp cạnh Quân nhạc địch:** bị −1 ở cả đất nhà lẫn đất địch; Gián điệp trói Quân nhạc địch nhưng "bị trói" chỉ là không ăn được, hiệu ứng cổ vũ/làm nản vẫn còn. → **Đã sửa** (đảo lại cách làm cũ với ví dụ e8/e9).
+- **Vây ở khoảng cách 2–3 rơi ra ngoài bàn:** không vây được. → Đúng như app.
+- **Đồng hồ mỗi nước khi hiến tế:** bên bị kéo vào chọn dùng thời gian còn thừa của nước trước, thiếu thì "cắn" vào nước sau (ví dụ 4.5 s + 10 s, dùng 7.1 s thì nước sau còn 7.4 s). Hết giờ: những gì đã chọn được giữ, phần còn lại chuyển cho bên còn giờ; cả hai hết giờ thì app chọn ngẫu nhiên đúng luật. → **Đã làm.**
+- **Xung phong ăn Diều (Tb5 × d6):** sau khi qua sông, bước còn lại "đi như bình thường" ở đất địch, nên được rẽ ngang. → **Đã sửa** (cho Lính và Biệt kích).
+- **Video "Pháo tự biến mất":** không phải lỗi máy. Khi Thống chế rời d10, Pháo đỏ ở c10 (sát biên) bị vây cách 2 ô bởi Xe a10, Chúa e10 và Pháo c8 nên bị hạ (biên bản ghi M×f8{c10}). App giờ đánh dấu ✕ đỏ ở chỗ quân bị hạ/bắt trong nước vừa đi để dễ thấy.
+
 ## Còn chờ xác nhận
 
-1. **Gián điệp ở đất nhà, cạnh Quân nhạc địch**, có bị −1 bước không? (App hiện: Gián điệp tàng hình ở đất địch thì không bị; ở đất nhà thì bị.)
-2. **Vây ở khoảng cách 2–3** khi quân bị vây **không** nằm sát biên, mà vị trí cần đứng lại rơi ra ngoài bàn → app coi là **không vây được**. Đúng chưa?
-3. **Đồng hồ khi hiến tế (chơi online):** mỗi bước chọn (đối phương chọn ô hoặc quân, người hiến đặt quân) tính vào đồng hồ của bên đang chọn. Chơi giờ tổng: hết giờ thì thua như thường. Chơi giờ mỗi nước: hết giờ thì app tự chọn phương án rẻ nhất cho bên đó. Đúng chưa?
+1. **Vây do rời đi:** ở video trên, vòng vây hình thành khi Thống chế **rời** d10 (mở đường nhìn). Như vậy có tính không? Và **Chúa** có được tham gia vây không?
+2. **Gián điệp ở đất địch** giờ bị Quân nhạc địch −1 (theo câu trả lời "có, & có luôn"). Ngược với lần báo lỗi trước (Gián điệp e8 cạnh Quân nhạc e9 phải đi đủ {2-3}). Anh xác nhận lại giúp.
+3. **Xung phong {1-2}:** app đang hiểu là +1 bước tối đa (với Lính thường là {1-2}). Lính đang được Quân nhạc cổ vũ ({1-2}) mà xung phong thì thành {1-3} (app hiện tại) hay vẫn {1-2}?
+4. **"Not in the opponent's castle"** khi chọn ô hiến tế: app hiểu là thành của **bên chọn ô** (để không thả quân địch vào thành mình rồi vây ngay). Đúng không?
+5. **Sách luật v2, Quân nhạc:** câu "For Red, they're rows 1 to 7; for Green, 4 to 10" còn sót từ bản cũ; app dùng hàng 1–4 (Đỏ) và 7–10 (Xanh).
+6. **Rẽ sau khi qua sông** chỉ áp dụng cho Lính/Biệt kích; Pháo vẫn đi thẳng lên. Đúng không?
+7. **HURRAH trên điện thoại:** máy của tác giả không đạt −1 dBFS. Nhờ vào Hướng dẫn → Thử micro, hô hết cỡ, gửi lại con số "To nhất" (và tên máy) để chọn ngưỡng phù hợp.

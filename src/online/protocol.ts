@@ -46,6 +46,23 @@ export interface ClockState {
   remaining: Record<Side, number>;
   /** Server time (ms) when the current decision started. */
   turnStartedAt: number;
+  // --- Per-move clocks and sacrifices (author's ruling). All optional: older games lack them. ---
+  /** Time allowed for the current decision (ms); the per-move limit when absent. */
+  limit?: number;
+  /** Time each side had left at the end of its last ply; spent first if it must choose during the opponent's sacrifice. */
+  bank?: Record<Side, number>;
+  /** Time a side borrowed from its next ply while choosing during the opponent's sacrifice. */
+  debt?: Record<Side, number>;
+  /** What is left of the sacrificing side's own ply while the opponent chooses. */
+  plyLeft?: number;
+  /** After a timeout during a sacrifice, this side makes all the remaining choices. */
+  takeover?: Side | null;
+}
+
+/** Whose decision it is: during a sacrifice the opponent chooses first, unless one side has taken over. */
+export function actorOf(s: GameState, takeover?: Side | null): Side {
+  if (s.pending) return takeover ?? (s.pending.stage === 'opponent' ? (s.pending.side === 'red' ? 'green' : 'red') : s.pending.side);
+  return s.turn;
 }
 
 // ---------------------------------------------------------------------------

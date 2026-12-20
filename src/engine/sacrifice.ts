@@ -167,7 +167,12 @@ export function piecesForTile(s: GameState, tile: number): Piece[] {
 
 /** Vacant tiles the opponent may choose now (some piece must be able to go there). */
 export function tileChoices(s: GameState): number[] {
-  return vacantTiles(s).filter((t) => piecesForTile(s, t).length > 0);
+  return vacantTiles(s).filter((t) => tileOpen(s, t) && piecesForTile(s, t).length > 0);
+}
+
+/** Rule book v2: the choosing opponent may not pick tiles in its own castle. */
+function tileOpen(s: GameState, tile: number): boolean {
+  return !inCastle(other(s.pending!.side), tile);
 }
 
 /** Opponent: pick the next tile (this also chooses mode 'tiles' on the first pick). */
@@ -180,7 +185,7 @@ export function chooseTile(prev: GameState, tile: number): GameState {
     p.mode = 'tiles';
     p.goal = requiredLives(s);
   }
-  if (prev.board[tile] !== null || piecesForTile(s, tile).length === 0) throw new Error('bad-tile');
+  if (prev.board[tile] !== null || !tileOpen(s, tile) || piecesForTile(s, tile).length === 0) throw new Error('bad-tile');
   p.tiles.push(tile);
   p.stage = 'player';
   return s;
@@ -246,6 +251,7 @@ function finishSacrifice(s: GameState, prev: GameState, placements: Placement[])
   const ev: ApplyEvents = { killed: [], stunned: [], captured: [], destroyed: [] };
   s.pending = null;
   s.consecutiveSkips = 0;
+  s.skipStreak![pend.side] = 0;
   resolveSurrounds(s, ev);
   checkResult(s, pend.side);
 

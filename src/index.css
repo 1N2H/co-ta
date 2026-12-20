@@ -104,6 +104,8 @@ select { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid 
 .actions button { flex: 1; padding: 8px 6px; }
 .legend { display: flex; gap: 10px; flex-wrap: wrap; font-size: 0.78rem; margin-top: 10px; color: var(--muted); }
 .legend span { display: inline-flex; gap: 4px; align-items: center; }
+.fx-legend { margin-top: 4px; }
+.fxdot { font-style: normal; display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: #8a7b52; color: #fff; font-size: 0.7rem; font-weight: 700; }
 .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
 .dot.move { background: #34c759; }
 .dot.kill { border: 2px solid #ff3b30; }
@@ -156,6 +158,8 @@ select { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid 
 .meter { position: relative; height: 22px; border-radius: 11px; background: #e3d7bb; overflow: hidden; }
 .meter-fill { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #34c759, #ff9f0a, #ff3b30); transition: width 0.05s linear; }
 .meter-goal { position: absolute; top: 0; bottom: 0; width: 3px; background: var(--ink); }
+.meter-max { position: absolute; top: 0; bottom: 0; width: 3px; background: #ff3b30; }
+.mic-test .ok { color: #1d8a3c; font-weight: 600; }
 .shout-count { text-align: center; font-size: 1.4rem; font-weight: 800; margin: 4px 0; }
 /* Phone held upright: use the full width (the page scrolls). Landscape keeps the height fit. */
 @media (max-width: 900px) and (orientation: portrait) { .board { --fit: 100%; } }
@@ -366,13 +370,29 @@ label.inline { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 8
   .setup-bar { left: auto; right: 8px; bottom: 8px; transform: none; max-width: 34vw; flex-wrap: wrap; padding: 8px 10px; font-size: 0.85rem; }
 }
 @media (max-width: 600px) { .head-tools .board-zoom button { min-width: 30px; padding: 4px 6px; } .head-tools > .ghost { padding-inline: 6px; } }
-/* Landscape phones: board on the left at full height, panels on the right (scrollable). */
+/* Landscape phones: tutorial, puzzle and replay put the board left, the text right (scrollable). */
 @media (max-height: 500px) and (orientation: landscape) {
-  .game-body, .tutorial-body, .replay-body { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
-  .game-body > .board-wrap { grid-column: 1; grid-row: 1 / span 2; order: 0; }
-  .game-body > .side-col { grid-column: 2; flex-direction: column; }
-  .game-body > .side-col .dais { min-width: 0; }
-  .game-body > .side-col.right, .tutorial-body > .lesson, .replay-body > .side-col { max-height: calc(100dvh - 70px); overflow-y: auto; }
+  .tutorial-body, .replay-body { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
+  .tutorial-body > .lesson, .replay-body > .side-col { max-height: calc(100dvh - 70px); overflow-y: auto; }
+}
+/*
+ * Any landscape screen (author's layout): the board as tall as the window in the middle,
+ * the two daises share the width that is left (one each side), and the charges panel
+ * takes the height left under the dais.
+ */
+@media (orientation: landscape) and (min-width: 640px) {
+  .game-body { grid-template-columns: minmax(130px, 1fr) fit-content(calc(100vw - 300px)) minmax(130px, 1fr); }
+  .game-body > .board-wrap { grid-column: 2; grid-row: 1; order: 0; }
+  .game-body > .side-col { grid-row: 1; flex-direction: column; flex-wrap: nowrap; }
+  .game-body > .side-col:not(.right) { grid-column: 1; }
+  .game-body > .side-col.right { grid-column: 3; max-height: calc(100dvh - 70px); overflow-y: auto; }
+  .game-body > .side-col .dais { min-width: 0; flex: none; }
+  .game-body .board { --fit: calc((100vh - var(--chrome)) * 0.9); width: calc(var(--fit) * var(--board-zoom, 1)); }
+}
+@supports (height: 100dvh) {
+  @media (orientation: landscape) and (min-width: 640px) {
+    .game-body .board { --fit: calc((100dvh - var(--chrome)) * 0.9); }
+  }
 }
 
 /* ---------- installable app ---------- */

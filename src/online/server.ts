@@ -1,14 +1,18 @@
 // Pure game service used by Cloud Functions: no Firestore here, so it can be unit-tested.
 
 import {
+  RANGER_COUNT,
+  TROOP_COLS,
   applyMove,
-  cheapestResurrection,
-  checkPlacements,
   chooseResurrected,
   chooseTile,
   completeSacrifice,
+  livesOf,
+  pendingPool,
+  requiredLives,
   forfeitCharges,
   initialState,
+  legalMoves,
   movesForPiece,
   other,
   piecesForTile,
@@ -26,6 +30,7 @@ import {
 } from '../engine';
 import { glicko2, type Rating } from './glicko';
 import {
+  actorOf,
   decodeState,
   encodeState,
   moveKey,
@@ -34,6 +39,7 @@ import {
   sameKey,
   type Action,
   type ClockPreset,
+  type ClockState,
   type PlayerInfo,
   type PrivateGame,
   type PublicGame,
@@ -48,7 +54,6 @@ export class GameError extends Error {
   }
 }
 
-const TROOP_COLS = [0, 2, 3, 4, 5, 6, 8];
 
 export interface Docs {
   pub: PublicGame;
@@ -102,14 +107,14 @@ export function sideOf(pub: PublicGame, uid: string): Side | null {
   return null;
 }
 
-/** A player secretly picks the two Troops (by column) that are Rangers. */
+/** A player secretly picks the Troops (by column) that are Rangers: 2 for Red, 3 for Green. */
 export function setRangers(d: Docs, uid: string, cols: number[], now: number): Docs & { secret: SecretDoc } {
   const { pub, priv } = d;
   if (pub.status !== 'setup') throw new GameError('not-setup');
   const side = sideOf(pub, uid);
   if (!side) throw new GameError('not-player');
   if (pub.ready.includes(side)) throw new GameError('already-ready');
-  if (cols.length !== 2 || cols[0] === cols[1] || !cols.every((c) => TROOP_COLS.includes(c))) throw new GameError('bad-rangers');
+  if (cols.length !== RANGER_COUNT[side] || new Set(cols).size !== cols.length || !cols.every((c) => TROOP_COLS.includes(c))) throw new GameError('bad-rangers');
 
   const rangers = { ...priv.rangers, [side]: cols.slice() };
   const ready = [...pub.ready, side];
@@ -148,28 +153,83 @@ export function secretsOf(state: GameState): Record<Side, number[]> {
   return out;
 }
 
-/** Whose decision it is: during a sacrifice the opponent chooses first. */
-export function actorOf(s: GameState): Side {
-  if (s.pending) return s.pending.stage === 'opponent' ? other(s.pending.side) : s.pending.side;
-  return s.turn;
+export { actorOf };
+
+const pick = <T,>(xs: T[], rand: () => number): T => xs[Math.floor(rand() * xs.length)];
+
+/** Random pieces (from the dead) worth exactly the lives due: the "random, but legal" choice. */
+function randomResurrection(s: GameState, rand: () => number): number[] {
+  const need = requiredLives(s);
+  const pool = pendingPool(s);
+  for (let attempt = 0; attempt < 200; attempt++) {
+    const order = [...pool].sort(() => rand() - 0.5);
+    const chosen: number[] = [];
+    let sum = 0;
+    for (const p of order) {
+      const l = livesOf(p.type);
+      if (sum + l <= need) {
+        chosen.push(p.id);
+        sum += l;
+      }
+    }
+    if (sum === need) return chosen;
+  }
+  throw new GameError('illegal');
 }
 
-/** Fill in an expired sacrifice decision automatically. */
-function autoSacrifice(s: GameState): GameState {
+/** One sacrifice decision made by the app, at random within the rules (both sides out of time). */
+function randomSacrificeStep(s: GameState, rand: () => number): GameState {
   const p = s.pending!;
   if (p.stage === 'opponent') {
-    if (p.mode === 'tiles') return chooseTile(s, tileChoices(s)[0]);
-    return chooseResurrected(s, cheapestResurrection(s, () => 1));
+    const tiles = tileChoices(s);
+    // Either option is legal; in tiles mode keep going with tiles.
+    if (p.mode === 'tiles' || (p.mode === null && tiles.length > 0 && rand() < 0.5)) return chooseTile(s, pick(tiles, rand));
+    return chooseResurrected(s, randomResurrection(s, rand));
   }
-  if (p.mode === 'tiles') return placeOnTile(s, piecesForTile(s, p.tiles[p.tiles.length - 1])[0].id);
-  // Mode 'pieces': put each piece on the first tile that is allowed.
-  const tiles = vacantTiles(s);
+  if (p.mode === 'tiles') return placeOnTile(s, pick(piecesForTile(s, p.tiles[p.tiles.length - 1]), rand).id);
   const placements: Placement[] = [];
   for (const piece of p.pieces) {
-    const tile = tiles.find((t) => !placements.some((x) => x.tile === t) && placementAllowed(s, piece, t, placements));
-    if (tile !== undefined) placements.push({ piece, tile });
+    const free = vacantTiles(s).filter((t) => !placements.some((x) => x.tile === t) && placementAllowed(s, piece, t, placements));
+    placements.push({ piece, tile: pick(free, rand) });
   }
-  return checkPlacements(s, placements) === null ? completeSacrifice(s, placements) : { ...s, pending: null, turn: other(p.side), ply: s.ply + 1 };
+  return completeSacrifice(s, placements);
+}
+
+/**
+ * Per-move clock bookkeeping after `actor` finished a decision that took `used` ms.
+ * A sacrificing side works within its own ply. The opponent, when it has to choose,
+ * first spends the time it had left over from its previous ply, then borrows from
+ * its next ply (author: 4.5 s spare + 10 s; using 7.1 s leaves 7.4 s for the next ply).
+ */
+function turnBook(clock: ClockState, before: GameState, after: GameState, actor: Side, used: number, L: number) {
+  const bank = { red: clock.bank?.red ?? 0, green: clock.bank?.green ?? 0 };
+  const debt = { red: clock.debt?.red ?? 0, green: clock.debt?.green ?? 0 };
+  let plyLeft = clock.plyLeft ?? 0;
+  const lim = clock.limit ?? L;
+  const owner = !before.pending || before.pending.side === actor;
+  if (owner) {
+    const rem = Math.max(0, lim - used);
+    if (after.pending && !after.result) plyLeft = rem;
+    else {
+      bank[actor] = rem;
+      plyLeft = 0;
+    }
+  } else {
+    const fromBank = Math.min(used, bank[actor]);
+    bank[actor] -= fromBank;
+    debt[actor] = Math.min(L, debt[actor] + used - fromBank);
+  }
+  if (!after.pending) clock.takeover = null;
+  const next = actorOf(after, clock.takeover);
+  let limit: number;
+  if (after.pending) limit = next === after.pending.side ? plyLeft : bank[next] + L - debt[next];
+  else {
+    // A new ply: it starts short by whatever was borrowed from it.
+    limit = Math.max(0, L - debt[next]);
+    debt[next] = 0;
+    bank[next] = 0;
+  }
+  Object.assign(clock, { bank, debt, plyLeft, limit });
 }
 
 function finish(pub: PublicGame, result: GameResult): PublicGame {
@@ -180,7 +240,7 @@ export interface ActResult extends Docs {
   finished: boolean;
 }
 
-export function act(d: Docs, uid: string, action: Action, now: number): ActResult {
+export function act(d: Docs, uid: string, action: Action, now: number, rand: () => number = Math.random): ActResult {
   let { pub } = d;
   if (pub.status !== 'active') throw new GameError('not-active');
   const side = sideOf(pub, uid);
@@ -190,8 +250,9 @@ export function act(d: Docs, uid: string, action: Action, now: number): ActResul
 
   const clock = { ...pub.clock, remaining: { ...pub.clock.remaining } };
   const cfg = clock.config;
-  const actor = actorOf(s);
+  const actor = actorOf(s, clock.takeover);
   const elapsed = Math.max(0, now - clock.turnStartedAt);
+  const limitNow = cfg.kind === 'turn' ? (clock.limit ?? moveLimitMs(cfg)!) : moveLimitMs(cfg);
   const out = (state: GameState, p: PublicGame): ActResult => {
     const next: PublicGame = {
       ...p,
@@ -216,11 +277,17 @@ export function act(d: Docs, uid: string, action: Action, now: number): ActResul
       clock.remaining[actor] = 0;
       return out({ ...s, result: { winner: other(actor), reason: 'timeout' } }, pub);
     }
-    if (elapsed <= moveLimitMs(cfg)!) throw new GameError('not-timeout');
+    if (elapsed <= limitNow!) throw new GameError('not-timeout');
     // Correspondence: running out of days loses the game.
     if (cfg.kind === 'corr') return out({ ...s, result: { winner: other(actor), reason: 'timeout' } }, pub);
-    // Per-turn clock: a player who cannot move in time skips the ply.
-    s = s.pending ? autoSacrifice(s) : applyMove(s, skipMove()).state;
+    // Per-move clock. Outside a sacrifice, a player who cannot move in time skips the ply.
+    // In a sacrifice (author): what was chosen stays, the side with time left makes the
+    // remaining choices, and if it runs out too the app finishes at random within the rules.
+    const before = s;
+    if (!s.pending) s = applyMove(s, skipMove()).state;
+    else if (!clock.takeover) clock.takeover = other(actor);
+    else while (s.pending && !s.result) s = randomSacrificeStep(s, rand);
+    turnBook(clock, before, s, actor, limitNow!, moveLimitMs(cfg)!);
     clock.turnStartedAt = now;
     return out(s, pub);
   }
@@ -235,9 +302,10 @@ export function act(d: Docs, uid: string, action: Action, now: number): ActResul
       return out({ ...s, result: { winner: other(actor), reason: 'timeout' } }, pub);
     }
     clock.turnStartedAt = now;
-  } else if (elapsed > moveLimitMs(cfg)! + 1500) {
+  } else if (elapsed > limitNow! + 1500) {
     throw new GameError('timeout');
   }
+  const before = s;
 
   try {
     switch (action.type) {
@@ -249,7 +317,7 @@ export function act(d: Docs, uid: string, action: Action, now: number): ActResul
         break;
       }
       case 'skip':
-        if (s.pending) throw new GameError('illegal');
+        if (s.pending || !legalMoves(s).some((m) => m.kind === 'skip')) throw new GameError('illegal');
         s = applyMove(s, skipMove()).state;
         break;
       case 'forfeit':
@@ -279,7 +347,15 @@ export function act(d: Docs, uid: string, action: Action, now: number): ActResul
     throw new GameError('illegal');
   }
 
-  const nextActor = s.result ? actor : actorOf(s);
+  if (cfg.kind === 'turn') {
+    // Every completed decision (a ply, or one sacrifice step) starts the next timer.
+    if (action.type !== 'forfeit' && !s.result) {
+      turnBook(clock, before, s, actor, elapsed, moveLimitMs(cfg)!);
+      clock.turnStartedAt = now;
+    }
+    return out(s, pub);
+  }
+  const nextActor = s.result ? actor : actorOf(s, clock.takeover);
   if (nextActor !== actor) {
     // A ply (or a sacrifice step) was completed: the other side's timer starts.
     if (cfg.kind === 'match' && s.turn !== side && !s.pending) clock.remaining[side] += cfg.increment * 1000;

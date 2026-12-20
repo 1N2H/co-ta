@@ -19,6 +19,8 @@ interface Props {
   marked?: Set<number>;
   /** Semi-transparent pieces drawn on tiles (sacrifice placements). */
   ghosts?: { tile: number; look: PieceLook }[];
+  /** Pieces lost on the last move (killed, destroyed by a surround, or captured), shown where they stood. */
+  fallen?: { tile: number; look: PieceLook; captured: boolean }[];
   /** Tutorial: darken everything except these tiles. */
   spotlight?: number[];
   onTileClick: (tile: number) => void;
@@ -36,7 +38,7 @@ export function tileXY(t: number, flipped: boolean): [number, number] {
   return [M + x + 0.5, M + y + 0.5];
 }
 
-export function Board({ state, analysis, sets, flipped, selectedTile, targets, lastMove, secretSide, setupPick, marked, ghosts, spotlight, onTileClick }: Props) {
+export function Board({ state, analysis, sets, flipped, selectedTile, targets, lastMove, secretSide, setupPick, marked, ghosts, fallen, spotlight, onTileClick }: Props) {
   const xy = (t: number) => tileXY(t, flipped);
   const lineColor = '#f1d34a';
   // River sits between ranks 5 and 6 (centre line is the same when flipped).
@@ -129,7 +131,7 @@ export function Board({ state, analysis, sets, flipped, selectedTile, targets, l
     .filter((p) => p.zone === 'board' && p.pos !== null)
     .map((p) => {
       const [x, y] = xy(p.pos!);
-      const look = lookOf(p, secretSide === p.side, analysis.stunned[p.id]);
+      const look = lookOf(p, secretSide === p.side, analysis.stunned[p.id], analysis.fx[p.id]);
       const picked = setupPick?.has(p.id);
       return (
         <g key={p.id} className="piece" style={{ transform: `translate(${x}px, ${y}px)` }}>
@@ -177,6 +179,20 @@ export function Board({ state, analysis, sets, flipped, selectedTile, targets, l
       {highlight}
       {tiles}
       {pieces}
+      {fallen?.map((f) => {
+        const [x, y] = xy(f.tile);
+        // Captured pieces stay on the board (now the enemy's): just ring them. Dead ones: faded ghost with a red cross.
+        return f.captured ? (
+          <circle key={`f${f.tile}`} cx={x} cy={y} r={0.46} fill="none" stroke="#ff3b30" strokeWidth={0.06} strokeDasharray="0.12 0.08" className="mark fallen" />
+        ) : (
+          <g key={`f${f.tile}`} transform={`translate(${x} ${y})`} className="mark fallen">
+            <g opacity={0.4}>
+              <PieceSvg look={f.look} set={sets[f.look.side]} />
+            </g>
+            <path d="M -0.26 -0.26 L 0.26 0.26 M 0.26 -0.26 L -0.26 0.26" stroke="#ff3b30" strokeWidth={0.09} strokeLinecap="round" />
+          </g>
+        );
+      })}
       {ghosts?.map((g) => {
         const [x, y] = xy(g.tile);
         return (

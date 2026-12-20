@@ -1,14 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { doc, onSnapshot } from 'firebase/firestore';
-import { initialState, other, type GameState, type Side } from '../../engine';
-import { decodeState, moveKey, withSecrets, type Action, type PublicGame, type SecretDoc } from '../../online/protocol';
+import { initialState, type GameState, type Side } from '../../engine';
+import { actorOf as protocolActorOf, decodeState, moveKey, withSecrets, type Action, type PublicGame, type SecretDoc } from '../../online/protocol';
 import { call, errorCode, fb } from '../../firebase/client';
 import type { Controller, CtrlPhase } from '../controller';
 import { errorText, type OnlineStrings } from './strings';
 
-export function actorOf(s: GameState): Side {
-  if (s.pending) return s.pending.stage === 'opponent' ? other(s.pending.side) : s.pending.side;
-  return s.turn;
+export function actorOf(s: GameState, takeover?: Side | null): Side {
+  return protocolActorOf(s, takeover);
 }
 
 export function sideIn(pub: PublicGame | null, uid: string): Side | null {
@@ -67,7 +66,7 @@ export function useOnlineController(gameId: string, uid: string, s: OnlineString
     phase = mySide && !pub.ready.includes(mySide) ? { kind: 'setup', side: mySide } : { kind: 'wait', text: s.waitSetup };
   }
 
-  const actor = actorOf(game);
+  const actor = actorOf(game, pub?.clock.takeover);
   const last = game.history.at(-1)?.move;
 
   return {
@@ -76,6 +75,7 @@ export function useOnlineController(gameId: string, uid: string, s: OnlineString
     game,
     phase,
     controls: (side) => side === mySide,
+    actor,
     secretSide: mySide,
     remote: mySide && actor !== mySide && pub?.status === 'active' ? actor : null,
     remoteLabel: thinkingLabel,

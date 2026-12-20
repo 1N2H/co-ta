@@ -33,6 +33,19 @@ export interface Analysis {
   invisible: boolean[];
   /** Pending surround effect for each piece (1 capture, 2 destroy, 3 stun). */
   surround: (0 | 1 | 2 | 3)[];
+  /** Who caused each effect, for the badges on the pieces (null: none, or innate). */
+  fx: PieceFx[];
+}
+
+export interface PieceFx {
+  /** Allied Bands adjacent (+1 step each). */
+  boost: number;
+  /** Enemy Bands adjacent (−1 step each). */
+  discourage: number;
+  /** Side that stunned the piece. */
+  stunBy: Side | null;
+  /** Side that tied the piece (enemy Spy, or an enemy Band on a 1-step piece); innate ties are not shown. */
+  tiedBy: Side | null;
 }
 
 const at = (s: GameState, t: number): Piece | null => {
@@ -99,11 +112,18 @@ export function analyze(s: GameState): Analysis {
   const bandBonus = new Array<number>(n).fill(0);
   const invisible = new Array<boolean>(n).fill(false);
   const surround = new Array<0 | 1 | 2 | 3>(n).fill(0);
+  const fx: PieceFx[] = Array.from({ length: n }, () => ({ boost: 0, discourage: 0, stunBy: null, tiedBy: null }));
 
   const live = s.pieces.filter((p) => p.zone === 'board' && p.pos !== null);
   for (const p of live) {
     surround[p.id] = surroundLevel(s, p);
-    if (timedStun(s, p) || surround[p.id] === 3) stunned[p.id] = true;
+    if (timedStun(s, p)) {
+      stunned[p.id] = true;
+      fx[p.id].stunBy = p.stunBy ?? other(p.side);
+    } else if (surround[p.id] === 3) {
+      stunned[p.id] = true;
+      fx[p.id].stunBy = other(p.side);
+    }
   }
 
   // Aura holders: Bands and Spies. Two opposing ones side by side negate each other
@@ -128,15 +148,23 @@ export function analyze(s: GameState): Analysis {
       if (!q) continue;
       if (p.type === 'B') {
         if (q.type === 'K' || q.type === 'P') continue;
-        // An invisible Spy (on enemy soil) is not discouraged by the enemy Band
-        // (author-confirmed); an allied Band still boosts it.
-        if (q.side !== p.side && invisible[q.id]) continue;
+        // The enemy Band discourages a Spy on home or enemy soil alike (author, round 4).
+        // A Spy ties an adjacent enemy Band, but "tied" only means it cannot kill:
+        // its aura still works.
         bandBonus[q.id] += q.side === p.side ? 1 : -1;
+        if (q.side === p.side) fx[q.id].boost++;
+        else fx[q.id].discourage++;
       } else if (q.side !== p.side) {
         // Spy sabotage: enemy officers tied, enemy soldiers stunned.
         const rk = rankOf(q.type);
-        if (rk === 'officer') tied[q.id] = true;
-        if (rk === 'soldier') stunned[q.id] = true;
+        if (rk === 'officer') {
+          tied[q.id] = true;
+          fx[q.id].tiedBy = p.side;
+        }
+        if (rk === 'soldier') {
+          stunned[q.id] = true;
+          fx[q.id].stunBy ??= p.side;
+        }
       }
     }
   }
@@ -144,8 +172,13 @@ export function analyze(s: GameState): Analysis {
   for (const p of s.pieces) {
     if (p.type === 'B' || p.type === 'P' || p.type === 'S') tied[p.id] = true;
   }
+  // A 1-step piece cannot be slowed below 1 by an enemy Band: it is tied instead (rule book).
+  for (const p of live) {
+    const oneStep = p.type === 'T' || p.type === 'L' || (p.type === 'A' && !advisorUnlocked(s, p.side));
+    if (oneStep && bandBonus[p.id] < 0 && !fx[p.id].tiedBy) fx[p.id].tiedBy = other(p.side);
+  }
 
-  return { stunned, tied, bandBonus, invisible, surround };
+  return { stunned, tied, bandBonus, invisible, surround, fx };
 }
 
 // ---------------------------------------------------------------------------
@@ -211,6 +244,12 @@ interface LineOpts {
   crossingManeuver: boolean;
   /** Restrict every tile on the path to this side's castle. */
   castle?: Side;
+  /**
+   * Soldiers: after the crossing maneuver, the remaining steps "move like normal"
+   * from the landing tile, so they may take any direction the piece has there
+   * (e.g. sideways on enemy soil), then go straight.
+   */
+  afterCrossing?: (landing: number) => [number, number][];
 }
 
 interface LineResult {
@@ -222,12 +261,13 @@ interface LineResult {
 function walkLine(s: GameState, a: Analysis, p: Piece, dc: number, dr: number, o: LineOpts): LineResult[] {
   const out: LineResult[] = [];
   const start = p.pos!;
-  const rec = (pos: number, steps: number, budget: number, path: number[]) => {
+  const rec = (pos: number, steps: number, budget: number, path: number[], dc: number, dr: number) => {
     if (budget <= 0) return;
     const r = rowOf(pos);
     let candidates: [number, number][] = [[dc, dr]];
     const verticalOrtho = dc === 0 && dr !== 0;
-    if (o.crossingManeuver && verticalOrtho && crossesRiver(r, r + dr)) {
+    const maneuver = o.crossingManeuver && verticalOrtho && crossesRiver(r, r + dr);
+    if (maneuver) {
       candidates = [
         [-1, dr],
         [1, dr],
@@ -255,10 +295,12 @@ function walkLine(s: GameState, a: Analysis, p: Piece, dc: number, dr: number, o
         continue;
       }
       if (nsteps >= o.min) out.push({ to: t, path: [...path, t], kill: false });
-      if (!finalOnly) rec(t, nsteps, budget - cost, [...path, t]);
+      if (finalOnly) continue;
+      const next: [number, number][] = maneuver && o.afterCrossing ? o.afterCrossing(t) : [[dc, dr]];
+      for (const [nc, nr] of next) rec(t, nsteps, budget - cost, [...path, t], nc, nr);
     }
   };
-  rec(start, 0, o.max, []);
+  rec(start, 0, o.max, [], dc, dr);
   return out;
 }
 
@@ -590,14 +632,17 @@ function soldierMoves(s: GameState, a: Analysis, p: Piece): Move[] {
   for (const asRanger of revealOpts) {
     for (const charge of chargeOpts) {
       const max = rg0.max + (charge === 1 ? 1 : charge === 3 ? 2 : 0);
-      const dirs: [number, number][] = [[0, f]];
-      const onEnemySoil = !isHomeSoil(p.side, rowOf(p.pos!));
-      if (onEnemySoil) dirs.push([1, 0], [-1, 0]);
-      if (p.veteran) dirs.push([0, -f]);
-      if (asRanger) {
-        dirs.push([1, f], [-1, f]);
-        if (p.veteran) dirs.push([1, -f], [-1, -f]);
-      }
+      const dirsAt = (tile: number): [number, number][] => {
+        const d: [number, number][] = [[0, f]];
+        if (!isHomeSoil(p.side, rowOf(tile))) d.push([1, 0], [-1, 0]);
+        if (p.veteran) d.push([0, -f]);
+        if (asRanger) {
+          d.push([1, f], [-1, f]);
+          if (p.veteran) d.push([1, -f], [-1, -f]);
+        }
+        return d;
+      };
+      const dirs = dirsAt(p.pos!);
       const ms = lineMoves(
         s,
         a,
@@ -609,6 +654,7 @@ function soldierMoves(s: GameState, a: Analysis, p: Piece): Move[] {
           canKill: !rg0.clamped,
           riverLaw: !asRanger,
           crossingManeuver: true,
+          afterCrossing: dirsAt,
         },
         { charge, reveal: asRanger && !p.revealed },
       );
@@ -717,17 +763,16 @@ function expressFor(
   return res;
 }
 
+export const DEPLOY_ROWS = { B: 4, P: 6, S: 8 } as const;
+
 function deployMoves(s: GameState, p: Piece): Move[] {
   const moves: Move[] = [];
-  const enemy = other(p.side);
   for (let t = 0; t < COLS * ROWS; t++) {
     if (s.board[t] !== null) continue;
     const r = rowOf(t);
     const rel = p.side === 'red' ? r : ROWS - 1 - r; // 0 = own back row
-    let ok = false;
-    if (p.type === 'P') ok = !inCastle(enemy, t);
-    if (p.type === 'B') ok = rel <= 6;
-    if (p.type === 'S') ok = inCastle(p.side, t) || rel >= 7;
+    // Rule book v2: Band on the lower 4 rows, Pigeon the lower 6, Spy the lower 8 (own point of view).
+    const ok = rel < DEPLOY_ROWS[p.type as 'B' | 'P' | 'S'];
     if (ok) moves.push({ ...blankMove(p, 'deploy', t), from: null });
   }
   return moves;
@@ -780,8 +825,15 @@ export function legalMoves(s: GameState): Move[] {
     if (p.side !== s.turn || p.zone === 'dead') continue;
     out.push(...movesForPiece(s, p.id, a));
   }
-  out.push(skipMove(s));
+  // Rule book v2: no third skip in a row, unless there is nothing else to do.
+  if (out.length === 0 || skipAllowed(s)) out.push(skipMove(s));
   return out;
+}
+
+/** A side may skip at most two of its plies in a row. */
+export const MAX_SKIPS_IN_A_ROW = 2;
+export function skipAllowed(s: GameState): boolean {
+  return (s.skipStreak?.[s.turn] ?? 0) < MAX_SKIPS_IN_A_ROW;
 }
 
 export function skipMove(_s?: GameState): Move {

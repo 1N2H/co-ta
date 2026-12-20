@@ -122,7 +122,7 @@ export function useLocalController(config: GameConfig, thinkingLabel: string): C
         setPhase({ kind: 'setup', side: 'green' });
         return;
       }
-      if (botSide) next[botSide] = randomRangerCols();
+      if (botSide) next[botSide] = randomRangerCols(botSide);
       setGame(initialState({ rangers: next }));
       setPhase({ kind: 'play' });
     },

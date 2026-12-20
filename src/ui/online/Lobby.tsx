@@ -94,7 +94,7 @@ export function Lobby({ s, uid, profile, onOpen, onSignOut }: Props) {
   const sortedGames = useMemo(
     () =>
       games
-        .map((x) => ({ ...x, mine: x.g.status === 'active' && actorOf(decodeState(x.g.state)) === (x.g.players.red?.uid === uid ? 'red' : 'green') }))
+        .map((x) => ({ ...x, mine: x.g.status === 'active' && actorOf(decodeState(x.g.state), x.g.clock.takeover) === (x.g.players.red?.uid === uid ? 'red' : 'green') }))
         .sort((a, b) => Number(b.mine) - Number(a.mine)),
     [games, uid],
   );

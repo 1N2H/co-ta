@@ -26,6 +26,8 @@ export interface Piece {
   veteran: boolean;
   /** Timed stun (collateral): stunned while state.ply < stunUntil. */
   stunUntil: number;
+  /** Side whose Gun or Kite caused the timed stun (for showing who did it). */
+  stunBy?: Side;
   /** Side whose army the piece belonged to when it died. */
   diedAs?: Side;
 }
@@ -132,6 +134,8 @@ export interface GameState {
   /** Ply index of each side's last Lord/Advisor swap. */
   lastSwapPly: Record<Side, number>;
   consecutiveSkips: number;
+  /** Each side's own skips in a row (a side may not skip three plies running). Older saves lack it. */
+  skipStreak?: Record<Side, number>;
   result: GameResult | null;
   history: HistoryEntry[];
   /** Sacrifice awaiting choices; no normal moves are legal meanwhile. */

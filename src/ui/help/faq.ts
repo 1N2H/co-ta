@@ -62,8 +62,8 @@ export const FAQ: Faq[] = [
     keys: ['biet kich', 'ranger', 'phu hieu', 'insignia'],
     q: { vi: 'Biệt kích là gì?', en: 'What is a Ranger?' },
     a: {
-      vi: 'Đầu ván, mỗi bên bí mật chọn 2 Lính làm Biệt kích (chấm vàng chỉ bạn thấy). Khi lộ diện, Biệt kích đi được cả chéo và không theo Luật Sông. Ô màu vàng là ô cần lộ diện mới đi được.',
-      en: 'At the start each side secretly picks 2 Troops as Rangers (a yellow dot only you can see). Once revealed, a Ranger may move diagonally and ignores the River Law. Yellow tiles need a reveal.',
+      vi: 'Đầu ván, Đỏ bí mật chọn 2 Lính, Xanh chọn 3 Lính làm Biệt kích (chấm vàng chỉ bạn thấy). Khi lộ diện, Biệt kích đi được cả chéo và không theo Luật Sông. Ô màu vàng là ô cần lộ diện mới đi được.',
+      en: 'At the start Red secretly picks 2 Troops and Green 3 as Rangers (a yellow dot only you can see). Once revealed, a Ranger may move diagonally and ignores the River Law. Yellow tiles need a reveal.',
     },
   },
   {
@@ -116,8 +116,8 @@ export const FAQ: Faq[] = [
     keys: ['hoa', 'draw', 'bo luot', 'skip'],
     q: { vi: 'Khi nào thì hoà?', en: 'When is it a draw?' },
     a: {
-      vi: 'Được phép bỏ lượt. Nếu cả hai bên cùng bỏ lượt hai lần liên tiếp, ván hoà.',
-      en: 'Skipping a ply is allowed. If both sides skip twice in a row, the game is drawn.',
+      vi: 'Được phép bỏ lượt, nhưng không quá 2 lần liên tiếp. Nếu cả hai bên cùng bỏ lượt hai lần liên tiếp, ván hoà.',
+      en: 'Skipping a ply is allowed, but not three times in a row. If both sides skip twice in a row, the game is drawn.',
     },
   },
   {

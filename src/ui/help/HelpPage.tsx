@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import type { Lang } from '../i18n';
+import { MicTest } from './MicTest';
 import { FAQ, answer, type Faq } from './faq';
 
 const T = {
@@ -102,6 +103,7 @@ export function HelpPage({ lang, onBack, onTutorial, onRules }: { lang: Lang; on
         <h3>{t.rules}</h3>
         <button onClick={onRules}>{t.open}</button>
       </div>
+      <MicTest lang={lang} />
       <div className="card">
         <h3>{t.assistant}</h3>
         <p className="muted small">{t.assistantHint}</p>
