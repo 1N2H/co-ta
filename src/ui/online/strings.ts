@@ -1,6 +1,7 @@
 import type { Lang } from '../i18n';
 
 const vi = {
+  lang: 'vi' as Lang,
   online: 'Chơi online',
   signIn: 'Đăng nhập',
   signUp: 'Đăng ký',
@@ -78,6 +79,7 @@ const vi = {
 type OnlineStrings = typeof vi;
 
 const en: OnlineStrings = {
+  lang: 'en',
   online: 'Play online',
   signIn: 'Sign in',
   signUp: 'Sign up',

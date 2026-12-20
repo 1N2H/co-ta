@@ -13,10 +13,12 @@ type Screen =
   | { kind: 'tutorial' }
   | { kind: 'puzzle' }
   | { kind: 'online' }
+  | { kind: 'archive' }
   | { kind: 'game'; config: GameConfig; key: number };
 
 const Tutorial = lazy(() => import('./ui/tutorial/Tutorial').then((m) => ({ default: m.Tutorial })));
 const HelpPage = lazy(() => import('./ui/help/HelpPage').then((m) => ({ default: m.HelpPage })));
+const ArchivePage = lazy(() => import('./ui/ArchivePage').then((m) => ({ default: m.ArchivePage })));
 const PuzzlePage = lazy(() => import('./ui/puzzle/PuzzlePage').then((m) => ({ default: m.PuzzlePage })));
 
 /** Shared puzzle results link to https://…/?puzzle */
@@ -113,6 +115,12 @@ export default function App() {
             setScreen({ kind: 'menu' });
           }}
         />
+      </Suspense>
+    );
+  if (screen.kind === 'archive')
+    return (
+      <Suspense fallback={<div className="loading">…</div>}>
+        <ArchivePage lang={lang} iconSets={iconSets} onBack={() => setScreen({ kind: 'menu' })} />
       </Suspense>
     );
   if (screen.kind === 'tutorial' || screen.kind === 'help' || screen.kind === 'puzzle')
@@ -231,6 +239,9 @@ export default function App() {
               : 'No Kite, Spy, Band, Pigeon or Rangers — ideal for newcomers, especially xiangqi players.'}
           </p>
         )}
+        <button className="big" onClick={() => setScreen({ kind: 'archive' })}>
+          📜 {lang === 'vi' ? 'Ván đã chơi' : 'Played games'}
+        </button>
         <button className="big" onClick={() => setScreen({ kind: 'help' })}>
           ❓ {lang === 'vi' ? 'Hướng dẫn' : 'Help'}
         </button>

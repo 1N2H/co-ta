@@ -5,6 +5,7 @@ import { actorOf as protocolActorOf, decodeState, moveKey, withSecrets, type Act
 import { call, errorCode, fb } from '../../firebase/client';
 import type { Controller, CtrlPhase } from '../controller';
 import { errorText, type OnlineStrings } from './strings';
+import { clockLabel } from '../scoresheet';
 
 export function actorOf(s: GameState, takeover?: Side | null): Side {
   return protocolActorOf(s, takeover);
@@ -76,6 +77,14 @@ export function useOnlineController(gameId: string, uid: string, s: OnlineString
     phase,
     controls: (side) => side === mySide,
     actor,
+    sheet: pub
+      ? {
+          red: pub.players.red?.name ?? '—',
+          green: pub.players.green?.name ?? '—',
+          event: clockLabel(pub.clock.config, pub.rated, s.lang),
+          date: pub.createdAt,
+        }
+      : undefined,
     secretSide: mySide,
     remote: mySide && actor !== mySide && pub?.status === 'active' ? actor : null,
     remoteLabel: thinkingLabel,

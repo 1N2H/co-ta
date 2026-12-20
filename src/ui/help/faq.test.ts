@@ -13,6 +13,7 @@ describe('FAQ assistant', () => {
     ['điểm xếp hạng tính sao', 'rating'],
     ['khi nào hoà', 'draw'],
     ['làm sao cài app lên điện thoại', 'install'],
+    ['app có lưu biên bản nước đi không, in ở đâu', 'record'],
     ['can I play offline without internet', 'install'],
   ])('%s → %s', (q, id) => {
     expect(answer(q)?.id).toBe(id);

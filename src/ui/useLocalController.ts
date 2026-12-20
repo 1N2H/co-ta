@@ -18,6 +18,9 @@ import {
   type Variant,
 } from '../engine';
 import { randomRangerCols, type Controller, type CtrlPhase } from './controller';
+import { saveGame } from './archive';
+import type { Lang } from './i18n';
+import type { SheetMeta } from './scoresheet';
 import { botMove } from './botWorker';
 
 export interface GameConfig {
@@ -28,7 +31,30 @@ export interface GameConfig {
 }
 
 /** A game played on this device: two people sharing it, or one person against the computer. */
-export function useLocalController(config: GameConfig, thinkingLabel: string): Controller {
+const LEVEL_NAMES: Record<Lang, Record<BotLevel, string>> = {
+  vi: { easy: 'Dễ', normal: 'Thường', hard: 'Khó', expert: 'Cao thủ' },
+  en: { easy: 'Easy', normal: 'Normal', hard: 'Hard', expert: 'Expert' },
+};
+
+/** Names and kind of game for the score sheet of a game on this device. */
+export function localSheet(config: GameConfig, lang: Lang, date: number): SheetMeta {
+  const vi = lang === 'vi';
+  const beginner = config.variant === 'beginner' ? (vi ? ' · cho người mới' : ' · beginner') : '';
+  if (config.mode === 'pvp') {
+    return { red: vi ? 'Người chơi 1' : 'Player 1', green: vi ? 'Người chơi 2' : 'Player 2', event: (vi ? 'Hai người cùng máy' : 'Two players, one device') + beginner, date };
+  }
+  const level = LEVEL_NAMES[lang][config.level];
+  const bot = vi ? `Máy (${level})` : `Computer (${level})`;
+  const you = vi ? 'Bạn' : 'You';
+  return {
+    red: config.humanSide === 'red' ? you : bot,
+    green: config.humanSide === 'green' ? you : bot,
+    event: (vi ? `Chơi với máy · ${level}` : `Against the computer · ${level}`) + beginner,
+    date,
+  };
+}
+
+export function useLocalController(config: GameConfig, thinkingLabel: string, lang: Lang = 'vi'): Controller {
   const botSide = config.mode === 'bot' ? other(config.humanSide) : null;
   const [rangers, setRangers] = useState<Record<Side, number[]>>({ red: [], green: [] });
   const beginner = config.variant === 'beginner';
@@ -37,6 +63,13 @@ export function useLocalController(config: GameConfig, thinkingLabel: string): C
   const [game, setGame] = useState<GameState>(() => initialState({ variant: config.variant }));
   const [past, setPast] = useState<GameState[]>([]);
   const [lastExtra, setLastExtra] = useState<number | undefined>(undefined);
+  // Every game on this device is kept (as it goes) so it can be replayed and printed later.
+  const [gameId] = useState(() => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`);
+  const [startedAt] = useState(() => Date.now());
+  const sheet = localSheet(config, lang, startedAt);
+  useEffect(() => {
+    if (phase.kind === 'play') saveGame(gameId, game, sheet, config.mode === 'bot' ? config.humanSide : 'red');
+  }, [game]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Development-only hook so automated UI checks can load a position.
   useEffect(() => {
@@ -83,6 +116,7 @@ export function useLocalController(config: GameConfig, thinkingLabel: string): C
   const actor: Side = game.pending ? (game.pending.stage === 'opponent' ? other(game.pending.side) : game.pending.side) : game.turn;
 
   return {
+    sheet,
     game,
     phase,
     controls: (side) => side !== botSide,

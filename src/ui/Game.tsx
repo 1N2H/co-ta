@@ -25,6 +25,7 @@ import { PIECE_NAMES, strings, type Lang } from './i18n';
 import { randomRangerCols, type Controller } from './controller';
 import { useLocalController, type GameConfig } from './useLocalController';
 import { BoardZoom } from './BoardZoom';
+import { ScoresheetActions } from './Scoresheet';
 
 export type { GameConfig } from './useLocalController';
 
@@ -48,7 +49,7 @@ interface ViewProps {
 
 /** A local game: two players on one device, or one player against the computer. */
 export function Game({ config, lang, iconSets, onExit }: { config: GameConfig; lang: Lang; iconSets: IconSets; onExit: () => void }) {
-  const c = useLocalController(config, strings(lang).thinking);
+  const c = useLocalController(config, strings(lang).thinking, lang);
   return <GameView c={c} lang={lang} iconSets={iconSets} onExit={onExit} />;
 }
 
@@ -430,6 +431,7 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
                 </li>
               ))}
             </ol>
+            {c.sheet && game.history.length > 0 && <ScoresheetActions meta={c.sheet} history={game.history} result={game.result} lang={lang} />}
             {selected !== null && (
               <p className="hint">
                 {names[game.pieces[selected].type === 'T' && game.pieces[selected].ranger && game.pieces[selected].revealed ? 'R' : game.pieces[selected].type]}

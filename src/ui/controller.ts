@@ -1,3 +1,4 @@
+import type { SheetMeta } from './scoresheet';
 import { RANGER_COUNT, TROOP_COLS, type GameState, type Move, type PieceType, type Placement, type Side } from '../engine';
 
 export type CtrlPhase = { kind: 'setup'; side: Side } | { kind: 'wait'; text: string } | { kind: 'play' };
@@ -13,6 +14,8 @@ export interface Controller {
   controls: (side: Side) => boolean;
   /** Side whose hidden Rangers are shown on this screen. */
   secretSide: Side | null;
+  /** Names, kind of game and date for the score sheet. */
+  sheet?: SheetMeta;
   /** Who decides now, when the controller knows better than the game state (online: a side that took over a sacrifice). */
   actor?: Side;
   /** Side we are waiting on elsewhere (the computer or the remote player). */
