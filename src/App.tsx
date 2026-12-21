@@ -235,8 +235,8 @@ export default function App() {
         {variant === 'beginner' && (
           <p className="variant-hint">
             {lang === 'vi'
-              ? 'Không có Gián điệp, Quân nhạc, Bồ câu và Biệt kích; mỗi bên bớt Ngựa, Xe bên phải và Pháo bên trái — hợp cho người mới, nhất là người đã biết cờ tướng.'
-              : 'No Spy, Band, Pigeon or Rangers, and each side plays without its right Horse and Chariot and left Gun — ideal for newcomers, especially xiangqi players.'}
+              ? 'Không có Gián điệp, Quân nhạc, Bồ câu, Biệt kích và Hiến tế; mỗi bên bớt Ngựa, Xe bên phải và Pháo bên trái — hợp cho người mới, nhất là người đã biết cờ tướng.'
+              : 'No Spy, Band, Pigeon, Rangers or sacrifice, and each side plays without its right Horse and Chariot and left Gun — ideal for newcomers, especially xiangqi players.'}
           </p>
         )}
         <button className="big" onClick={() => setScreen({ kind: 'archive' })}>

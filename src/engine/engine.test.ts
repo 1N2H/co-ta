@@ -804,3 +804,46 @@ describe('author answers, round 5', () => {
   });
 });
 
+
+describe('notation, author answers round 6', () => {
+  it('a drop from the dais is written like a move: Sd8', () => {
+    const s = empty();
+    const spy = s.pieces.length;
+    s.pieces.push({ id: spy, type: 'S', side: 'red', zone: 'dais', pos: null, ranger: false, revealed: false, veteran: false, stunUntil: 0 });
+    const m = movesForPiece(s, spy).find((x) => tileName(x.to) === 'd8')!;
+    expect(applyMove(s, m).state.history.at(-1)!.san).toBe('Sd8');
+  });
+
+  it('two Troops that can reach the same tile: the file tells them apart (Tef6)', () => {
+    const s = empty();
+    const a = place(s, 'T', 'red', 'e6');
+    place(s, 'T', 'red', 'g6');
+    const m = movesForPiece(s, a).find((x) => tileName(x.to) === 'f6' && x.charge === 0)!;
+    expect(applyMove(s, m).state.history.at(-1)!.san).toBe('Tef6');
+  });
+
+  it('a Pigeon on the board and one on the dais both able to reach d5: P8d5 and P@d5', () => {
+    const s = empty();
+    const board = place(s, 'P', 'red', 'd8');
+    place(s, 'T', 'green', 'd7'); // the Pigeon flies over a piece...
+    place(s, 'T', 'red', 'c5'); // ...to land next to an ally
+    const dais = s.pieces.length;
+    s.pieces.push({ id: dais, type: 'P', side: 'red', zone: 'dais', pos: null, ranger: false, revealed: false, veteran: false, stunUntil: 0 });
+    const fly = movesForPiece(s, board).find((x) => tileName(x.to) === 'd5' && !x.express)!;
+    expect(applyMove(s, fly).state.history.at(-1)!.san).toBe('P8d5');
+    const drop = movesForPiece(s, dais).find((x) => tileName(x.to) === 'd5')!;
+    expect(applyMove(s, drop).state.history.at(-1)!.san).toBe('P@d5');
+  });
+
+  it('no sacrifice in the basic variant, even with the Kite and few pieces', () => {
+    const s = initialState({ variant: 'beginner' });
+    for (const p of s.pieces) {
+      if (p.side === 'red' && p.type === 'T' && p.pos !== null) {
+        s.board[p.pos] = null;
+        Object.assign(p, { pos: null, zone: 'dead', diedAs: 'red' });
+      }
+    }
+    expect(s.pieces.filter((p) => p.side === 'red' && p.zone === 'board').length).toBeLessThan(10);
+    expect(sacrificeEligible(s, 'red')).toBe(false);
+  });
+});

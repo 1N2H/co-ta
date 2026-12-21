@@ -57,7 +57,11 @@ Bản thử nghiệm hiện tại đã cài toàn bộ luật trong sách luật
 - **Xung phong bù lại −1 của Quân nhạc địch** (Tc7 ăn được Quân nhạc c6): xung phong cộng vào bước của Lính trước, rồi mới tính Quân nhạc: 1 + 1 − 1 = 1 bước và **không còn bị trói**. → **Đã sửa** (trước đây Lính vẫn bị trói).
 - **Bản cơ bản:** có Diều; mỗi bên bỏ Ngựa, Xe bên phải và Pháo bên trái (theo hướng nhìn của người chơi: Đỏ bỏ h1, i1, b3; Xanh bỏ b10, a10, h8); vẫn không có Gián điệp, Quân nhạc, Bồ câu, Biệt kích. → **Đã sửa.** Đã kiểm tra: không bên nào có nước hạ Chúa bắt buộc trong 2 nước đầu.
 
+## Đợt 6 (12/2026): tác giả trả lời
+
+- **Bản cơ bản không có hiến tế** (dù có Diều). → **Đã sửa.**
+- **Ký hiệu thả quân:** ghi như nước thường, ví dụ `Sd8`. Chỉ khi hai quân cùng loại cùng tới được một ô mới ghi thêm, giống cờ vua: quân trên bàn thêm cột (hoặc hàng nếu cột không phân biệt được; khi quân kia ở hậu cứ thì thêm hàng, ví dụ `P8d5`), quân thả từ hậu cứ thêm `@` (`P@d5`). → **Đã sửa** (áp dụng cho mọi quân, ví dụ hai Lính cùng tới f6: `Tef6`).
+
 ## Còn chờ xác nhận
 
-1. **Bản cơ bản có Diều nên cũng hiến tế được** (khi còn dưới 10 quân). Giữ hay tắt hiến tế ở bản cơ bản?
-2. **Ký hiệu thả quân từ hậu cứ:** sách luật chưa có; app tạm ghi `S@d8`. Anh muốn ghi thế nào?
+Hiện không còn câu nào.

@@ -101,7 +101,7 @@ function prune(s: GameState, moves: Move[]): Move[] {
   return moves.filter((m) => m.kind !== 'deploy' || keep.has(m));
 }
 
-const play = (s: GameState, m: Move) => applyMove(s, m, m.canMorph ? { morph: 'M' } : {}).state;
+const play = (s: GameState, m: Move) => applyMove(s, m, m.canMorph ? { morph: 'M', quiet: true } : { quiet: true }).state;
 
 class Timeout extends Error {}
 

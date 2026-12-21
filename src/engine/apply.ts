@@ -1,10 +1,12 @@
 import { cloneState, colOf, lastRowFor, other, rankOf, rowOf, step, tileName, wallBetween } from './board';
-import { surroundLevel } from './rules';
+import { analyze, movesForPiece, surroundLevel } from './rules';
 import type { GameState, Move, Piece, PieceType, Side } from './types';
 
 export interface ApplyOptions {
   /** Advisor morph target when the move allows it. */
   morph?: PieceType;
+  /** Skip the notation (the computer's search does not need it, and it costs time). */
+  quiet?: boolean;
 }
 
 export interface ApplyEvents {
@@ -176,7 +178,7 @@ export function applyMove(prev: GameState, m: Move, opts: ApplyOptions = {}): { 
   checkResult(s, side);
   if (!s.result && s.consecutiveSkips >= 4) s.result = { winner: null, reason: 'skips' };
 
-  s.history.push({ ply: s.ply, side, move: m, morph: opts.morph, san: notate(prev, m, opts, ev) });
+  s.history.push({ ply: s.ply, side, move: m, morph: opts.morph, san: opts.quiet ? '' : notate(prev, m, opts, ev) });
   s.ply++;
   s.turn = other(side);
   return { state: s, events: ev };
@@ -207,6 +209,29 @@ export function letterOf(p: Piece): string {
   return p.type;
 }
 
+/**
+ * Which piece moved, when another piece of the same kind could have gone to the same tile
+ * (author, like chess): a piece on the board adds its file, or its rank when the file does
+ * not tell them apart (and its rank when the other one would come from the dais, e.g. P8d5);
+ * a piece coming from the dais is written with @ (P@d5). Otherwise nothing is added (Sd8).
+ */
+function disambiguate(prev: GameState, m: Move, p: Piece): string {
+  const letter = letterOf(p);
+  const rivals = prev.pieces.filter((q) => q.id !== p.id && q.side === p.side && (q.zone === 'board' || q.zone === 'dais') && letterOf(q) === letter);
+  if (rivals.length === 0) return '';
+  const a = analyze(prev);
+  const reaching = rivals.filter((q) => movesForPiece(prev, q.id, a).some((x) => x.to === m.to && x.kind !== 'swap'));
+  if (reaching.length === 0) return '';
+  if (p.zone === 'dais' || p.pos === null) return reaching.some((q) => q.zone === 'board') ? '@' : '';
+  const onBoard = reaching.filter((q) => q.pos !== null);
+  const file = 'abcdefghi'[colOf(p.pos)];
+  const rank = String(rowOf(p.pos) + 1);
+  if (onBoard.length === 0) return rank;
+  if (!onBoard.some((q) => colOf(q.pos!) === colOf(p.pos!))) return file;
+  if (!onBoard.some((q) => rowOf(q.pos!) === rowOf(p.pos!))) return rank;
+  return file + rank;
+}
+
 function notate(prev: GameState, m: Move, opts: ApplyOptions, ev: ApplyEvents): string {
   if (m.kind === 'skip') return '—';
   const p = prev.pieces[m.piece];
@@ -216,19 +241,19 @@ function notate(prev: GameState, m: Move, opts: ApplyOptions, ev: ApplyEvents): 
   const x = (n: number) => '×'.repeat(n);
   const extraKills = ev.killed.length + ev.captured.length;
   let san = '';
-  if (m.kind === 'deploy') san = `${p.type}@${tileName(m.to)}`;
+  if (m.kind === 'deploy') san = `${p.type}${disambiguate(prev, m, p)}${tileName(m.to)}`;
   else if (m.kind === 'swap') {
     const q = prev.pieces[m.swapWith!];
     san = `${p.type}${tileName(q.pos!)}=${q.type}${tileName(p.pos!)}`;
   } else if (m.kind === 'pigeon') {
-    san = `P${tileName(m.to)}`;
+    san = `P${disambiguate(prev, m, p)}${tileName(m.to)}`;
     if (m.express) {
       const q = prev.pieces[m.express.piece];
       san += `⇋${letterOf(q)}${x(extraKills)}${tileName(m.express.to)}`;
     }
   } else {
     const letter = m.reveal ? 'T>R' : letterOf(p);
-    san = `${vet}${letter}${charge}${x(extraKills)}${tileName(m.to)}`;
+    san = `${vet}${letter}${disambiguate(prev, m, p)}${charge}${x(extraKills)}${tileName(m.to)}`;
     if (m.canMorph && opts.morph) san += `>${opts.morph}`;
   }
   for (const id of ev.captured) {

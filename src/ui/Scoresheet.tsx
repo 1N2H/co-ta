@@ -5,8 +5,8 @@ import { strings, type Lang } from './i18n';
 import { resultText, sheetFileName, sheetRows, sheetText, type SheetMeta } from './scoresheet';
 
 const S = {
-  vi: { copy: '📋 Sao chép', copied: '✓ Đã chép', download: '⬇ Tải về', print: '🖨 In biên bản', sign: 'Chữ ký', date: 'Ngày', event: 'Hình thức', result: 'Kết quả', note: 'Ký hiệu theo sách luật Cờ Ta. Ví dụ: T—b5 (xung phong), ×(ăn), [ô] bắt sống, {ô} hạ bằng vây, ⇋ chuyển quân, W hạ Chúa; @ là thả quân từ hậu cứ (ví dụ S@d8).' },
-  en: { copy: '📋 Copy', copied: '✓ Copied', download: '⬇ Download', print: '🖨 Print sheet', sign: 'Signature', date: 'Date', event: 'Event', result: 'Result', note: 'Notation as in the Cờ Ta rule book, e.g. T—b5 (charge), × kill, [tile] capture, {tile} destroyed by surround, ⇋ express, W Lord killed; @ marks a piece deployed from the dais (e.g. S@d8).' },
+  vi: { copy: '📋 Sao chép', copied: '✓ Đã chép', download: '⬇ Tải về', print: '🖨 In biên bản', sign: 'Chữ ký', date: 'Ngày', event: 'Hình thức', result: 'Kết quả', note: 'Ký hiệu theo sách luật Cờ Ta. Ví dụ: T—b5 (xung phong), ×(ăn), [ô] bắt sống, {ô} hạ bằng vây, ⇋ chuyển quân, W hạ Chúa. Thả quân từ hậu cứ ghi như nước thường (Sd8); khi hai quân cùng loại cùng tới được một ô thì ghi thêm hàng/cột của quân trên bàn (P8d5), hoặc @ cho quân thả từ hậu cứ (P@d5).' },
+  en: { copy: '📋 Copy', copied: '✓ Copied', download: '⬇ Download', print: '🖨 Print sheet', sign: 'Signature', date: 'Date', event: 'Event', result: 'Result', note: 'Notation as in the Cờ Ta rule book, e.g. T—b5 (charge), × kill, [tile] capture, {tile} destroyed by surround, ⇋ express, W Lord killed. A drop from the dais is written like a move (Sd8); when two pieces of the same kind could reach the tile, add the file/rank of the one on the board (P8d5), or @ for the one from the dais (P@d5).' },
 };
 
 interface Props {

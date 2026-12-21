@@ -26,6 +26,8 @@ export const SACRIFICE_MAX_ALIVE = 10;
 
 export function sacrificeEligible(s: GameState, side: Side): boolean {
   if (s.result || s.pending || s.turn !== side) return false;
+  // The basic (beginner) variant has a Kite but no sacrifice (author).
+  if (s.variant === 'beginner') return false;
   const mine = s.pieces.filter((p) => p.side === side && alive(p));
   return mine.some((p) => p.type === 'K' || p.type === 'P') && mine.length < SACRIFICE_MAX_ALIVE;
 }
