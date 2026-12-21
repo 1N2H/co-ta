@@ -183,13 +183,15 @@ export function Board({ state, analysis, sets, flipped, selectedTile, targets, l
         const [x, y] = xy(f.tile);
         // Captured pieces stay on the board (now the enemy's): just ring them. Dead ones: faded ghost with a red cross.
         return f.captured ? (
-          <circle key={`f${f.tile}`} cx={x} cy={y} r={0.46} fill="none" stroke="#ff3b30" strokeWidth={0.06} strokeDasharray="0.12 0.08" className="mark fallen" />
+          <circle key={`f${f.tile}-${state.history.length}`} cx={x} cy={y} r={0.46} fill="none" stroke="#ff3b30" strokeWidth={0.06} strokeDasharray="0.12 0.08" className="mark fallen fall-ring" />
         ) : (
-          <g key={`f${f.tile}`} transform={`translate(${x} ${y})`} className="mark fallen">
-            <g opacity={0.4}>
+          // Keyed by the move so the effect replays each time: the piece stays while the mover
+          // slides in, then dies (author: only after the moving piece has settled).
+          <g key={`f${f.tile}-${state.history.length}`} transform={`translate(${x} ${y})`} className="mark fallen">
+            <g className="fall-body">
               <PieceSvg look={f.look} set={sets[f.look.side]} />
             </g>
-            <path d="M -0.26 -0.26 L 0.26 0.26 M 0.26 -0.26 L -0.26 0.26" stroke="#ff3b30" strokeWidth={0.09} strokeLinecap="round" />
+            <path className="fall-x" d="M -0.26 -0.26 L 0.26 0.26 M 0.26 -0.26 L -0.26 0.26" stroke="#ff3b30" strokeWidth={0.09} strokeLinecap="round" />
           </g>
         );
       })}

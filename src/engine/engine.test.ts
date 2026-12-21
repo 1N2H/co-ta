@@ -571,18 +571,30 @@ describe('replay', () => {
 });
 
 describe('beginner variant', () => {
-  it('has no Spy, Band, Pigeon, Kite or Rangers, and no sacrifice', () => {
-    const s = initialState({ variant: 'beginner', rangers: { red: [0, 2], green: [0, 2] } });
+  it('basic layout (author): Kite in, no Spy/Band/Pigeon/Rangers, right Horse and Chariot and left Gun out', () => {
+    const s = initialState({ variant: 'beginner', rangers: { red: [0, 2], green: [0, 2, 4] } });
     expect(s.variant).toBe('beginner');
-    expect(s.pieces.some((p) => ['S', 'B', 'P', 'K'].includes(p.type))).toBe(false);
+    expect(s.pieces.some((p) => ['S', 'B', 'P'].includes(p.type))).toBe(false);
     expect(s.pieces.some((p) => p.ranger)).toBe(false);
     expect(s.pieces.every((p, i) => p.id === i && (p.pos === null || s.board[p.pos] === i))).toBe(true);
-    expect(s.pieces.filter((p) => p.side === 'red')).toHaveLength(18);
-    // A Troop guards the Kite's square, so the back row is not open to a Gun.
-    expect(s.pieces[s.board[parseTile('c1')]!].type).toBe('T');
-    expect(s.pieces[s.board[parseTile('g10')]!].type).toBe('T');
-    expect(legalMoves(s).length).toBeGreaterThan(15);
+    expect(s.pieces.filter((p) => p.side === 'red')).toHaveLength(15);
+    const at = (t: string) => (s.board[parseTile(t)] === null ? null : s.pieces[s.board[parseTile(t)]!].type);
+    expect([at('c1'), at('g10')]).toEqual(['K', 'K']);
+    // Red's right (h1, i1) and Green's right (b10, a10) are empty; the left Guns (b3, h8) are gone.
+    expect([at('h1'), at('i1'), at('b3'), at('h3')]).toEqual([null, null, null, 'G']);
+    expect([at('b10'), at('a10'), at('h8'), at('b8')]).toEqual([null, null, null, 'G']);
     expect(sacrificeEligible(s, 'red')).toBe(false);
+  });
+
+  it('basic layout: no forced Lord kill by the second Red move', () => {
+    const s = initialState({ variant: 'beginner' });
+    const killsLord = (st: GameState) => legalMoves(st).some((m) => m.kills.some((t) => st.board[t] !== null && st.pieces[st.board[t]!].type === 'L'));
+    for (const m1 of legalMoves(s)) {
+      const s1 = applyMove(s, m1).state;
+      expect(killsLord(s1)).toBe(false);
+      const replies = legalMoves(s1).map((m2) => applyMove(s1, m2).state);
+      expect(replies.every((s2) => killsLord(s2))).toBe(false);
+    }
   });
 
   it('replays beginner games', () => {
@@ -707,12 +719,6 @@ describe('author feedback, round 4', () => {
     expect(dests(s, tr, (m) => m.charge === 3)).toEqual(expect.arrayContaining(['c6', 'd7', 'f7', 'g6']));
   });
 
-  it('the Gun still continues straight up after crossing', () => {
-    const s = empty();
-    const g = place(s, 'G', 'red', 'e5');
-    // e5 -> d6/f6 costs 2 (River Law), one step left: straight up only.
-    expect(dests(s, g).filter((t) => t.endsWith('6') || t.endsWith('7'))).toEqual(['d6', 'd7', 'f6', 'f7']);
-  });
 
   it('tiles option: the opponent may not pick a tile in its own castle', () => {
     const { s, kite, spy } = sacrificePositionR4();
@@ -771,4 +777,30 @@ function sacrificePositionR4() {
   q.diedAs = 'red';
   return { s, kite, spy };
 }
+
+describe('author answers, round 5', () => {
+  it('a charge makes up for an enemy Band: Tc7 may take the Band on c6', () => {
+    const s = empty('green');
+    const tr = place(s, 'T', 'green', 'c7');
+    place(s, 'B', 'red', 'c6');
+    const ms = movesForPiece(s, tr);
+    expect(ms.some((m) => m.charge === 0 && m.kills.length > 0)).toBe(false); // discouraged: tied
+    const take = ms.find((m) => tileName(m.to) === 'c6' && m.kills.length > 0)!;
+    expect(take.charge).toBe(1);
+  });
+
+  it('with an allied Band a charged Troop gets {1-3}', () => {
+    const s = empty();
+    const tr = place(s, 'T', 'red', 'e2');
+    place(s, 'B', 'red', 'd2');
+    expect(dests(s, tr, (m) => m.charge === 1)).toEqual(['e5']);
+  });
+
+  it('the Gun may also turn after the river crossing', () => {
+    const s = empty();
+    const g = place(s, 'G', 'red', 'e5');
+    // e5 -> d6/f6 (2 steps, River Law), then one more: up, or to either side.
+    expect(dests(s, g).filter((t) => t.endsWith('6') || t.endsWith('7'))).toEqual(['c6', 'd6', 'd7', 'e6', 'f6', 'f7', 'g6']);
+  });
+});
 

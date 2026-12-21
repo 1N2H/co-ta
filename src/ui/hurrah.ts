@@ -9,7 +9,8 @@
  * -99 dBFS, so it fails and the charge is spent (author's ruling). The player is
  * warned before starting and may still cancel then.
  */
-export const HURRAH_THRESHOLD_DBFS = -1;
+// Was -1 dBFS; the author's phone (Xiaomi Note 14 Pro) peaks at -2.5 dBFS on a full shout, so -3.
+export const HURRAH_THRESHOLD_DBFS = -3;
 export const NO_MIC_DBFS = -99;
 /** Time allowed for one shout, and for three shouts (author: 7 seconds). */
 export const SINGLE_MS = 3500;

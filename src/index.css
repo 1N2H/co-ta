@@ -430,3 +430,23 @@ label.inline { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 8
 .archive-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .archive-main .dot-side { display: inline-block; }
 .archive-btns { display: flex; gap: 6px; }
+
+/* A piece lost on the last move: it waits for the mover to arrive (0.28 s slide), then dies. */
+.board .fall-body, .board .fall-x, .board .fall-ring { transform-box: fill-box; transform-origin: center; }
+.board .fall-body { animation: fall-body 1s ease forwards; }
+.board .fall-x { animation: fall-x 1s ease forwards; }
+.board .fall-ring { animation: fall-x 1s ease forwards; }
+@keyframes fall-body {
+  0%, 32% { opacity: 1; transform: scale(1) rotate(0); }
+  60% { opacity: 0.7; transform: scale(1.12) rotate(-10deg); }
+  100% { opacity: 0.35; transform: scale(0.88) rotate(0); }
+}
+@keyframes fall-x {
+  0%, 38% { opacity: 0; transform: scale(0.3); }
+  65% { opacity: 1; transform: scale(1.25); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .board .fall-body { animation: none; opacity: 0.35; }
+  .board .fall-x, .board .fall-ring { animation: none; }
+}

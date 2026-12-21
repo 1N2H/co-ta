@@ -249,7 +249,7 @@ interface LineOpts {
    * from the landing tile, so they may take any direction the piece has there
    * (e.g. sideways on enemy soil), then go straight.
    */
-  afterCrossing?: (landing: number) => [number, number][];
+  afterCrossing?: (landing: number, dr: number) => [number, number][];
 }
 
 interface LineResult {
@@ -296,7 +296,7 @@ function walkLine(s: GameState, a: Analysis, p: Piece, dc: number, dr: number, o
       }
       if (nsteps >= o.min) out.push({ to: t, path: [...path, t], kill: false });
       if (finalOnly) continue;
-      const next: [number, number][] = maneuver && o.afterCrossing ? o.afterCrossing(t) : [[dc, dr]];
+      const next: [number, number][] = maneuver && o.afterCrossing ? o.afterCrossing(t, dr) : [[dc, dr]];
       for (const [nc, nr] of next) rec(t, nsteps, budget - cost, [...path, t], nc, nr);
     }
   };
@@ -514,6 +514,12 @@ function gunMoves(s: GameState, a: Analysis, p: Piece): Move[] {
     canKill: false,
     riverLaw: true,
     crossingManeuver: true,
+    // After the diagonal crossing the Gun moves like normal again: on, or to either side (author).
+    afterCrossing: (_t, dr) => [
+      [0, dr],
+      [1, 0],
+      [-1, 0],
+    ],
   });
   // Firing range is always {2-9}; a Band only adds diagonal firing (author-confirmed).
   const fire = { min: 2, max: 9 };
@@ -627,11 +633,12 @@ function soldierMoves(s: GameState, a: Analysis, p: Piece): Move[] {
   if (s.charges[p.side] >= 1) chargeOpts.push(1);
   if (s.charges[p.side] >= 3) chargeOpts.push(3);
   const revealOpts = p.ranger && !p.revealed ? [false, true] : [p.ranger && p.revealed];
-  const rg0 = applyBonus(1, 1, a.bandBonus[p.id]);
-
   for (const asRanger of revealOpts) {
     for (const charge of chargeOpts) {
-      const max = rg0.max + (charge === 1 ? 1 : charge === 3 ? 2 : 0);
+      // The charge adds to the Troop's own {1-1} before the Bands count (author: a charge makes
+      // up for an enemy Band's -1, so the Troop is no longer tied; with an allied Band it is {1-3}).
+      const rg = applyBonus(1, 1 + (charge === 1 ? 1 : charge === 3 ? 2 : 0), a.bandBonus[p.id]);
+      const max = rg.max;
       const dirsAt = (tile: number): [number, number][] => {
         const d: [number, number][] = [[0, f]];
         if (!isHomeSoil(p.side, rowOf(tile))) d.push([1, 0], [-1, 0]);
@@ -651,7 +658,7 @@ function soldierMoves(s: GameState, a: Analysis, p: Piece): Move[] {
         {
           min: 1,
           max,
-          canKill: !rg0.clamped,
+          canKill: !rg.clamped,
           riverLaw: !asRanger,
           crossingManeuver: true,
           afterCrossing: dirsAt,

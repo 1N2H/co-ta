@@ -89,15 +89,17 @@ export interface SetupOptions {
   variant?: Variant;
 }
 
-/** Pieces left out of the beginner variant. */
-export const BEGINNER_OMITS: PieceType[] = ['S', 'B', 'P', 'K'];
+/** Pieces left out of the beginner variant (the dais pieces). */
+export const BEGINNER_OMITS: PieceType[] = ['S', 'B', 'P'];
 
 /**
- * In the beginner variant a Troop stands where the Kite would: with c1/g10
- * empty, a Gun on the back row could fire straight through the Advisor at the
- * Lord in the first few moves.
+ * Beginner ("basic") variant, as the author set it: the Kite stays, and each side
+ * plays without the Horse and Chariot on its right and the Gun on its left (as
+ * the player sees the board), so Red loses h1, i1, b3 and Green b10, a10, h8.
+ * Columns are given for Red; Green's are mirrored.
  */
-const BEGINNER_REPLACE: Partial<Record<PieceType, PieceType>> = { K: 'T' };
+const BEGINNER_EMPTY_BACK = [7, 8];
+const BEGINNER_EMPTY_GUN = 1;
 
 export function initialState(opts: SetupOptions = {}): GameState {
   const pieces: Piece[] = [];
@@ -106,7 +108,6 @@ export function initialState(opts: SetupOptions = {}): GameState {
   const rangers = beginner ? { red: [], green: [] } : (opts.rangers ?? { red: [3, 5], green: [2, 4, 6] });
 
   const add = (type: PieceType, side: Side, pos: number | null, ranger = false) => {
-    if (beginner && pos !== null && BEGINNER_REPLACE[type]) type = BEGINNER_REPLACE[type]!;
     if (beginner && BEGINNER_OMITS.includes(type)) return;
     const p: Piece = {
       id: pieces.length,
@@ -128,8 +129,12 @@ export function initialState(opts: SetupOptions = {}): GameState {
     const back = side === 'red' ? 0 : 9;
     const gunRow = side === 'red' ? 2 : 7;
     const troopRow = side === 'red' ? 3 : 6;
-    RED_BACK.forEach((type, c) => add(type, side, idx(mirror(c), back)));
-    GUN_COLS.forEach((c) => add('G', side, idx(c, gunRow)));
+    RED_BACK.forEach((type, c) => {
+      if (!(beginner && BEGINNER_EMPTY_BACK.includes(c))) add(type, side, idx(mirror(c), back));
+    });
+    GUN_COLS.forEach((c) => {
+      if (!(beginner && c === mirror(BEGINNER_EMPTY_GUN))) add('G', side, idx(c, gunRow));
+    });
     TROOP_COLS.forEach((c) => add('T', side, idx(c, troopRow), rangers[side].includes(c)));
     (['S', 'B', 'P'] as PieceType[]).forEach((type) => add(type, side, null));
   }

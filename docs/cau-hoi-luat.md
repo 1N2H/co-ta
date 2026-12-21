@@ -45,12 +45,19 @@ Bản thử nghiệm hiện tại đã cài toàn bộ luật trong sách luật
 - **Xung phong ăn Diều (Tb5 × d6):** sau khi qua sông, bước còn lại "đi như bình thường" ở đất địch, nên được rẽ ngang. → **Đã sửa** (cho Lính và Biệt kích).
 - **Video "Pháo tự biến mất":** không phải lỗi máy. Khi Thống chế rời d10, Pháo đỏ ở c10 (sát biên) bị vây cách 2 ô bởi Xe a10, Chúa e10 và Pháo c8 nên bị hạ (biên bản ghi M×f8{c10}). App giờ đánh dấu ✕ đỏ ở chỗ quân bị hạ/bắt trong nước vừa đi để dễ thấy.
 
+## Đợt 5 (12/2026): tác giả trả lời
+
+- **Vây do rời đi** (video Pháo c10): **có tính**, Chúa được tham gia vây. Hiệu ứng chết của quân bị vây phải hiện **sau khi** quân vừa đi đã đứng yên ở chỗ mới. → **Đã làm:** quân bị hạ đứng yên trong lúc quân kia trượt tới, rồi mới mờ đi kèm dấu ✕ đỏ.
+- **Gián điệp ở đất địch** bị Quân nhạc địch −1. → OK, giữ như app.
+- **Lính được cổ vũ mà xung phong** thành **{1-3}**. → Đúng như app.
+- **Chọn ô hiến tế:** không được chọn ô trong thành của **bên không hiến tế** (bên đang chọn ô). → Đúng như app.
+- **Sách luật v2, Quân nhạc:** câu "rows 1 to 7" là sót; dùng 4 hàng. → Đúng như app.
+- **Pháo cũng được rẽ sau khi qua sông** (đi chéo qua sông, bước còn lại đi thẳng lên hoặc sang ngang). → **Đã sửa.**
+- **HURRAH:** máy Xiaomi Note 14 Pro hô hết cỡ đạt −2.5 dBFS. → Ngưỡng đổi từ −1 xuống **−3 dBFS**.
+- **Xung phong bù lại −1 của Quân nhạc địch** (Tc7 ăn được Quân nhạc c6): xung phong cộng vào bước của Lính trước, rồi mới tính Quân nhạc: 1 + 1 − 1 = 1 bước và **không còn bị trói**. → **Đã sửa** (trước đây Lính vẫn bị trói).
+- **Bản cơ bản:** có Diều; mỗi bên bỏ Ngựa, Xe bên phải và Pháo bên trái (theo hướng nhìn của người chơi: Đỏ bỏ h1, i1, b3; Xanh bỏ b10, a10, h8); vẫn không có Gián điệp, Quân nhạc, Bồ câu, Biệt kích. → **Đã sửa.** Đã kiểm tra: không bên nào có nước hạ Chúa bắt buộc trong 2 nước đầu.
+
 ## Còn chờ xác nhận
 
-1. **Vây do rời đi:** ở video trên, vòng vây hình thành khi Thống chế **rời** d10 (mở đường nhìn). Như vậy có tính không? Và **Chúa** có được tham gia vây không?
-2. **Gián điệp ở đất địch** giờ bị Quân nhạc địch −1 (theo câu trả lời "có, & có luôn"). Ngược với lần báo lỗi trước (Gián điệp e8 cạnh Quân nhạc e9 phải đi đủ {2-3}). Anh xác nhận lại giúp.
-3. **Xung phong {1-2}:** app đang hiểu là +1 bước tối đa (với Lính thường là {1-2}). Lính đang được Quân nhạc cổ vũ ({1-2}) mà xung phong thì thành {1-3} (app hiện tại) hay vẫn {1-2}?
-4. **"Not in the opponent's castle"** khi chọn ô hiến tế: app hiểu là thành của **bên chọn ô** (để không thả quân địch vào thành mình rồi vây ngay). Đúng không?
-5. **Sách luật v2, Quân nhạc:** câu "For Red, they're rows 1 to 7; for Green, 4 to 10" còn sót từ bản cũ; app dùng hàng 1–4 (Đỏ) và 7–10 (Xanh).
-6. **Rẽ sau khi qua sông** chỉ áp dụng cho Lính/Biệt kích; Pháo vẫn đi thẳng lên. Đúng không?
-7. **HURRAH trên điện thoại:** máy của tác giả không đạt −1 dBFS. Nhờ vào Hướng dẫn → Thử micro, hô hết cỡ, gửi lại con số "To nhất" (và tên máy) để chọn ngưỡng phù hợp.
+1. **Bản cơ bản có Diều nên cũng hiến tế được** (khi còn dưới 10 quân). Giữ hay tắt hiến tế ở bản cơ bản?
+2. **Ký hiệu thả quân từ hậu cứ:** sách luật chưa có; app tạm ghi `S@d8`. Anh muốn ghi thế nào?
