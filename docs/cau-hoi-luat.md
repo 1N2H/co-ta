@@ -76,6 +76,8 @@ Bản thử nghiệm hiện tại đã cài toàn bộ luật trong sách luật
 - **Quân đang bị choáng vẫn được tính là quân vây.** → Đúng như app.
 - **Bảng kết quả cuối ván** không được che bàn cờ và phải chờ một chút. → **Đã sửa:** hiện sau nước cuối 1,5 giây, nằm ở cột phải (điện thoại cầm dọc: dải ở đáy màn hình), không làm tối bàn cờ.
 
+- **Nhìn thấy Biệt kích Đỏ dù nó mới đi thường (i4→i5):** lỗi của app. Máy lật Biệt kích ngay cả khi Lính thường cũng đi được nước đó. → **Đã sửa:** nước nào Lính thường đi được thì không bao giờ lật Biệt kích; máy chỉ lật khi nước đi cần đến.
+
 ## Còn chờ xác nhận
 
 Hiện không còn câu hỏi nào về luật.

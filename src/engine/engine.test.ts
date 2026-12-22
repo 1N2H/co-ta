@@ -15,6 +15,7 @@ import {
   tileChoices,
   completeSacrifice,
   initialState,
+  evaluate,
   legalMoves,
   lordThreats,
   movesForPiece,
@@ -884,6 +885,31 @@ describe('Spy powers only on enemy soil (author, round 7)', () => {
 });
 
 describe('hidden Rangers stay hidden', () => {
+  it('a move that any Troop could make never uncovers a Ranger (author: Ri4-i5)', () => {
+    let s = initialState({ rangers: { red: [8, 4], green: [0, 2, 4] } });
+    const ranger = s.board[parseTile('i4')]!;
+    const to = (t: string) => movesForPiece(s, ranger).filter((m) => m.to === parseTile(t));
+    expect(to('i5').map((m) => m.reveal)).toEqual([false]);
+    expect(to('h5').some((m) => m.reveal && m.charge === 0)).toBe(true); // only a Ranger goes diagonally at home
+    // The same in whole games, for every hidden Ranger.
+    let seed = 5;
+    for (let i = 0; i < 400; i++) {
+      if (s.result) s = initialState({ rangers: { red: [0, 6], green: [2, 4, 8] } });
+      const ms = legalMoves(s);
+      for (const m of ms.filter((x) => x.reveal))
+        expect(ms.some((q) => !q.reveal && q.piece === m.piece && q.to === m.to && q.charge <= m.charge && q.kills.join() === m.kills.join())).toBe(false);
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+      s = applyMove(s, ms[seed % ms.length]).state;
+    }
+  });
+
+  it('the evaluation gives no reward for uncovering a Ranger', () => {
+    const s = initialState({ rangers: { red: [8, 4], green: [0, 2, 4] } });
+    const shown = structuredClone(s);
+    shown.pieces[shown.board[parseTile('i4')]!].revealed = true;
+    expect(evaluate(s, 'red')).toBeGreaterThan(evaluate(shown, 'red'));
+  });
+
   it('the notation does not give away that the Troop next door is a Ranger', () => {
     const s = empty();
     const t = place(s, 'T', 'red', 'f3');

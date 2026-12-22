@@ -695,9 +695,11 @@ function soldierMoves(s: GameState, a: Analysis, p: Piece): Move[] {
   const key = (m: Move) => `${m.to}:${m.reveal}:${m.kills.length}`;
   const c0 = new Set(out.filter((m) => m.charge === 0).map(key));
   const c1 = new Set(out.filter((m) => m.charge === 1).map(key));
-  return dedupeByDest(
-    out.filter((m) => m.charge === 0 || (!c0.has(key(m)) && (m.charge === 1 || !c1.has(key(m))))),
-  );
+  const kept = out.filter((m) => m.charge === 0 || (!c0.has(key(m)) && (m.charge === 1 || !c1.has(key(m)))));
+  // A hidden Ranger is only uncovered for a move that an ordinary Troop could not make as cheaply
+  // (author: seeing it after a plain step forward is a bug).
+  const plain = kept.filter((m) => !m.reveal);
+  return dedupeByDest(kept.filter((m) => !m.reveal || !plain.some((q) => q.to === m.to && q.charge <= m.charge && q.kills.join() === m.kills.join())));
 }
 
 function pigeonMoves(s: GameState, a: Analysis, p: Piece): Move[] {

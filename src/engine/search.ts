@@ -56,6 +56,9 @@ export const DEFAULT_WEIGHTS: Weights = {
   charge: 0.25,
 };
 
+/** A Ranger the enemy does not know about is worth more than an uncovered one: no revealing without a reason. */
+const HIDDEN_RANGER = 1.75;
+
 /** Static evaluation from `side`'s point of view. */
 export function evaluate(s: GameState, side: Side, a: Analysis = analyze(s, false), w: Weights = DEFAULT_WEIGHTS): number {
   if (s.result) return s.result.winner === null ? 0 : s.result.winner === side ? WIN : -WIN;
@@ -71,7 +74,7 @@ export function evaluate(s: GameState, side: Side, a: Analysis = analyze(s, fals
       if (p.type === 'T') {
         // Soldiers grow stronger as they advance; crossing the river matters most.
         const progress = p.side === 'red' ? r : 9 - r;
-        v += progress * w.advance + (isHomeSoil(p.side, r) ? 0 : w.crossed) + (p.veteran ? w.veteran : 0) + (p.ranger && p.revealed ? w.ranger : 0);
+        v += progress * w.advance + (isHomeSoil(p.side, r) ? 0 : w.crossed) + (p.veteran ? w.veteran : 0) + (p.ranger ? (p.revealed ? w.ranger : w.ranger * HIDDEN_RANGER) : 0);
       }
       if (a.stunned[p.id]) v *= w.stunned;
       // Pressure on the enemy Lord.
