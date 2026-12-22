@@ -1,4 +1,5 @@
 import { chooseBotMove, type BotLevel, type GameState, type Move } from '../engine';
+import { learnedWeights } from './aiProfile';
 
 interface Request {
   state: GameState;
@@ -11,7 +12,7 @@ let seq = 0;
 const waiting = new Map<number, Request>();
 
 /** Without a worker the page itself thinks (it freezes for a moment, but the game goes on). */
-const thinkHere = (r: Request) => setTimeout(() => r.resolve(chooseBotMove(r.state, r.level)), 0);
+const thinkHere = (r: Request) => setTimeout(() => r.resolve(chooseBotMove(r.state, r.level, learnedWeights())), 0);
 
 /** The worker could not start or crashed: answer what it still owed, and do without it. */
 function giveUp() {
@@ -46,6 +47,6 @@ export function botMove(state: GameState, level: BotLevel): Promise<Move> {
     if (!w) return void thinkHere(r);
     const id = ++seq;
     waiting.set(id, r);
-    w.postMessage({ id, state, level });
+    w.postMessage({ id, state, level, weights: learnedWeights() });
   });
 }

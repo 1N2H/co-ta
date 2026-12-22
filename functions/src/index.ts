@@ -22,6 +22,7 @@ import { CHALLENGE_MULTIPLIER, dayKey } from '../../src/online/community';
 import { db, games, guard, idOf, info, loadGame, privRef, profile, queue, saveGame, secretRef, uidOf, usernames, users } from './common';
 
 export * from './community';
+export * from './ai';
 
 // ---------------------------------------------------------------------------
 // Accounts

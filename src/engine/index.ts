@@ -5,6 +5,7 @@ export { applyMove, forfeitCharges, resign, letterOf } from './apply';
 export type { ApplyEvents, ApplyOptions } from './apply';
 export { botAnswerSacrifice, chooseBotMove } from './ai';
 export type { BotLevel } from './ai';
+export type { Weights } from './search';
 export {
   bestLives,
   cheapestResurrection,
@@ -28,4 +29,4 @@ export {
   vacantTiles,
 } from './sacrifice';
 export { rangersOf, replayEntry, replayStates } from './replay';
-export { LEVELS, PIECE_VALUE, evaluate, fairView, scoreMoves, search } from './search';
+export { DEFAULT_WEIGHTS, LEVELS, PIECE_VALUE, evaluate, fairView, scoreMoves, search } from './search';

@@ -4,6 +4,7 @@ import './index.css'
 import App from './App.tsx'
 import { startAnalytics } from './firebase/analytics'
 import { startPwa } from './pwa'
+import { refreshAi } from './ui/aiProfile'
 import { UpdateToast } from './ui/Pwa'
 import { ErrorBoundary } from './ui/ErrorBoundary'
 
@@ -17,4 +18,5 @@ createRoot(document.getElementById('root')!).render(
 )
 
 void startAnalytics()
+setTimeout(() => void refreshAi(), 3000) // after the page is up
 startPwa()

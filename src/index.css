@@ -377,18 +377,32 @@ label.inline { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 8
   .tutorial-body > .lesson, .replay-body > .side-col { max-height: calc(100dvh - 70px); overflow-y: auto; }
 }
 /*
- * Any landscape screen (author's layout): the board as tall as the window in the middle,
- * the two daises share the width that is left (one each side), and the charges panel
- * takes the height left under the dais.
+ * Any landscape screen (author's layout): the board as tall as the window in the middle; both
+ * daises on the left, each next to its own side of the board; charges, buttons and moves on
+ * the right. The right column's box is dissolved so that its dais can move to the left.
  */
 @media (orientation: landscape) and (min-width: 640px) {
-  .game-body { grid-template-columns: minmax(130px, 1fr) fit-content(calc(100vw - 300px)) minmax(130px, 1fr); }
-  .game-body > .board-wrap { grid-column: 2; grid-row: 1; order: 0; }
-  .game-body > .side-col { grid-row: 1; flex-direction: column; flex-wrap: nowrap; }
-  .game-body > .side-col:not(.right) { grid-column: 1; }
-  .game-body > .side-col.right { grid-column: 3; max-height: calc(100dvh - 70px); overflow-y: auto; }
-  .game-body > .side-col .dais { min-width: 0; flex: none; }
+  .game-body:not(.replay-body) { grid-template-columns: minmax(130px, 1fr) fit-content(calc(100vw - 300px)) minmax(130px, 1fr); grid-template-rows: auto 1fr; }
+  .game-body:not(.replay-body) > .board-wrap { grid-column: 2; grid-row: 1 / -1; order: 0; }
+  .game-body > .side-col:not(.right) { grid-column: 1; grid-row: 1; }
+  .game-body:not(.replay-body) > .side-col.right { display: contents; }
+  .game-body:not(.replay-body) > .side-col.right > .dais { grid-column: 1; grid-row: 2; align-self: end; position: sticky; bottom: 12px; } /* stays in view when the right side is long */
+  .game-body:not(.replay-body) > .side-col.right > .panel { grid-column: 3; grid-row: 1 / -1; min-width: 0; max-height: calc(100vh - 66px); overflow-y: auto; }
+  /* During a sacrifice its panel goes on top and the usual one below. */
+  .game-body:not(.replay-body) > .side-col.right > .sac-panel { grid-row: 1; max-height: 70vh; }
+  .game-body:not(.replay-body) > .side-col.right > .sac-panel ~ .panel { grid-row: 2; max-height: none; }
+  .game-body .dais { min-width: 0; }
   .game-body .board { --fit: calc((100vh - var(--chrome)) * 0.9); width: calc(var(--fit) * var(--board-zoom, 1)); }
+}
+/* Low windows: both daises must fit beside the board. */
+@media (orientation: landscape) and (min-width: 640px) and (max-height: 520px) {
+  .game-body .dais { padding: 6px 8px; }
+  .game-body .dais-slots { min-height: 0; }
+  .game-body .dais-piece { width: 44px; height: 44px; }
+  .game-body .grave { min-height: 0; }
+  .game-body .grave-piece { width: 22px; height: 22px; }
+  .game-body .dais-title { margin-bottom: 3px; }
+  .game-body .dais-title.small { margin-top: 4px; }
 }
 @supports (height: 100dvh) {
   @media (orientation: landscape) and (min-width: 640px) {
@@ -502,3 +516,4 @@ label.inline { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 8
   .wdl { flex-wrap: wrap; }
   .online-tabs button, .sub-tabs button { padding-inline: 6px; font-size: 0.85rem; }
 }
+.tiles.ai-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }

@@ -40,3 +40,12 @@ Hết hạn (1 hoặc 3 ngày cho mỗi nước) thì thua. Mỗi giờ server t
 ## Bài đố mỗi ngày
 
 Kho bài đố nằm trong `src/ui/puzzle/puzzles.json` (150 bài, đủ khoảng 5 tháng). Sinh thêm bằng `npm run gen:puzzles` (đặt `MATE=300` để sinh nhiều hơn). Mọi bài đều được test tự động kiểm chứng: có đúng một lời giải.
+
+## Máy tự học
+
+- Mỗi đêm lúc 3:20, hàm `learnNightly` đếm số ván online đã kết thúc, học từ các ván đó rồi cho bản mới đấu với bản đang dùng.
+- **Điều kiện của tác giả:** tổng số ván máy tự đấu không bao giờ vượt tổng số ván người chơi đã ghi. Số ván được "giữ chỗ" trước khi đấu, nên máy chủ có sập giữa chừng cũng không vượt.
+- Mỗi đêm tối đa 60 ván tự đấu và 13 phút chạy.
+- Dưới 100 ván người chơi dùng được (dài từ 16 nước, không kết thúc vì hết giờ) thì máy chỉ thử thay đổi nhỏ ngẫu nhiên; từ 100 ván mới học theo ván người chơi.
+- Bản mới chỉ thay bản cũ khi thắng rõ sau ít nhất 40 ván đấu với nhau.
+- Số liệu xem ở app: Hướng dẫn → "Máy học chơi cờ". Dữ liệu gốc: Firestore, `ai/state`.

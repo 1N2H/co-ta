@@ -1,7 +1,7 @@
 import { describe, expect, it, beforeAll } from 'vitest';
 import { initializeApp, type FirebaseApp } from 'firebase/app';
 import { connectAuthEmulator, createUserWithEmailAndPassword, getAuth } from 'firebase/auth';
-import { collection, connectFirestoreEmulator, doc, getDoc, getDocs, getFirestore, serverTimestamp, updateDoc } from 'firebase/firestore';
+import { collection, connectFirestoreEmulator, doc, getDoc, getDocs, getFirestore, serverTimestamp, updateDoc, query, where } from 'firebase/firestore';
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/functions';
 import { movesForPiece, parseTile, tileName } from '../src/engine';
 import { decodeState, moveKey, withSecrets, type PublicGame, type SecretDoc } from '../src/online/protocol';
@@ -227,5 +227,21 @@ describe('online play through the emulators', () => {
     expect(done.status).toBe('finished');
     expect(done.result?.reason).toBe('timeout');
     expect(done.result?.winner).toBe('green'); // Red was to move
+  });
+
+  it('the computer studies within its budget: never more self-play than logged games', async () => {
+    await expect(bob.call('learnNow', {})).rejects.toThrow(/not-admin/);
+    const logged = (await getDocs(query(collection(alice.fs, 'games'), where('status', '==', 'finished')))).size;
+    expect(logged).toBeGreaterThan(1);
+    for (let i = 0; i < 3; i++) {
+      const r = await alice.call<{ logged: number; selfPlayed: number; played: number }>('learnNow', { nodes: 60 });
+      expect(r.logged).toBe(logged);
+      expect(r.selfPlayed).toBe(Math.floor(logged / 2) * 2);
+      expect(r.selfPlayed).toBeLessThanOrEqual(r.logged);
+      expect(r.played).toBe(i === 0 ? r.selfPlayed : 0); // nothing left to play until people do
+    }
+    const info = (await (await fetch('http://127.0.0.1:5001/demo-cota/asia-southeast1/aiInfo')).json()) as { version: number; logged: number; selfPlayed: number };
+    expect(info).toMatchObject({ version: 1, logged, selfPlayed: Math.floor(logged / 2) * 2 });
+    await expect(getDoc(doc(alice.fs, 'ai', 'state'))).rejects.toThrow(/permission|false for 'get'|No matching allow/i);
   });
 });

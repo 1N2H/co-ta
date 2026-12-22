@@ -24,8 +24,40 @@ export const PIECE_VALUE: Record<PieceType, number> = {
 
 const WIN = 100_000;
 
+/** What the evaluation believes; the server may learn better numbers (see src/online/learn.ts). */
+export interface Weights {
+  pieces: Record<PieceType, number>;
+  /** Share of its value a piece keeps while waiting on the dais. */
+  dais: number;
+  /** Share of its value a stunned piece keeps. */
+  stunned: number;
+  /** Troops: per row advanced, once across the river, as a veteran, as a revealed Ranger. */
+  advance: number;
+  crossed: number;
+  veteran: number;
+  ranger: number;
+  /** Being within 2, or 4, tiles of the enemy Lord. */
+  close: number;
+  near: number;
+  /** An unused HURRAH charge. */
+  charge: number;
+}
+
+export const DEFAULT_WEIGHTS: Weights = {
+  pieces: PIECE_VALUE,
+  dais: 0.85,
+  stunned: 0.85,
+  advance: 0.08,
+  crossed: 0.5,
+  veteran: 0.3,
+  ranger: 0.4,
+  close: 0.35,
+  near: 0.1,
+  charge: 0.25,
+};
+
 /** Static evaluation from `side`'s point of view. */
-export function evaluate(s: GameState, side: Side, a: Analysis = analyze(s, false)): number {
+export function evaluate(s: GameState, side: Side, a: Analysis = analyze(s, false), w: Weights = DEFAULT_WEIGHTS): number {
   if (s.result) return s.result.winner === null ? 0 : s.result.winner === side ? WIN : -WIN;
   let score = 0;
   const lords: Partial<Record<Side, number>> = {};
@@ -33,26 +65,26 @@ export function evaluate(s: GameState, side: Side, a: Analysis = analyze(s, fals
   for (const p of s.pieces) {
     if (p.zone === 'dead') continue;
     const sign = p.side === side ? 1 : -1;
-    let v = PIECE_VALUE[p.type] * (p.zone === 'dais' ? 0.85 : 1);
+    let v = w.pieces[p.type] * (p.zone === 'dais' ? w.dais : 1);
     if (p.zone === 'board' && p.pos !== null) {
       const r = rowOf(p.pos);
       if (p.type === 'T') {
         // Soldiers grow stronger as they advance; crossing the river matters most.
         const progress = p.side === 'red' ? r : 9 - r;
-        v += progress * 0.08 + (isHomeSoil(p.side, r) ? 0 : 0.5) + (p.veteran ? 0.3 : 0) + (p.ranger && p.revealed ? 0.4 : 0);
+        v += progress * w.advance + (isHomeSoil(p.side, r) ? 0 : w.crossed) + (p.veteran ? w.veteran : 0) + (p.ranger && p.revealed ? w.ranger : 0);
       }
-      if (a.stunned[p.id]) v *= 0.85;
+      if (a.stunned[p.id]) v *= w.stunned;
       // Pressure on the enemy Lord.
       const enemyLord = lords[other(p.side)];
       if (enemyLord !== undefined && p.type !== 'L' && p.type !== 'B' && p.type !== 'P') {
         const d = chebyshev(p.pos, enemyLord);
-        if (d <= 2) v += 0.35;
-        else if (d <= 4) v += 0.1;
+        if (d <= 2) v += w.close;
+        else if (d <= 4) v += w.near;
       }
     }
     score += sign * v;
   }
-  score += 0.25 * (s.charges[side] - s.charges[other(side)]);
+  score += w.charge * (s.charges[side] - s.charges[other(side)]);
   return score;
 }
 
@@ -129,6 +161,9 @@ function moveId(m: Move): number {
 const MAX_TABLE = 400_000;
 
 interface Ctx {
+  weights: Weights;
+  /** Stop after this many positions (instead of a time limit, for fair matches on any machine). */
+  maxNodes: number;
   deadline: number;
   nodes: number;
   table: Map<number, Entry>;
@@ -138,12 +173,12 @@ interface Ctx {
   history: Map<number, number>;
 }
 
-const newCtx = (deadline: number): Ctx => ({ deadline, nodes: 0, table: new Map(), killers: [], history: new Map() });
+const newCtx = (deadline: number, weights = DEFAULT_WEIGHTS, maxNodes = Infinity): Ctx => ({ weights, maxNodes, deadline, nodes: 0, table: new Map(), killers: [], history: new Map() });
 
 class Timeout extends Error {}
 
 function tick(ctx: Ctx) {
-  if (++ctx.nodes % 128 === 0 && performance.now() > ctx.deadline) throw new Timeout();
+  if (++ctx.nodes % 128 === 0 && (ctx.nodes > ctx.maxNodes || performance.now() > ctx.deadline)) throw new Timeout();
 }
 
 // ---------------------------------------------------------------------------
@@ -238,7 +273,7 @@ function quiesce(s: GameState, alpha: number, beta: number, depth: number, ply: 
   tick(ctx);
   if (s.result) return resultScore(s, ply);
   const a = analyze(s, false);
-  const stand = evaluate(s, s.turn, a);
+  const stand = evaluate(s, s.turn, a, ctx.weights);
   if (depth === 0 || stand >= beta) return stand;
   if (stand > alpha) alpha = stand;
   let best = stand;
@@ -333,10 +368,10 @@ export interface SearchResult {
 }
 
 /** Best move for the side to move within the level's time budget. */
-export function search(state: GameState, level: BotLevel, rand: () => number = Math.random, timeMs?: number): SearchResult {
+export function search(state: GameState, level: BotLevel, rand: () => number = Math.random, timeMs?: number, weights?: Weights, maxNodes?: number): SearchResult {
   const cfg = LEVELS[level];
   const s = fairView(state);
-  const ctx = newCtx(performance.now() + (timeMs ?? cfg.timeMs));
+  const ctx = newCtx(performance.now() + (timeMs ?? cfg.timeMs), weights, maxNodes);
   const moves = ordered(s, legalMoves(s));
   const real = moves.filter((m) => m.kind !== 'skip');
   if (real.length === 0) return { move: moves[0], score: 0, depth: 0, nodes: 0 };

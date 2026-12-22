@@ -1,5 +1,5 @@
 import { cheapestResurrection, chooseResurrected } from './sacrifice';
-import { search, type BotLevel } from './search';
+import { search, type BotLevel, type Weights } from './search';
 import type { GameState, Move, PieceType } from './types';
 
 const VALUE: Record<PieceType, number> = {
@@ -20,8 +20,8 @@ const VALUE: Record<PieceType, number> = {
 export type { BotLevel } from './search';
 
 /** The computer's move at the given level (see search.ts). */
-export function chooseBotMove(s: GameState, level: BotLevel = 'normal', rand: () => number = Math.random): Move {
-  return search(s, level, rand).move;
+export function chooseBotMove(s: GameState, level: BotLevel = 'normal', weights?: Weights, rand: () => number = Math.random): Move {
+  return search(s, level, rand, undefined, weights).move;
 }
 
 /** When the human sacrifices, the bot (as opponent) chooses which pieces return: the cheapest set. */

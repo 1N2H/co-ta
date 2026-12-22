@@ -58,6 +58,9 @@ jobs:
           deploy() { npx --yes firebase-tools@14 deploy --only firestore,functions --project co-ta-65320 --non-interactive --force; }
           # Newly enabled APIs can take a few minutes to propagate: retry once.
           deploy || { echo "Retrying in 90 s…"; sleep 90; deploy; }
+      - name: Computer's learning record (public numbers)
+        if: steps.backend.outcome == 'success'
+        run: curl -sS --max-time 60 --retry 3 https://asia-southeast1-co-ta-65320.cloudfunctions.net/aiInfo || echo "::warning::aiInfo does not answer"
       - name: Build web app with online play
         if: steps.backend.outcome == 'success'
         run: VITE_ONLINE=1 npm run build
