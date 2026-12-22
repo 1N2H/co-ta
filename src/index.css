@@ -517,3 +517,12 @@ label.inline { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 8
   .online-tabs button, .sub-tabs button { padding-inline: 6px; font-size: 0.85rem; }
 }
 .tiles.ai-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+/* A piece that dies by its own move slides there first. */
+.board .fall-slide { animation: fall-slide 0.28s ease; }
+@keyframes fall-slide { from { transform: translate(var(--fx), var(--fy)); } }
+@media (prefers-reduced-motion: reduce) { .board .fall-slide { animation: none; } }
+.dot.trap { background: #d8232a; color: #fff; font-style: normal; font-weight: 800; font-size: 0.6rem; line-height: 1; display: inline-grid; place-items: center; }
+.surround-note { background: #fde3df; color: #7d1712; font-weight: 600; }
+/* The update notice covered whose turn it is and the warning for the Lord: it waits for the menu. */
+body:has(.game:not(.replay)) .update-toast { display: none; }

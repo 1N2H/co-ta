@@ -5,6 +5,7 @@ import { BoardZoom } from './BoardZoom';
 import { strings, type Lang } from './i18n';
 import { profileStrings } from './online/profileStrings';
 import { PieceSvg, lookOf, type IconSets } from './PieceSvg';
+import { lossesOf } from './losses';
 import { ScoresheetActions } from './Scoresheet';
 import { resultText, type SheetMeta } from './scoresheet';
 
@@ -114,6 +115,7 @@ export function ReplayView({ final: last, result, meta, lang, iconSets, initialF
             selectedTile={null}
             targets={new Map()}
             lastMove={lastMove}
+            fallen={lossesOf(states[i - 1], state, null)}
             secretSide={null}
             onTileClick={() => {}}
           />

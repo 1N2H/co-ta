@@ -118,8 +118,10 @@ export function useLocalController(config: GameConfig, thinkingLabel: string, la
         setGame(state);
         setLastExtra(m.express?.to);
       };
-      // A short pause feels more natural than an instant reply.
-      setTimeout(apply, Math.max(0, 400 - (Date.now() - started)));
+      // A short pause feels more natural than an instant reply; a longer one when a surround
+      // just took a piece, so that it is seen to die before the computer moves.
+      const pause = /[[{]/.test(game.history.at(-1)?.san ?? '') ? 1500 : 400;
+      setTimeout(apply, Math.max(0, pause - (Date.now() - started)));
     });
     return () => {
       cancelled = true;

@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, type CSSProperties } from 'react';
 import { COLS, FILES, ROWS, colOf, idx, isWhiteTile, rowOf } from '../engine';
 import type { Analysis } from '../engine/rules';
 import type { GameState, Side } from '../engine';
@@ -21,7 +21,9 @@ interface Props {
   /** Semi-transparent pieces drawn on tiles (sacrifice placements). */
   ghosts?: { tile: number; look: PieceLook }[];
   /** Pieces lost on the last move (killed, destroyed by a surround, or captured), shown where they stood. */
-  fallen?: { tile: number; look: PieceLook; captured: boolean }[];
+  fallen?: { tile: number; from: number | null; look: PieceLook; captured: boolean }[];
+  /** Targets where the moving piece would be surrounded. */
+  traps?: Set<number>;
   /** Enemy pieces that could kill the Lord of the side to move: they and the Lord are marked. */
   danger?: number[];
   /** Tutorial: darken everything except these tiles. */
@@ -135,7 +137,7 @@ const Tiles = memo(function Tiles({ flipped }: { flipped: boolean }) {
   return <>{tiles}</>;
 });
 
-export function Board({ state, analysis, sets, flipped, selectedTile, targets, lastMove, secretSide, setupPick, marked, ghosts, fallen, danger, spotlight, onTileClick }: Props) {
+export function Board({ state, analysis, sets, flipped, selectedTile, targets, lastMove, secretSide, setupPick, marked, ghosts, fallen, traps, danger, spotlight, onTileClick }: Props) {
   const xy = (t: number) => tileXY(t, flipped);
   const highlight = [];
   if (lastMove) {
@@ -194,6 +196,9 @@ export function Board({ state, analysis, sets, flipped, selectedTile, targets, l
       {pieces}
       {fallen?.map((f) => {
         const [x, y] = xy(f.tile);
+        // It died by its own move: it first slides there, like any other piece.
+        const [fx, fy] = f.from === null ? [x, y] : xy(f.from);
+        const slide = { '--fx': `${fx - x}px`, '--fy': `${fy - y}px` } as CSSProperties;
         // Captured pieces stay on the board (now the enemy's): just ring them. Dead ones: faded ghost with a red cross.
         return f.captured ? (
           <circle key={`f${f.tile}-${state.history.length}`} cx={x} cy={y} r={0.46} fill="none" stroke="#ff3b30" strokeWidth={0.06} strokeDasharray="0.12 0.08" className="mark fallen fall-ring" />
@@ -201,8 +206,10 @@ export function Board({ state, analysis, sets, flipped, selectedTile, targets, l
           // Keyed by the move so the effect replays each time: the piece stays while the mover
           // slides in, then dies (author: only after the moving piece has settled).
           <g key={`f${f.tile}-${state.history.length}`} transform={`translate(${x} ${y})`} className="mark fallen">
-            <g className="fall-body">
-              <PieceSvg look={f.look} set={sets[f.look.side]} />
+            <g className={f.from === null ? undefined : 'fall-slide'} style={slide}>
+              <g className="fall-body">
+                <PieceSvg look={f.look} set={sets[f.look.side]} />
+              </g>
             </g>
             <path className="fall-x" d="M -0.26 -0.26 L 0.26 0.26 M 0.26 -0.26 L -0.26 0.26" stroke="#ff3b30" strokeWidth={0.09} strokeLinecap="round" />
           </g>
@@ -237,6 +244,15 @@ export function Board({ state, analysis, sets, flipped, selectedTile, targets, l
           );
         })}
       {marks}
+      {traps && [...traps].map((t) => {
+        const [x, y] = xy(t);
+        return (
+          <g key={`t${t}`} transform={`translate(${x + 0.3} ${y - 0.3})`} className="mark trap">
+            <circle r={0.15} fill="#d8232a" stroke="#fff" strokeWidth={0.03} />
+            <path d="M 0 -0.08 L 0 0.02 M 0 0.075 L 0 0.08" stroke="#fff" strokeWidth={0.045} strokeLinecap="round" />
+          </g>
+        );
+      })}
       {/* Click layer */}
       {Array.from({ length: COLS * ROWS }, (_, t) => {
         const [x, y] = xy(t);

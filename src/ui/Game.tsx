@@ -29,6 +29,7 @@ import { useLocalController, type GameConfig } from './useLocalController';
 import { BoardZoom } from './BoardZoom';
 import { ScoresheetActions } from './Scoresheet';
 import type { CurrentGame } from './archive';
+import { lossesOf, walksIntoSurround } from './losses';
 import { play, setSound, soundOn } from './sound';
 
 export type { GameConfig } from './useLocalController';
@@ -99,7 +100,9 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
     if (game.result) {
       const w = game.result.winner;
       play(w === null ? 'draw' : c.shared || c.controls(w) ? 'win' : 'lose');
-      setModal({ kind: 'over' });
+      // Let the last move be seen first: the panel covers the board.
+      const seen = game.result.reason.startsWith('lord') && game.history.length > prev.history.length;
+      setTimeout(() => setModal((m) => (heard.current?.result ? { kind: 'over' } : m)), seen ? 1500 : 0);
       return;
     }
     if (game.history.length !== prev.history.length + 1) return;
@@ -135,6 +138,15 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
     }
     return map;
   }, [selMoves]);
+  // Tiles where the piece would walk into a surround (the rule book's "obvious trap").
+  const traps = useMemo(() => {
+    const first = new Map<number, Move>();
+    for (const m of selMoves) {
+      const cur = first.get(m.to);
+      if (!cur || m.charge < cur.charge || (m.charge === cur.charge && !m.reveal && cur.reveal)) first.set(m.to, m);
+    }
+    return new Set([...first.values()].filter((m) => walksIntoSurround(game, m)).map((m) => m.to));
+  }, [selMoves, game]);
 
   const hinted = hint && hint !== 'thinking' ? hint : null;
   const shownTargets = useMemo(() => (hinted ? new Map<number, TargetKind>([[hinted.express?.to ?? hinted.to, 'chosen']]) : targets), [hinted, targets]);
@@ -198,18 +210,7 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
   // What the last move cost: pieces that left the board or changed side since the previous state.
   const prevGame = useRef<GameState | null>(null);
   const fallen = useMemo(() => {
-    const prev = prevGame.current;
-    if (!prev || game.history.length !== prev.history.length + 1) return undefined;
-    const move = game.history.at(-1)?.move;
-    return prev.pieces
-      .filter((p) => p.zone === 'board' && p.pos !== null)
-      .filter((p) => {
-        const now = game.pieces[p.id];
-        // A plain kill on the destination tile is obvious already; mark only the others.
-        const plainKill = now && now.zone !== 'board' && (p.pos === move?.to || p.pos === move?.express?.to);
-        return now && !plainKill && (now.zone !== 'board' || now.side !== p.side);
-      })
-      .map((p) => ({ tile: p.pos!, look: lookOf(p, c.secretSide === p.side, false), captured: game.pieces[p.id].zone === 'board' }));
+    return lossesOf(prevGame.current, game, c.secretSide ?? null);
   }, [game]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     prevGame.current = game;
@@ -389,6 +390,7 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
             marked={sac.offer ?? undefined}
             ghosts={ghosts}
             fallen={fallen}
+            traps={hinted ? undefined : traps}
             onTileClick={onTileClick}
           />
         </main>
@@ -468,6 +470,15 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
                 {hinted.piece >= 0 && ` → ${tileName(hinted.to)}`}
               </p>
             )}
+            {fallen.some((f) => f.surround) && (
+              <p className="hint-line surround-note" role="status">
+                ⚠ {lang === 'vi' ? 'Bị vây' : 'Surrounded'}:{' '}
+                {fallen
+                  .filter((f) => f.surround)
+                  .map((f) => `${names[f.look.ranger ? 'R' : f.look.type]} ${tileName(f.tile)} ${f.captured ? (lang === 'vi' ? 'bị bắt sống' : 'captured') : lang === 'vi' ? 'bị hạ' : 'destroyed'}`)
+                  .join(', ')}
+              </p>
+            )}
             {game.result && (
               <button className="primary after-game" onClick={() => setModal({ kind: 'over' })}>
                 {t.afterGame}
@@ -485,6 +496,9 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
               </span>
               <span>
                 <i className="dot reveal" /> {names.R}
+              </span>
+              <span>
+                <i className="dot trap">!</i> {lang === 'vi' ? 'đi vào sẽ bị vây' : 'walks into a surround'}
               </span>
             </div>
             <div className="legend fx-legend">

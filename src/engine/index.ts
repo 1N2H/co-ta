@@ -1,7 +1,7 @@
 export * from './types';
 export * from './board';
 export { MAX_SKIPS_IN_A_ROW, advisorUnlocked, analyze, legalMoves, lordThreats, movesForPiece, skipAllowed, skipMove, surroundLevel } from './rules';
-export { applyMove, forfeitCharges, resign, letterOf } from './apply';
+export { applyMove, forfeitCharges, resign, letterOf, tileAfter } from './apply';
 export type { ApplyEvents, ApplyOptions } from './apply';
 export { botAnswerSacrifice, chooseBotMove } from './ai';
 export type { BotLevel } from './ai';

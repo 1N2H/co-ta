@@ -273,7 +273,10 @@ function finishSacrifice(s: GameState, prev: GameState, placements: Placement[])
   };
   const offered = pend.sacrificed.map((id) => letterOf(prev.pieces[id])).join('');
   const back = placements.map(({ piece, tile }) => `${letterOf(s.pieces[piece])}${tileName(tile)}`).join('-');
-  const san = `${offered}${mode === 'tiles' ? '\\' : '/'}${back}`;
+  // A piece may come back into a surround, or complete one.
+  const where = (id: number) => tileName((placements.find((x) => x.piece === id)?.tile ?? prev.pieces[id].pos)!);
+  const marks = ev.captured.map((id) => `[${where(id)}]`).join('') + ev.destroyed.map((id) => `{${where(id)}}`).join('');
+  const san = `${offered}${mode === 'tiles' ? '\\' : '/'}${back}${marks}`;
   s.history.push({ ply: s.ply, side: pend.side, move, san });
   s.ply++;
   s.turn = other(pend.side);

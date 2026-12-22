@@ -253,6 +253,15 @@ function disambiguate(prev: GameState, m: Move, p: Piece): string {
   return file + rank;
 }
 
+/** Where a piece stands once the move is made (it may be the piece that moves). */
+export function tileAfter(prev: GameState, m: Move, id: number): number | null {
+  if (m.kind === 'swap' && id === m.piece) return prev.pieces[m.swapWith!].pos;
+  if (m.kind === 'swap' && id === m.swapWith) return prev.pieces[m.piece].pos;
+  if (id === m.piece) return m.to;
+  if (id === m.express?.piece) return m.express.to;
+  return prev.pieces[id].pos;
+}
+
 function notate(prev: GameState, m: Move, opts: ApplyOptions, ev: ApplyEvents): string {
   if (m.kind === 'skip') return '—';
   const p = prev.pieces[m.piece];
@@ -260,7 +269,8 @@ function notate(prev: GameState, m: Move, opts: ApplyOptions, ev: ApplyEvents): 
   const charge = m.charge === 1 ? '—' : m.charge === 3 ? '——' : '';
   const vet = p.veteran ? 'v' : '';
   const x = (n: number) => '×'.repeat(n);
-  const extraKills = ev.killed.length + ev.captured.length;
+  // A × for each piece killed by the attack itself; surrounds have their own marks (rule book: Mc6[d4], Cg4{f5}).
+  const extraKills = ev.killed.filter((id) => !ev.destroyed.includes(id)).length;
   let san = '';
   if (m.kind === 'deploy') san = `${p.type}${disambiguate(prev, m, p)}${tileName(m.to)}`;
   else if (m.kind === 'swap') {
@@ -278,12 +288,12 @@ function notate(prev: GameState, m: Move, opts: ApplyOptions, ev: ApplyEvents): 
     if (m.canMorph && opts.morph) san += `>${opts.morph}`;
   }
   for (const id of ev.captured) {
-    const q = prev.pieces[id];
-    if (q.pos !== null) san += `[${tileName(q.pos)}]`;
+    const at = tileAfter(prev, m, id);
+    if (at !== null) san += `[${tileName(at)}]`;
   }
   for (const id of ev.destroyed) {
-    const q = prev.pieces[id];
-    if (q.pos !== null) san += `{${tileName(q.pos)}}`;
+    const at = tileAfter(prev, m, id);
+    if (at !== null) san += `{${tileName(at)}}`;
   }
   const lordDied = ev.killed.some((id) => prev.pieces[id].type === 'L');
   if (lordDied) san += 'W';

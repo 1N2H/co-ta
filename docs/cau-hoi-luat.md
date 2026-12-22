@@ -67,6 +67,12 @@ Bản thử nghiệm hiện tại đã cài toàn bộ luật trong sách luật
 - **Gián điệp ở đất nhà** không có cả phá hoại lẫn tàng hình; chỉ có thể ăn Gián điệp địch hoặc làm nó lộ diện. → **Đã sửa.** Theo sách luật ("both their effects are negated"), hai Gián điệp đối địch đứng cạnh nhau thì mất **cả** phá hoại **lẫn** tàng hình; trước đây app quên phần tàng hình. Gián điệp đang bị choáng thì không làm lộ được ai.
 - **Huy hiệu hiệu ứng:** còng tay vẽ lại (hai vòng nối bằng dây xích), choáng là hình xoáy thay cho dấu giống "+", tất cả dồn về **mép trái bên dưới**, nhiều hiệu ứng thì xếp chồng lên trên. → **Đã sửa.**
 
+## Đợt 8 (22/12/2026): video "pháo bắn qua 2 quân"
+
+- **Pháo không bắn qua 2 quân.** Đỏ đưa Biệt kích d7→e7 để thêm quân cản, nhưng e7 cách đều 2 ô bốn quân Xanh (c7, g7, e5, e9) nên Biệt kích bị vây và chết ngay khi bước vào, đúng sách luật ("moves their piece right into the opponent's existing surround formation"). Pháo e9 chỉ còn 1 quân cản (Lính e5) và hạ Chúa e1.
+- **App hiển thị sai, đã sửa:** quân chết do tự đi vào chỗ vây hiện mờ ở ô cũ (d7); giờ nó trượt tới ô mới rồi mới chết. Biên bản ghi nhầm `R×e7{d7}`; giờ là `Re7{e7}`. Dấu × chỉ còn dùng cho quân bị ăn, không dùng cho quân bị vây (theo ví dụ trong sách: `Mc6[d4]`, `Cg4{f5}`).
+- **Cảnh báo vây** (có trong bản yêu cầu đầu tiên): khi chọn quân, ô nào đi vào sẽ bị vây có dấu **!** đỏ.
+
 ## Còn chờ xác nhận
 
-Hiện không còn câu nào.
+- **Quân đang bị choáng có được tính là quân vây không?** Trong video, Lính Xanh c7 đang bị Gián điệp Đỏ làm choáng. App đang tính **có**, vì sách luật chỉ nói quân choáng mất hiệu ứng và không đi được. Nếu **không** tính thì Biệt kích ở e7 sẽ sống và Pháo không bắn được Chúa.
