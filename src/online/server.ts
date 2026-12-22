@@ -61,6 +61,15 @@ export interface Docs {
   priv: PrivateGame;
 }
 
+/** An invitation nobody accepts, and a game whose players do not pick their Rangers, are removed after this long. */
+export const ROOM_MS = 7 * 86_400_000;
+export const SETUP_MS = 86_400_000;
+
+/** A game that has not started may be called off by anyone in it. */
+export function canCancel(pub: PublicGame, uid: string): boolean {
+  return (pub.status === 'waiting' || pub.status === 'setup') && sideOf(pub, uid) !== null;
+}
+
 export function newGame(host: PlayerInfo, preset: ClockPreset, rated: boolean, now: number): Docs {
   const state = initialState();
   const ms = preset.clock.kind === 'match' ? preset.clock.minutes * 60_000 : 0;
@@ -73,6 +82,7 @@ export function newGame(host: PlayerInfo, preset: ClockPreset, rated: boolean, n
       rated,
       clock: { config: preset.clock, remaining: { red: ms, green: ms }, turnStartedAt: now },
       state: encodeState(publicView(state)),
+      deadline: now + ROOM_MS,
       version: 0,
       result: null,
       createdAt: now,
@@ -95,6 +105,7 @@ export function joinGame(d: Docs, joiner: PlayerInfo, now: number, rand: () => n
       status: 'setup',
       players: hostRed ? { red: host, green: joiner } : { red: joiner, green: host },
       uids: [host.uid, joiner.uid],
+      deadline: now + SETUP_MS,
       version: pub.version + 1,
       updatedAt: now,
     },

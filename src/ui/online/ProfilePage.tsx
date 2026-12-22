@@ -34,7 +34,7 @@ interface Props {
 export function ProfilePage({ uid, me, lang, p, s, onReplay, onProfile, onMessage }: Props) {
   const prof = useProfile(uid);
   const points = useRatingPoints(uid);
-  const games = useGames(uid);
+  const games = useGames(uid, 50);
   const [editing, setEditing] = useState(false);
   const finished = useMemo(() => (games ?? []).filter((r) => r.outcome), [games]);
   const openings = useMemo(() => openingStats(finished), [finished]);

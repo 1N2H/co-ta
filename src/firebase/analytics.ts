@@ -4,7 +4,7 @@ import { onProductionHost } from './config';
 export async function startAnalytics() {
   if (!onProductionHost()) return;
   try {
-    const [{ getAnalytics, isSupported }, { firebaseApp }] = await Promise.all([import('firebase/analytics'), import('./client')]);
+    const [{ getAnalytics, isSupported }, { firebaseApp }] = await Promise.all([import('firebase/analytics'), import('./app')]);
     if (!(await isSupported())) return;
     getAnalytics(firebaseApp());
   } catch {

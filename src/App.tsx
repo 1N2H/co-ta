@@ -3,7 +3,7 @@ import { Game, type GameConfig } from './ui/Game';
 import { Rules } from './ui/Rules';
 import { InstallButton, OfflineNote, usePwa } from './ui/Pwa';
 import { strings, type Lang } from './ui/i18n';
-import { PieceSvg, type IconSet, type IconSets } from './ui/PieceSvg';
+import { IconMasks, PieceSvg, type IconSet, type IconSets } from './ui/PieceSvg';
 import { loadCurrent, type CurrentGame } from './ui/archive';
 import { localSheet } from './ui/useLocalController';
 import type { BotLevel, Side, Variant } from './engine';
@@ -65,16 +65,25 @@ const load = <T,>(k: string, d: T): T => {
 };
 
 export default function App() {
+  const [iconSets, setIconSets] = useState<IconSets>(() => {
+    const old = load<IconSet>('cota.icons', 'vn');
+    return load<IconSets>('cota.iconSets', { red: old, green: old });
+  });
+  return (
+    <>
+      <IconMasks sets={iconSets} />
+      <Screens iconSets={iconSets} setIconSets={setIconSets} />
+    </>
+  );
+}
+
+function Screens({ iconSets, setIconSets }: { iconSets: IconSets; setIconSets: (s: IconSets) => void }) {
   const [joinId, setJoinId] = useState<string | null>(inviteId);
   const [screen, setScreen] = useState<Screen>(() =>
     inviteId() ? { kind: 'online' } : puzzleLink() ? { kind: 'puzzle' } : firstRun() ? { kind: 'tutorial' } : { kind: 'menu' },
   );
   const [lang, setLangState] = useState<Lang>(() => load('cota.lang', 'vi'));
   const pwaState = usePwa();
-  const [iconSets, setIconSetsState] = useState<IconSets>(() => {
-    const old = load<IconSet>('cota.icons', 'vn');
-    return load<IconSets>('cota.iconSets', { red: old, green: old });
-  });
   const [humanSide, setHumanSide] = useState<Side>('red');
   const [level, setLevel] = useState<BotLevel>(() => load<BotLevel>('cota.level', 'normal'));
   const [variant, setVariant] = useState<Variant>(() => load<Variant>('cota.variant', 'standard'));
@@ -90,7 +99,7 @@ export default function App() {
   };
   const setIconSet = (side: Side, s: IconSet) => {
     const next = { ...iconSets, [side]: s };
-    setIconSetsState(next);
+    setIconSets(next);
     try {
       localStorage.setItem('cota.iconSets', JSON.stringify(next));
     } catch {

@@ -11,17 +11,17 @@ const ICON_TYPES: (PieceType | 'R')[] = ['L', 'A', 'M', 'S', 'B', 'P', 'E', 'K',
 
 const base = import.meta.env.BASE_URL;
 
-const ICON_SETS: IconSet[] = ['vn', 'intl'];
-
 /**
  * One alpha mask per icon, so icons can be tinted with any colour. Rendered once for the
- * whole page (main.tsx); every piece refers to these masks by id.
+ * whole page (App.tsx); every piece refers to these masks by id.
  */
-export function IconMasks() {
+export function IconMasks({ sets }: { sets: IconSets }) {
+  // Avatars always use the Asian symbols; the other set is downloaded only when chosen.
+  const used: IconSet[] = [...new Set<IconSet>(['vn', sets.red, sets.green])];
   return (
     <svg width={0} height={0} style={{ position: 'absolute' }} aria-hidden="true">
       <defs>
-        {ICON_SETS.flatMap((set) =>
+        {used.flatMap((set) =>
           ICON_TYPES.map((t) => (
             <mask key={`${set}-${t}`} id={`ico-${set}-${t}`} maskContentUnits="userSpaceOnUse" style={{ maskType: 'alpha' }}>
               <image href={`${base}pieces/${set}/${t}.png`} x={-0.3} y={-0.31} width={0.6} height={0.6} />

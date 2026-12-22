@@ -106,7 +106,8 @@ export function placementAllowed(s: GameState, piece: number, tile: number, plac
   const pend = s.pending;
   if (!pend || s.board[tile] !== null) return false;
   if (s.pieces[piece].type !== 'A' || inCastle(pend.side, tile)) return true;
-  const back = new Set([...placements.map((x) => x.piece), piece]);
+  // Mode 'pieces': all the chosen pieces come back together, whichever is put down first.
+  const back = new Set([...placements.map((x) => x.piece), piece, ...pend.pieces]);
   const after = { ...s, pieces: s.pieces.map((p) => (back.has(p.id) ? { ...p, zone: 'board' as const } : p)) };
   return advisorUnlocked(after, pend.side);
 }

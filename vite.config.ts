@@ -23,8 +23,28 @@ function serviceWorker(): Plugin {
     apply: 'build',
     generateBundle(_options, bundle) {
       const built = Object.keys(bundle).filter((f) => !f.endsWith('.map'))
+      // Online play and Firebase are no use without a connection: they are cached when first
+      // used, not downloaded by everybody up front. Follow the imports from the start page,
+      // stopping at scripts loaded on demand that contain them.
+      const needed = new Set<string>()
+      const visit = (f: string) => {
+        const c = bundle[f]
+        if (needed.has(f) || c?.type !== 'chunk') return
+        needed.add(f)
+        c.imports.forEach(visit)
+        for (const d of c.dynamicImports) {
+          const target = bundle[d]
+          const online = target?.type === 'chunk' && target.moduleIds.some((m) => /[\\/]@firebase[\\/]|[\\/]online[\\/]Online\.tsx$|[\\/]firebase[\\/]client\.ts$/.test(m))
+          if (!online) visit(d)
+        }
+      }
+      for (const f of built) {
+        const c = bundle[f]
+        if (c.type === 'chunk' && c.isEntry) visit(f)
+      }
+      const offline = built.filter((f) => bundle[f].type === 'asset' || needed.has(f))
       const pub = listFiles('public').filter((f) => !relative('.', f).startsWith('.'))
-      const files = [...new Set(['./', 'index.html', ...built, ...pub])].sort()
+      const files = [...new Set(['./', 'index.html', ...offline, ...pub])].sort()
       const hash = createHash('sha256')
       for (const f of built) {
         const item = bundle[f]

@@ -6,11 +6,9 @@ import { startAnalytics } from './firebase/analytics'
 import { startPwa } from './pwa'
 import { UpdateToast } from './ui/Pwa'
 import { ErrorBoundary } from './ui/ErrorBoundary'
-import { IconMasks } from './ui/PieceSvg'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <IconMasks />
     <ErrorBoundary>
       <App />
     </ErrorBoundary>

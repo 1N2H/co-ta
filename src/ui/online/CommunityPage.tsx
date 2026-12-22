@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { collection, doc, getDoc, limit, onSnapshot, orderBy, query } from 'firebase/firestore';
+import { collection, doc, getDoc, limit, limitToLast, onSnapshot, orderBy, query } from 'firebase/firestore';
 import { call, errorCode, fb } from '../../firebase/client';
 import { NEWS_SECTIONS, isStaff } from '../../online/community';
 import type { UserProfile } from '../../online/protocol';
@@ -241,7 +241,7 @@ function ChatView({ uid, lang, c, s, other, onBack, onProfile }: Props & { other
       .then((d) => setName((d.data() as UserProfile | undefined)?.username ?? '?'))
       .catch(() => {});
     const off = onSnapshot(
-      query(collection(fb().db, 'chats', chatId, 'messages'), orderBy('at', 'asc'), limit(200)),
+      query(collection(fb().db, 'chats', chatId, 'messages'), orderBy('at', 'asc'), limitToLast(200)),
       (snap) => {
         setMsgs(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Msg, 'id'>) })));
         call('markChatRead', { chatId }).catch(() => {});
@@ -381,7 +381,7 @@ function ArticleView({ uid, lang, c, s, a, onBack, onProfile }: Props & { a: Art
   const blocked = new Set(useBlocked(uid).map((b) => b.uid));
   useEffect(() => {
     const off = onSnapshot(
-      query(collection(fb().db, 'news', a.id, 'comments'), orderBy('at', 'asc'), limit(200)),
+      query(collection(fb().db, 'news', a.id, 'comments'), orderBy('at', 'asc'), limitToLast(200)),
       (snap) => setComments(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Comment, 'id'>) }))),
       () => setComments([]),
     );
@@ -429,7 +429,7 @@ function ArticleView({ uid, lang, c, s, a, onBack, onProfile }: Props & { a: Art
         </div>
       )}
       <h3>
-        {c.comments} ({comments.length})
+        {c.comments} ({a.comments})
       </h3>
       <ul className="comments">
         {comments.filter((m) => !blocked.has(m.uid)).map((m) => (

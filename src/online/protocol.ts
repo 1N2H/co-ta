@@ -152,7 +152,7 @@ export interface PublicGame {
   /** Incremented on every accepted action; clients send it back to avoid double submits. */
   version: number;
   result: GameResult | null;
-  /** When the player to decide runs out of time (server ms). Used by the hourly sweep. */
+  /** When the player to decide runs out of time, or an unstarted game lapses (server ms). Used by the hourly sweep. */
   deadline?: number | null;
   /** A draw offer waiting for an answer; it lapses when the other side moves instead. */
   drawOffer?: Side | null;

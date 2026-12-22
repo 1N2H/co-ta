@@ -67,13 +67,13 @@ export function useYourMoves(uid: string): number {
   return n;
 }
 
-/** Last 100 games of a player (newest first). */
-export function useGames(uid: string) {
+/** Latest games of a player (newest first). */
+export function useGames(uid: string, max = 100) {
   const [rows, setRows] = useState<GameRow[] | null>(null);
   useEffect(
     () =>
       onSnapshot(
-        query(collection(fb().db, 'games'), where('uids', 'array-contains', uid), orderBy('updatedAt', 'desc'), limit(100)),
+        query(collection(fb().db, 'games'), where('uids', 'array-contains', uid), orderBy('updatedAt', 'desc'), limit(max)),
         (s) =>
           setRows(
             s.docs.map((d) => {
@@ -87,7 +87,7 @@ export function useGames(uid: string) {
           ),
         () => setRows([]),
       ),
-    [uid],
+    [uid, max],
   );
   return rows;
 }

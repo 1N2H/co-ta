@@ -482,3 +482,4 @@ label.inline { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 8
   .actions button { font-size: 0.85rem; }
 }
 .nowrap { white-space: nowrap; }
+.cancel-game { align-self: flex-end; }

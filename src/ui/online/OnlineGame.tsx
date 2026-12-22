@@ -163,8 +163,24 @@ export function OnlineGame({ gameId, uid, lang, iconSets, onExit, onOpen }: Prop
         </div>
       )}
       <Players c={c} lang={lang} s={s} />
+      {c.cancel && (
+        <button className="small cancel-game" onClick={c.cancel}>
+          {s.cancelGame}
+        </button>
+      )}
     </div>
   );
 
+  if (c.gone)
+    return (
+      <div className="online-page">
+        <div className="card auth">
+          <h2>{s.gameGone}</h2>
+          <button className="primary big" onClick={onExit}>
+            {s.back}
+          </button>
+        </div>
+      </div>
+    );
   return <GameView c={c} lang={lang} iconSets={iconSets} onExit={onExit} top={top} />;
 }

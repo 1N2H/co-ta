@@ -15,11 +15,11 @@ import {
   type RatingPoint,
   type UserProfile,
 } from '../../src/online/protocol';
-import { GameError, act, askRematch, joinGame as joinDocs, newGame, ratingUpdate, secretsOf, setRangers } from '../../src/online/server';
+import { GameError, act, askRematch, canCancel, joinGame as joinDocs, newGame, ratingUpdate, secretsOf, setRangers } from '../../src/online/server';
 import { decodeState } from '../../src/online/protocol';
 import { AVATARS, COUNTRIES, DEFAULT_AVATAR, checkBio } from '../../src/online/profile';
 import { CHALLENGE_MULTIPLIER, dayKey } from '../../src/online/community';
-import { db, games, guard, info, loadGame, profile, queue, saveGame, secretRef, uidOf, usernames, users } from './common';
+import { db, games, guard, info, loadGame, privRef, profile, queue, saveGame, secretRef, uidOf, usernames, users } from './common';
 
 export * from './community';
 
@@ -313,6 +313,29 @@ export const play = onCall(async (req) =>
   }),
 );
 
+/** Remove a game that never started, with its private parts. */
+function dropGame(tx: Transaction, gameId: string, pub: PublicGame) {
+  tx.delete(games.doc(gameId));
+  tx.delete(privRef(gameId));
+  for (const uid of pub.uids) tx.delete(secretRef(gameId, uid));
+}
+
+/** Call off a game before it starts: an invitation, or an opponent who does not pick their Rangers. */
+export const cancelGame = onCall(async (req) =>
+  guard(async () => {
+    const uid = uidOf(req);
+    const gameId = String(req.data?.gameId || '-');
+    await db.runTransaction(async (tx) => {
+      const snap = await tx.get(games.doc(gameId));
+      if (!snap.exists) return; // the other player was quicker
+      const pub = snap.data() as PublicGame;
+      if (!canCancel(pub, uid)) throw new GameError('already-started');
+      dropGame(tx, gameId, pub);
+    });
+    return { ok: true };
+  }),
+);
+
 /** Another game against the same opponent: starts as soon as both have asked. */
 export const rematch = onCall(async (req) =>
   guard(async () => {
@@ -358,6 +381,19 @@ async function sweepExpired(now: number): Promise<number> {
       n++;
     } catch (e) {
       if (!(e instanceof GameError)) throw e;
+    }
+  }
+  // Invitations and setups that led nowhere.
+  for (const status of ['waiting', 'setup']) {
+    const old = await games.where('status', '==', status).where('deadline', '<=', now).limit(200).get();
+    for (const g of old.docs) {
+      await db.runTransaction(async (tx) => {
+        const pub = (await tx.get(g.ref)).data() as PublicGame | undefined;
+        if (pub?.status === status && (pub.deadline ?? Infinity) <= now) {
+          dropGame(tx, g.id, pub);
+          n++;
+        }
+      });
     }
   }
   return n;

@@ -939,3 +939,23 @@ describe('Lord in danger', () => {
     expect(lordThreats(s, 'red').map(tileName)).toEqual(['e6', 'd2']);
   });
 });
+
+describe('sacrifice: Advisor coming back with other pieces', () => {
+  it('judges leaving the castle with all of them alive, whatever the order of placing', () => {
+    // Dead: C, G, H and M, E, S + the Kite and Pigeon offered: the Advisor may leave, unless the Horse returns with it.
+    const s = empty();
+    const offer = [place(s, 'K', 'red', 'c1'), place(s, 'P', 'red', 'c2'), place(s, 'B', 'red', 'c3')];
+    const dead: Partial<Record<PieceType, number>> = {};
+    for (const [type, tile] of [['A', 'a1'], ['C', 'a2'], ['G', 'a3'], ['H', 'a4'], ['M', 'a5'], ['E', 'b1'], ['S', 'b2']] as [PieceType, string][]) {
+      const id = place(s, type, 'red', tile);
+      s.board[s.pieces[id].pos!] = null;
+      Object.assign(s.pieces[id], { pos: null, zone: 'dead', diedAs: 'red' });
+      dead[type] = id;
+    }
+    const st = chooseResurrected(startSacrifice(s, offer), [dead.A!, dead.H!]);
+    expect(placementAllowed(st, dead.A!, parseTile('e5'))).toBe(false);
+    expect(placementAllowed(st, dead.A!, parseTile('d2'))).toBe(true);
+    const ok = [{ piece: dead.A!, tile: parseTile('d2') }, { piece: dead.H!, tile: parseTile('e5') }];
+    expect(checkPlacements(st, ok)).toBeNull();
+  });
+});

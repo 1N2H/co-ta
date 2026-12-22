@@ -22,11 +22,16 @@ export interface OnlineCtrl extends Controller {
   pub: PublicGame | null;
   mySide: Side | null;
   claimTimeout(): void;
+  /** Before the game starts: call it off. */
+  cancel?(): void;
+  /** The game was there and has been called off (by either player). */
+  gone: boolean;
 }
 
 export function useOnlineController(gameId: string, uid: string, s: OnlineStrings, thinkingLabel: string): OnlineCtrl {
   const [pub, setPub] = useState<PublicGame | null>(null);
   const [secret, setSecret] = useState<SecretDoc | null>(null);
+  const [gone, setGone] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -34,7 +39,10 @@ export function useOnlineController(gameId: string, uid: string, s: OnlineString
     const { db } = fb();
     const offGame = onSnapshot(
       doc(db, 'games', gameId),
-      (snap) => setPub(snap.exists() ? (snap.data() as PublicGame) : null),
+      (snap) => {
+        setPub(snap.exists() ? (snap.data() as PublicGame) : null);
+        setGone(!snap.exists() && !snap.metadata.fromCache);
+      },
       (e) => setError(errorText(s, errorCode(e))),
     );
     const offSecret = onSnapshot(
@@ -133,6 +141,14 @@ export function useOnlineController(gameId: string, uid: string, s: OnlineString
               setError(null);
               call('rematch', { gameId }).catch((e) => setError(errorText(s, errorCode(e))));
             },
+          }
+        : undefined,
+    gone,
+    cancel:
+      mySide && (pub?.status === 'waiting' || pub?.status === 'setup')
+        ? () => {
+            setError(null);
+            call('cancelGame', { gameId }).catch((e) => setError(errorText(s, errorCode(e))));
           }
         : undefined,
     claimTimeout: () => {

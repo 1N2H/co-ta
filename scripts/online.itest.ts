@@ -170,6 +170,29 @@ describe('online play through the emulators', () => {
     expect(g.players.green!.uid).toBe(red.uid);
   });
 
+  it('a game may be called off before it starts, and forgotten ones are removed', async () => {
+    const make = async () => {
+      const { gameId: id } = await alice.call<{ gameId: string }>('createGame', { preset: 'm5', rated: true });
+      await bob.call('joinGame', { gameId: id });
+      return id;
+    };
+    const exists = async (id: string) => (await getDoc(doc(alice.fs, 'games', id))).exists();
+    const a = await make();
+    await bob.call('cancelGame', { gameId: a });
+    expect(await exists(a)).toBe(false);
+    await alice.call('cancelGame', { gameId: a }); // already gone: fine
+    await expect(alice.call('cancelGame', { gameId })).rejects.toThrow(/already-started/);
+    const b = await make();
+    const at = (path: string, fields: object) =>
+      fetch(`http://127.0.0.1:8080/v1/projects/demo-cota/databases/(default)/documents/${path}?${Object.keys(fields).map((f) => `updateMask.fieldPaths=${f}`).join('&')}`, {
+        method: 'PATCH', headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }),
+      });
+    await at(`games/${b}`, { deadline: { integerValue: '1000' } });
+    await at(`users/${alice.auth.currentUser!.uid}`, { role: { stringValue: 'admin' } });
+    await alice.call('sweepNow', {});
+    expect(await exists(b)).toBe(false);
+  });
+
   it('limits questions from one visitor to five a day', async () => {
     const visitor = client('visitor'); // not signed in
     const send = () => visitor.call('submitInquiry', { text: 'A question about the river law', lang: 'en' });

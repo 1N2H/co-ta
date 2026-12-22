@@ -1,15 +1,8 @@
 // Firebase client services, created on first use so the offline game stays light.
-import { getApp, getApps, initializeApp, type FirebaseApp } from 'firebase/app';
 import { connectAuthEmulator, getAuth, type Auth } from 'firebase/auth';
 import { connectFirestoreEmulator, getFirestore, type Firestore } from 'firebase/firestore';
 import { connectFunctionsEmulator, getFunctions, httpsCallable, type Functions } from 'firebase/functions';
-import { firebaseConfig } from './config';
-
-const useEmulators = import.meta.env.VITE_EMULATORS === '1';
-
-export function firebaseApp(): FirebaseApp {
-  return getApps().length ? getApp() : initializeApp(useEmulators ? { ...firebaseConfig, projectId: 'demo-cota' } : firebaseConfig);
-}
+import { firebaseApp, useEmulators } from './app';
 
 let services: { auth: Auth; db: Firestore; fns: Functions } | null = null;
 
