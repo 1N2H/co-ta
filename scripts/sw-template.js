@@ -14,7 +14,8 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('cota-') && k !== CACHE).map((k) => caches.delete(k))))
+      // Keep the version before this one: another tab may still be playing on it.
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('cota-') && k !== CACHE).slice(0, -1).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -22,7 +23,16 @@ self.addEventListener('activate', (event) => {
 // The page asks the waiting worker to take over once the player accepts the update.
 self.addEventListener('message', (event) => {
   if (event.data === 'skip-waiting') self.skipWaiting();
+  // A page asks whether it is already made of this version's files (it was just loaded from the network).
+  if (event.data && event.data.has) event.ports[0].postMessage(event.data.has.every((f) => FILES.some((x) => new URL(x, scope).href === f)));
 });
+
+/** This version's copy first, then any other. */
+const cached = (req) =>
+  caches
+    .open(CACHE)
+    .then((c) => c.match(req, { ignoreVary: true }))
+    .then((hit) => hit || caches.match(req, { ignoreVary: true }));
 
 self.addEventListener('fetch', (event) => {
   const req = event.request;
@@ -42,14 +52,14 @@ self.addEventListener('fetch', (event) => {
           }
           return res;
         })
-        .catch(() => caches.match(INDEX, { ignoreVary: true }).then((r) => r || caches.match(scope, { ignoreVary: true })).then((r) => r || Response.error())),
+        .catch(() => cached(INDEX).then((r) => r || cached(scope)).then((r) => r || Response.error())),
     );
     return;
   }
 
   // Files (hashed scripts, styles, piece images): cache first.
   event.respondWith(
-    caches.match(req, { ignoreVary: true }).then(
+    cached(req).then(
       (hit) =>
         hit ||
         fetch(req).then((res) => {

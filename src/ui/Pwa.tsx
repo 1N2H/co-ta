@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { isIos, pwa } from '../pwa';
 import type { Lang } from './i18n';
 
@@ -65,7 +65,17 @@ export function OfflineNote({ lang }: { lang: Lang }) {
   return st.online ? null : <p className="offline-note">{S[lang].offline}</p>;
 }
 
-/** Shown on every screen when a new version has been downloaded. */
+/** On the main menu nothing can be lost: switch to a downloaded new version without asking. */
+export function useAutoUpdate(onMenu: boolean) {
+  const { updateReady } = usePwa();
+  useEffect(() => {
+    if (!onMenu || !updateReady) return;
+    const id = setTimeout(() => pwa.update(), 600);
+    return () => clearTimeout(id);
+  }, [onMenu, updateReady]);
+}
+
+/** Shown on the other screens (a running game waits for the menu) when a new version has been downloaded. */
 export function UpdateToast() {
   const st = usePwa();
   const [hidden, setHidden] = useState(false);

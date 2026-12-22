@@ -23,6 +23,8 @@ let deferred: InstallPromptEvent | null = null;
 let waiting: ServiceWorker | null = null;
 /** Set when the player accepts an update; only then does a change of worker reload the page. */
 let updating = false;
+/** Another tab already switched to the new version: this page only has to reload. */
+let stale = false;
 const listeners = new Set<() => void>();
 
 const standalone = () =>
@@ -58,6 +60,7 @@ export const pwa = {
   },
   /** Switch to the new version: the page reloads once the new worker is in charge. */
   update() {
+    if (stale) return location.reload();
     if (!waiting) return;
     updating = true;
     waiting.postMessage('skip-waiting');
@@ -68,6 +71,17 @@ export const pwa = {
 export function isIos(): boolean {
   const ua = navigator.userAgent;
   return /iPad|iPhone|iPod/.test(ua) || (ua.includes('Macintosh') && navigator.maxTouchPoints > 1);
+}
+
+/** Is this page already made of the files of that worker's version? (It was loaded after the release.) */
+function isCurrent(w: ServiceWorker): Promise<boolean> {
+  const files = [...document.querySelectorAll<HTMLScriptElement | HTMLLinkElement>('script[type=module][src], link[rel=stylesheet][href]')].map((e) => ('src' in e ? e.src : e.href));
+  return new Promise((resolve) => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = (e) => resolve(e.data === true);
+    setTimeout(() => resolve(false), 1500);
+    w.postMessage({ has: files }, [port2]);
+  });
 }
 
 export function startPwa() {
@@ -85,10 +99,22 @@ export function startPwa() {
   if (window.self !== window.top) return;
 
   // The first install also changes the controller (clients.claim): no reload then.
+  let controlled = navigator.serviceWorker.controller !== null;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!updating) return;
-    updating = false;
-    location.reload();
+    const first = !controlled;
+    controlled = true;
+    if (updating) {
+      updating = false;
+      location.reload();
+      return;
+    }
+    const now = navigator.serviceWorker.controller;
+    if (first || !now) return;
+    waiting = null;
+    void isCurrent(now).then((ok) => {
+      stale = !ok;
+      set({ updateReady: !ok });
+    });
   });
 
   window.addEventListener('load', () => {
@@ -99,10 +125,13 @@ export function startPwa() {
           if (!w) return;
           const check = () => {
             // Only an update when an older version controls the page (not on first install).
-            if (w.state === 'installed' && navigator.serviceWorker.controller) {
+            if (w.state !== 'installed' || !navigator.serviceWorker.controller) return;
+            void isCurrent(w).then((ok) => {
+              // Already showing the new version (the page was just reloaded): nothing to ask.
+              if (ok) return w.postMessage('skip-waiting');
               waiting = w;
               set({ updateReady: true });
-            }
+            });
           };
           check();
           w.addEventListener('statechange', check);

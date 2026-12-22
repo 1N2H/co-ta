@@ -1,7 +1,7 @@
 import { Suspense, lazy, useState } from 'react';
 import { Game, type GameConfig } from './ui/Game';
 import { Rules } from './ui/Rules';
-import { InstallButton, OfflineNote, usePwa } from './ui/Pwa';
+import { InstallButton, OfflineNote, useAutoUpdate, usePwa } from './ui/Pwa';
 import { strings, type Lang } from './ui/i18n';
 import { IconMasks, PieceSvg, type IconSet, type IconSets } from './ui/PieceSvg';
 import { loadCurrent, type CurrentGame } from './ui/archive';
@@ -84,6 +84,7 @@ function Screens({ iconSets, setIconSets }: { iconSets: IconSets; setIconSets: (
   );
   const [lang, setLangState] = useState<Lang>(() => load('cota.lang', 'vi'));
   const pwaState = usePwa();
+  useAutoUpdate(screen.kind === 'menu');
   const [humanSide, setHumanSide] = useState<Side>('red');
   const [level, setLevel] = useState<BotLevel>(() => load<BotLevel>('cota.level', 'normal'));
   const [variant, setVariant] = useState<Variant>(() => load<Variant>('cota.variant', 'standard'));
