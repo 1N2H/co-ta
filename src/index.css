@@ -566,3 +566,6 @@ body:has(.game:not(.replay)) .update-toast { display: none; }
   .draw-offer { left: auto; right: 12px; bottom: 12px; margin: 0; max-width: 256px; flex-wrap: wrap; border: 2px solid var(--accent); }
   .draw-offer > button { flex: 1; }
 }
+
+.played-counter { display: inline-block; margin: -16px 0 24px; padding: 5px 16px; border-radius: 999px; background: #00000040; color: #e7cf9f; }
+.played-counter b { color: var(--accent); font-size: 1.15rem; font-variant-numeric: tabular-nums; }

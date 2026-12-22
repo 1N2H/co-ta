@@ -22,6 +22,7 @@ import { randomRangerCols, type Controller, type CtrlPhase } from './controller'
 import { saveCurrent, saveGame, type CurrentGame } from './archive';
 import type { Lang } from './i18n';
 import type { SheetMeta } from './scoresheet';
+import { reportGames } from './aiProfile';
 import { botMove } from './botWorker';
 
 export interface GameConfig {
@@ -82,6 +83,7 @@ export function useLocalController(config: GameConfig, thinkingLabel: string, la
     if (phase.kind !== 'play') return;
     saveGame(gameId, game, sheet, config.mode === 'bot' ? config.humanSide : 'red');
     saveCurrent({ id: gameId, startedAt, config, state: game });
+    if (game.result) void reportGames();
   }, [game]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Development-only hook so automated UI checks can load a position.

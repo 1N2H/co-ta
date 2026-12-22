@@ -9,6 +9,7 @@ import { cleanWeights, freshAi, reserve, study, type AiInfo, type AiState } from
 import { decodeState, type PublicGame, type UserProfile } from '../../src/online/protocol';
 import { GameError } from '../../src/online/server';
 import { db, games, guard, uidOf, users } from './common';
+import { countLocal } from './played';
 
 const ref = db.collection('ai').doc('state');
 const read = (d: FirebaseFirestore.DocumentSnapshot): AiState => (d.exists ? { ...freshAi(), ...(d.data() as AiState) } : freshAi());
@@ -63,10 +64,10 @@ let cached: { at: number; info: AiInfo } | null = null;
 
 /** Public: what the computer has learned, and how many games are behind it. */
 export const aiInfo = onRequest({ cors: true, maxInstances: 2 }, async (_req, res) => {
-  if (!cached || Date.now() - cached.at > 10 * 60_000) {
-    const [snap, logged] = await Promise.all([ref.get(), countLogged()]);
+  if (!cached || Date.now() - cached.at > 60_000) {
+    const [snap, logged, local] = await Promise.all([ref.get(), countLogged(), countLocal()]);
     const ai = read(snap);
-    cached = { at: Date.now(), info: { version: ai.version, weights: cleanWeights(ai.weights), logged, selfPlayed: ai.selfPlayed } };
+    cached = { at: Date.now(), info: { version: ai.version, weights: cleanWeights(ai.weights), logged, selfPlayed: ai.selfPlayed, played: logged + local } };
   }
-  res.set('Cache-Control', 'public, max-age=600').json(cached.info);
+  res.set('Cache-Control', 'public, max-age=60').json(cached.info);
 });

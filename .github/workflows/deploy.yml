@@ -60,7 +60,12 @@ jobs:
           deploy || { echo "Retrying in 90 s…"; sleep 90; deploy; }
       - name: Computer's learning record (public numbers)
         if: steps.backend.outcome == 'success'
-        run: curl -sS --max-time 60 --retry 3 https://asia-southeast1-co-ta-65320.cloudfunctions.net/aiInfo || echo "::warning::aiInfo does not answer"
+        run: |
+          curl -sS --max-time 60 --retry 3 https://asia-southeast1-co-ta-65320.cloudfunctions.net/aiInfo || echo "::warning::aiInfo does not answer"
+          # An empty report must be refused (400), which shows that the counter can be reached.
+          code=$(curl -sS --max-time 60 -o /dev/null -w '%{http_code}' -X POST -H 'content-type: application/json' -d '{}' https://asia-southeast1-co-ta-65320.cloudfunctions.net/countGames)
+          echo "countGames answers $code"
+          [ "$code" = 400 ] || echo "::warning::countGames answered $code"
       - name: Build web app with online play
         if: steps.backend.outcome == 'success'
         run: VITE_ONLINE=1 npm run build

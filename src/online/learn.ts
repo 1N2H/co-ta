@@ -36,6 +36,8 @@ export interface AiInfo {
   weights: Weights;
   logged: number;
   selfPlayed: number;
+  /** All games people have finished: online, against the computer, and two on one device. */
+  played: number;
 }
 
 export const freshAi = (): AiState => ({ version: 1, weights: DEFAULT_WEIGHTS, logged: 0, selfPlayed: 0, candidate: null, tried: 0, updatedAt: 0 });

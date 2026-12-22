@@ -244,4 +244,19 @@ describe('online play through the emulators', () => {
     expect(info).toMatchObject({ version: 1, logged, selfPlayed: Math.floor(logged / 2) * 2 });
     await expect(getDoc(doc(alice.fs, 'ai', 'state'))).rejects.toThrow(/permission|false for 'get'|No matching allow/i);
   });
+
+  it('the main page counter: every local game once, plus the online ones', async () => {
+    const report = async (body: unknown) => {
+      const r = await fetch('http://127.0.0.1:5001/demo-cota/asia-southeast1/countGames', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      return { status: r.status, played: ((await r.json()) as { played?: number }).played };
+    };
+    const online = (await getDocs(query(collection(alice.fs, 'games'), where('status', '==', 'finished')))).size;
+    expect(await report({ ids: ['mjg0a1b2-aaaaaa', 'mjg0a1b2-bbbbbb'] })).toEqual({ status: 200, played: online + 2 });
+    expect(await report({ ids: ['mjg0a1b2-bbbbbb', 'mjg0a1b2-cccccc'] })).toEqual({ status: 200, played: online + 3 });
+    // Two devices at the same moment, and nonsense.
+    await Promise.all([report({ ids: ['mjg0a1b2-dddddd'] }), report({ ids: ['mjg0a1b2-dddddd'] }), report({ ids: ['mjg0a1b2-eeeeee'] })]);
+    expect((await report({ ids: ['mjg0a1b2-aaaaaa'] })).played).toBe(online + 5);
+    for (const bad of [{}, { ids: 'x' }, { ids: ['games/x'] }, { ids: [] }]) expect((await report(bad)).status).toBe(400);
+    await expect(getDoc(doc(alice.fs, 'stats', 'played'))).rejects.toThrow();
+  });
 });

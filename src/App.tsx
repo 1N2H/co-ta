@@ -1,6 +1,7 @@
 import { Suspense, lazy, useState } from 'react';
 import { Game, type GameConfig } from './ui/Game';
 import { Rules } from './ui/Rules';
+import { PlayedCounter } from './ui/PlayedCounter';
 import { InstallButton, OfflineNote, useAutoUpdate, usePwa } from './ui/Pwa';
 import { strings, type Lang } from './ui/i18n';
 import { IconMasks, PieceSvg, type IconSet, type IconSets } from './ui/PieceSvg';
@@ -187,6 +188,7 @@ function Screens({ iconSets, setIconSets }: { iconSets: IconSets; setIconSets: (
       </div>
       <h1>{t.title}</h1>
       <p className="subtitle">{t.subtitle}</p>
+      <PlayedCounter lang={lang} />
 
       <div className="menu-buttons">
         {current && (

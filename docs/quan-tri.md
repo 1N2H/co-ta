@@ -49,3 +49,11 @@ Kho bài đố nằm trong `src/ui/puzzle/puzzles.json` (150 bài, đủ khoản
 - Dưới 100 ván người chơi dùng được (dài từ 16 nước, không kết thúc vì hết giờ) thì máy chỉ thử thay đổi nhỏ ngẫu nhiên; từ 100 ván mới học theo ván người chơi.
 - Bản mới chỉ thay bản cũ khi thắng rõ sau ít nhất 40 ván đấu với nhau.
 - Số liệu xem ở app: Hướng dẫn → "Máy học chơi cờ". Dữ liệu gốc: Firestore, `ai/state`.
+
+## Bộ đếm ván ở trang chủ
+
+- Số ván = ván online đã kết thúc + ván đấu với máy và ván hai người chung máy đã chơi đến hết (từ 10 nước trở lên).
+- Khi một ván trên máy kết thúc, app gửi **chỉ một mã ván ngẫu nhiên** lên hàm `countGames`; không gửi tên hay nước đi. Mỗi mã chỉ tính một lần. Ván chơi lúc mất mạng được gửi sau.
+- Ván cũ còn lưu trong "Ván đã chơi" trên từng máy được cộng vào khi máy đó mở bản mới.
+- Dữ liệu: Firestore `stats/played` (tổng ván trên máy) và `playedGames` (các mã đã tính).
+- Bộ đếm này **không** dùng cho giới hạn máy tự học; giới hạn đó vẫn chỉ tính ván online.

@@ -23,6 +23,7 @@ import { db, games, guard, idOf, info, loadGame, privRef, profile, queue, saveGa
 
 export * from './community';
 export * from './ai';
+export { countGames } from './played';
 
 // ---------------------------------------------------------------------------
 // Accounts
