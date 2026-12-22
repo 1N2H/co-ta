@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_WEIGHTS, applyMove, evaluate, initialState, legalMoves, resign, type GameState, type Weights } from '../engine';
-import { LEARN_FROM, cleanWeights, freshAi, judge, nudge, playPair, reserve, samplesOf, study, suggest, tune, type Candidate } from './learn';
+import { LEARN_FROM, cleanTrial, cleanUpgrades, cleanWeights, freshAi, infoOf, judge, nudge, playPair, reserve, samplesOf, study, suggest, tune, type Candidate } from './learn';
 
 const random = (seed: number) => () => {
   seed = (seed + 0x6d2b79f5) | 0;
@@ -83,6 +83,28 @@ describe('learning', () => {
     expect(judge(candidate(40, 27))).toBe('accept');
     expect(judge(candidate(42, 30))).toBe('more');
     expect(judge(candidate(240, 126))).toBe('reject');
+  });
+
+  it('writes down every new version, and what came of the others', () => {
+    // One pair short of the first look: whatever these two games bring, the verdict is certain.
+    const start = { ...freshAi(), logged: 120, selfPlayed: 70, tried: 2 };
+    const up = study({ ...start, candidate: { ...candidate(38, 34), source: 'games' as const } }, [], 2, random(5), () => false, 40).ai;
+    expect(up.version).toBe(2);
+    expect(up.upgrades).toHaveLength(1);
+    expect(up.upgrades[0]).toMatchObject({ version: 2, logged: 120, selfPlayed: 72, games: 40, source: 'games' });
+    expect(up.upgrades[0].points).toBeGreaterThanOrEqual(34);
+    expect(infoOf(up, 121, 130)).toMatchObject({ version: 2, logged: 121, played: 130, trial: null, rejected: 2 });
+    const down = study({ ...up, candidate: candidate(38, 14) }, [], 2, random(5), () => false, 40).ai;
+    expect(down.upgrades).toEqual(up.upgrades);
+    expect(infoOf(down, 121, 130)).toMatchObject({ version: 2, rejected: 3 });
+    expect(infoOf({ ...up, candidate: candidate(12, 7) }, 1, 1).trial).toEqual({ games: 12, points: 7 });
+  }, 60_000);
+
+  it('the app shows only a sound history', () => {
+    const u = { version: 2, at: 1, logged: 120, selfPlayed: 72, games: 40, points: 28, source: 'games' };
+    expect(cleanUpgrades([u, null, 5, {}, { ...u, games: 0 }, { ...u, points: 'x' }])).toEqual([u]);
+    for (const x of [undefined, null, 'x', {}]) expect([cleanUpgrades(x), cleanTrial(x)]).toEqual([[], null]);
+    expect(cleanTrial({ games: 0, points: 0 })).toBeNull();
   });
 
   it('a much better player wins the match, so matches do tell', () => {

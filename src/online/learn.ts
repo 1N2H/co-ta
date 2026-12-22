@@ -17,6 +17,19 @@ export interface Candidate {
   points: number;
 }
 
+/** A version that beat the one before it. */
+export interface Upgrade {
+  version: number;
+  at: number;
+  /** Games of people, and games against itself, up to then. */
+  logged: number;
+  selfPlayed: number;
+  /** The match against the version before: games, and points scored (win 1, draw ½). */
+  games: number;
+  points: number;
+  source: Candidate['source'];
+}
+
 export interface AiState {
   version: number;
   weights: Weights;
@@ -27,6 +40,8 @@ export interface AiState {
   candidate: Candidate | null;
   /** Suggestions tried so far. */
   tried: number;
+  /** Every new version since the first, oldest first. */
+  upgrades: Upgrade[];
   updatedAt: number;
 }
 
@@ -38,9 +53,35 @@ export interface AiInfo {
   selfPlayed: number;
   /** All games people have finished: online, against the computer, and two on one device. */
   played: number;
+  upgrades: Upgrade[];
+  /** The version on trial now, if any. */
+  trial: { games: number; points: number } | null;
+  /** Suggestions that were not good enough. */
+  rejected: number;
 }
 
-export const freshAi = (): AiState => ({ version: 1, weights: DEFAULT_WEIGHTS, logged: 0, selfPlayed: 0, candidate: null, tried: 0, updatedAt: 0 });
+/** The public part of the state. */
+export const infoOf = (ai: AiState, logged: number, played: number): AiInfo => ({
+  version: ai.version,
+  weights: cleanWeights(ai.weights),
+  logged,
+  selfPlayed: ai.selfPlayed,
+  played,
+  upgrades: ai.upgrades,
+  trial: ai.candidate && { games: ai.candidate.games, points: ai.candidate.points },
+  rejected: Math.max(0, ai.tried - ai.upgrades.length),
+});
+
+const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+/** Only what can be shown, whatever came over the network or out of the browser's storage. */
+export const cleanUpgrades = (raw: unknown): Upgrade[] =>
+  Array.isArray(raw) ? (raw as Upgrade[]).filter((u) => u && [u.version, u.at, u.logged, u.selfPlayed, u.points].every(num) && num(u.games) && u.games > 0) : [];
+export const cleanTrial = (raw: unknown): AiInfo['trial'] => {
+  const c = raw as AiInfo['trial'] | undefined;
+  return c && num(c.points) && num(c.games) && c.games > 0 ? { games: c.games, points: c.points } : null;
+};
+
+export const freshAi = (): AiState => ({ version: 1, weights: DEFAULT_WEIGHTS, logged: 0, selfPlayed: 0, candidate: null, tried: 0, upgrades: [], updatedAt: 0 });
 
 const PIECES = Object.keys(DEFAULT_WEIGHTS.pieces).filter((t) => t !== 'L') as PieceType[];
 const OTHERS = ['dais', 'stunned', 'advance', 'crossed', 'veteran', 'ranger', 'close', 'near', 'charge'] as const;
@@ -205,6 +246,7 @@ export function judge(c: Candidate): 'accept' | 'reject' | 'more' {
 /**
  * One study session: up to `allowed` games of self-play (already reserved), stopping early
  * when `out` says that time is up. Returns the new state and how many games were played.
+ * `ai.selfPlayed` is the total before this session.
  */
 export function study(ai: AiState, played: GameState[], allowed: number, rand: () => number, out: () => boolean, nodes?: number): { ai: AiState; games: number } {
   let state = ai;
@@ -214,7 +256,11 @@ export function study(ai: AiState, played: GameState[], allowed: number, rand: (
     const next: Candidate = { ...c, games: c.games + 2, points: c.points + playPair(c.weights, state.weights, rand, nodes) };
     games += 2;
     const verdict = judge(next);
-    if (verdict === 'accept') state = { ...state, version: state.version + 1, weights: next.weights, candidate: null, tried: state.tried + 1 };
+    if (verdict === 'accept') {
+      const version = state.version + 1;
+      const up: Upgrade = { version, at: Date.now(), logged: ai.logged, selfPlayed: ai.selfPlayed + games, games: next.games, points: next.points, source: next.source };
+      state = { ...state, version, weights: next.weights, candidate: null, tried: state.tried + 1, upgrades: [...state.upgrades, up] };
+    }
     else if (verdict === 'reject') state = { ...state, candidate: null, tried: state.tried + 1 };
     else state = { ...state, candidate: next };
   }

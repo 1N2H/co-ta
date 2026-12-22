@@ -5,7 +5,7 @@ import { FieldPath } from 'firebase-admin/firestore';
 import { onCall, onRequest } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import type { GameState } from '../../src/engine';
-import { cleanWeights, freshAi, reserve, study, type AiInfo, type AiState } from '../../src/online/learn';
+import { freshAi, infoOf, reserve, study, type AiInfo, type AiState } from '../../src/online/learn';
 import { decodeState, type PublicGame, type UserProfile } from '../../src/online/protocol';
 import { GameError } from '../../src/online/server';
 import { db, games, guard, uidOf, users } from './common';
@@ -47,7 +47,7 @@ async function learn(maxGames: number, maxMs: number, nodes?: number) {
     return { ai, allowed };
   });
   if (allowed === 0) return { logged, selfPlayed: ai.selfPlayed, played: 0, version: ai.version };
-  const r = study(ai, await someGames(), allowed, Math.random, () => Date.now() > until, nodes);
+  const r = study({ ...ai, logged }, await someGames(), allowed, Math.random, () => Date.now() > until, nodes);
   const selfPlayed = await db.runTransaction(async (tx) => {
     const now = read(await tx.get(ref));
     const selfPlayed = now.selfPlayed - (allowed - r.games); // give back what was not played
@@ -77,8 +77,7 @@ let cached: { at: number; info: AiInfo } | null = null;
 export const aiInfo = onRequest({ cors: true, maxInstances: 2 }, async (_req, res) => {
   if (!cached || Date.now() - cached.at > 60_000) {
     const [snap, online, kept, local] = await Promise.all([ref.get(), countOnline(), countKept(), countLocal()]);
-    const ai = read(snap);
-    cached = { at: Date.now(), info: { version: ai.version, weights: cleanWeights(ai.weights), logged: online + kept, selfPlayed: ai.selfPlayed, played: online + local } };
+    cached = { at: Date.now(), info: infoOf(read(snap), online + kept, online + local) };
   }
   res.set('Cache-Control', 'public, max-age=60').json(cached.info);
 });

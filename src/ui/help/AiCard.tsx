@@ -8,6 +8,14 @@ const S = {
     logged: 'Ván người chơi đã ghi',
     self: 'Ván máy tự đấu',
     version: 'Phiên bản máy',
+    history: 'Lịch sử phiên bản',
+    first: 'bản gốc, chưa học gì',
+    at: (logged: number, self: number) => `ở ván người chơi thứ ${logged}, ván tự đấu thứ ${self}`,
+    beat: (v: number, pct: string, games: number) => `Được ${pct} số điểm trước bản ${v} (${games} ván)`,
+    games: 'học từ ván người chơi',
+    random: 'từ một thay đổi ngẫu nhiên',
+    trial: (v: number, games: number, pct: string) => `Đang thử bản ${v}: ${games} ván, được ${pct} số điểm.`,
+    rejected: (n: number) => `Đã loại ${n} bản thử vì không mạnh hơn rõ ràng.`,
   },
   en: {
     title: '🤖 How the computer learns',
@@ -15,12 +23,21 @@ const S = {
     logged: 'Games of people logged',
     self: 'Self-play games',
     version: 'Computer version',
+    history: 'Version history',
+    first: 'the original, before any learning',
+    at: (logged: number, self: number) => `after ${logged} games of people and ${self} against itself`,
+    beat: (v: number, pct: string, games: number) => `Scored ${pct} against version ${v} (${games} games)`,
+    games: 'learned from games of people',
+    random: 'from a random change',
+    trial: (v: number, games: number, pct: string) => `On trial, version ${v}: ${games} games, scoring ${pct}.`,
+    rejected: (n: number) => `${n} ${n === 1 ? 'suggestion' : 'suggestions'} turned down for not being clearly stronger.`,
   },
 };
 
 export function AiCard({ lang }: { lang: Lang }) {
   const t = S[lang];
   const ai = useAiInfo();
+  const pct = (x: { points: number; games: number }) => `${Math.round((100 * x.points) / x.games)}%`;
   return (
     <div className="card">
       <h3>{t.title}</h3>
@@ -34,6 +51,33 @@ export function AiCard({ lang }: { lang: Lang }) {
             </div>
           ))}
         </div>
+      )}
+      {ai && (
+        <>
+          <h4 className="ai-history-title">{t.history}</h4>
+          <ol className="ai-history">
+            {[...ai.upgrades].reverse().map((u) => (
+              <li key={u.version}>
+                <b>{u.version}</b>
+                <span>
+                  {t.beat(u.version - 1, pct(u), u.games)}
+                  <small>
+                    {new Date(u.at).toLocaleDateString(lang)} · {t.at(u.logged, u.selfPlayed)} · {u.source === 'games' ? t.games : t.random}
+                  </small>
+                </span>
+              </li>
+            ))}
+            <li>
+              <b>1</b>
+              <span>{t.first}</span>
+            </li>
+          </ol>
+          {(ai.trial || ai.rejected > 0) && (
+            <p className="muted small">
+              {ai.trial && t.trial(ai.version + 1, ai.trial.games, pct(ai.trial))} {ai.rejected > 0 && t.rejected(ai.rejected)}
+            </p>
+          )}
+        </>
       )}
     </div>
   );

@@ -244,7 +244,7 @@ describe('online play through the emulators', () => {
       expect(r.played).toBe(i === 0 ? r.selfPlayed : 0); // nothing left to play until people do
     }
     const info = (await (await fetch('http://127.0.0.1:5001/demo-cota/asia-southeast1/aiInfo')).json()) as { version: number; logged: number; selfPlayed: number };
-    expect(info).toMatchObject({ version: 1, logged, selfPlayed: Math.floor(logged / 2) * 2 });
+    expect(info).toMatchObject({ version: 1, logged, selfPlayed: Math.floor(logged / 2) * 2, upgrades: [], rejected: 0, trial: { games: Math.floor(logged / 2) * 2 } });
     await expect(getDoc(doc(alice.fs, 'ai', 'state'))).rejects.toThrow(/permission|false for 'get'|No matching allow/i);
   });
 

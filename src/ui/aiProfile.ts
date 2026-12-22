@@ -1,7 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { DEFAULT_WEIGHTS, type Weights } from '../engine';
 import { onProductionHost } from '../firebase/config';
-import { cleanWeights, type AiInfo } from '../online/learn';
+import { cleanTrial, cleanUpgrades, cleanWeights, type AiInfo } from '../online/learn';
 import { BATCH, reportOf } from '../online/logged';
 import { unreported } from '../online/played';
 import { listGames } from './archive';
@@ -16,7 +16,16 @@ const SERVER = import.meta.env.VITE_EMULATORS === '1' ? 'http://127.0.0.1:5001/d
 const available = import.meta.env.VITE_EMULATORS === '1' || (import.meta.env.VITE_ONLINE === '1' && onProductionHost());
 
 const count = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : 0);
-const clean = (x: Partial<AiInfo>): AiInfo => ({ version: Math.max(1, count(x.version)), weights: cleanWeights(x.weights), logged: count(x.logged), selfPlayed: count(x.selfPlayed), played: Math.max(count(x.played), count(x.logged)) });
+const clean = (x: Partial<AiInfo>): AiInfo => ({
+  version: Math.max(1, count(x.version)),
+  weights: cleanWeights(x.weights),
+  logged: count(x.logged),
+  selfPlayed: count(x.selfPlayed),
+  played: Math.max(count(x.played), count(x.logged)),
+  upgrades: cleanUpgrades(x.upgrades),
+  trial: cleanTrial(x.trial),
+  rejected: count(x.rejected),
+});
 
 let info: AiInfo | null = null;
 let fetchedAt = 0;

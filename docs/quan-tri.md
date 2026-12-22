@@ -49,7 +49,7 @@ Kho bài đố nằm trong `src/ui/puzzle/puzzles.json` (150 bài, đủ khoản
 - Mỗi đêm tối đa 60 ván tự đấu và 13 phút chạy.
 - Dưới 100 ván người chơi dùng được (dài từ 16 nước, không kết thúc vì hết giờ) thì máy chỉ thử thay đổi nhỏ ngẫu nhiên; từ 100 ván mới học theo ván người chơi.
 - Bản mới chỉ thay bản cũ khi thắng rõ sau ít nhất 40 ván đấu với nhau.
-- Số liệu xem ở app: Hướng dẫn → "Máy học chơi cờ". Dữ liệu gốc: Firestore, `ai/state`.
+- Số liệu và lịch sử phiên bản (lên bản mới ở ván thứ mấy, được bao nhiêu phần trăm số điểm trước bản cũ, bản đang thử, số bản đã loại) xem ở app: Hướng dẫn → "Máy học chơi cờ". Dữ liệu gốc: Firestore, `ai/state`.
 
 ## Bộ đếm ván ở trang chủ
 
