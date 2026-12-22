@@ -2,7 +2,8 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { DEFAULT_WEIGHTS, type Weights } from '../engine';
 import { onProductionHost } from '../firebase/config';
 import { cleanWeights, type AiInfo } from '../online/learn';
-import { uncounted } from '../online/played';
+import { BATCH, reportOf } from '../online/logged';
+import { unreported } from '../online/played';
 import { listGames } from './archive';
 
 /**
@@ -54,7 +55,11 @@ export async function refreshAi(maxAge = DAY): Promise<AiInfo | null> {
   return info;
 }
 
-const COUNTED = 'cota.counted';
+/** Finished games on this device go to the server (the player is told so on the main page). */
+export const reportsGames = available;
+
+// Until 22 December 2026 only the ids were sent; games counted then are reported again with their moves.
+const REPORTED = 'cota.reported';
 let reporting = false;
 
 /** Tell the server about games finished on this device, once each (also those from before, or played offline). */
@@ -62,16 +67,20 @@ export async function reportGames(): Promise<void> {
   if (!available || !navigator.onLine || reporting) return;
   reporting = true;
   try {
+    localStorage.removeItem('cota.counted');
     const games = listGames();
-    const done = JSON.parse(localStorage.getItem(COUNTED) || '[]') as string[];
-    const ids = uncounted(games, done);
-    if (ids.length === 0) return;
-    const res = await fetch(`${SERVER}/countGames`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ids }) });
-    if (!res.ok) return;
     const here = new Set(games.map((g) => g.id));
-    localStorage.setItem(COUNTED, JSON.stringify([...done.filter((id) => here.has(id)), ...ids]));
-    const played = count(((await res.json()) as Partial<AiInfo>).played);
-    keep({ ...(info ?? clean({})), played: Math.max(played, info?.played ?? 0) });
+    let done = (JSON.parse(localStorage.getItem(REPORTED) || '[]') as string[]).filter((id) => here.has(id));
+    const waiting = unreported(games, done);
+    for (let i = 0; i < waiting.length; i += BATCH) {
+      const batch = waiting.slice(i, i + BATCH);
+      const res = await fetch(`${SERVER}/countGames`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ games: batch.map(reportOf) }) });
+      if (!res.ok) return;
+      done = [...done, ...batch.map((g) => g.id)];
+      localStorage.setItem(REPORTED, JSON.stringify(done));
+      const played = count(((await res.json()) as Partial<AiInfo>).played);
+      keep({ ...(info ?? clean({})), played: Math.max(played, info?.played ?? 0) });
+    }
   } catch {
     /* offline or not deployed yet: next time */
   } finally {

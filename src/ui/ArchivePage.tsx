@@ -8,7 +8,7 @@ import { resultText } from './scoresheet';
 const S = {
   vi: {
     title: '📜 Ván đã chơi',
-    hint: 'Các ván chơi với máy và hai người cùng máy được lưu trên thiết bị này. Ván online xem trong Hồ sơ → Lịch sử.',
+    hint: 'Các ván chơi với máy và hai người cùng máy được lưu trên thiết bị này; khi chơi xong, nước đi được gửi lên máy chủ (không kèm tên) để máy học. Ván online xem trong Hồ sơ → Lịch sử.',
     empty: 'Chưa có ván nào. Chơi một ván rồi quay lại đây nhé.',
     open: 'Xem lại',
     del: 'Xoá',
@@ -19,7 +19,7 @@ const S = {
   },
   en: {
     title: '📜 Played games',
-    hint: 'Games against the computer and two-player games on this device are saved here. Online games are under Profile → History.',
+    hint: 'Games against the computer and two-player games on this device are saved here; when they end, their moves go to the server (no names) so the computer can learn. Online games are under Profile → History.',
     empty: 'No games yet. Play one and come back.',
     open: 'Replay',
     del: 'Delete',

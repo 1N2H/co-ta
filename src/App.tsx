@@ -1,6 +1,7 @@
 import { Suspense, lazy, useState } from 'react';
 import { Game, type GameConfig } from './ui/Game';
 import { Rules } from './ui/Rules';
+import { reportsGames } from './ui/aiProfile';
 import { PlayedCounter } from './ui/PlayedCounter';
 import { InstallButton, OfflineNote, useAutoUpdate, usePwa } from './ui/Pwa';
 import { strings, type Lang } from './ui/i18n';
@@ -299,6 +300,13 @@ function Screens({ iconSets, setIconSets }: { iconSets: IconSets; setIconSets: (
           </select>
         </label>
       </div>
+      {reportsGames && (
+        <p className="muted small">
+          {lang === 'vi'
+            ? 'Ván đấu với máy và ván hai người cùng máy, khi chơi xong, được gửi lên máy chủ để đếm và để máy học: chỉ có nước đi và kết quả, không có tên.'
+            : 'Games against the computer and on one shared device are sent to the server when they end, to be counted and for the computer to learn from: moves and result only, no names.'}
+        </p>
+      )}
       <p className="muted small">{t.prototype}</p>
     </div>
   );

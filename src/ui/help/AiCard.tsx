@@ -4,15 +4,15 @@ import type { Lang } from '../i18n';
 const S = {
   vi: {
     title: '🤖 Máy học chơi cờ',
-    text: 'Mỗi đêm, máy học từ các ván online đã kết thúc rồi tự đấu thử với chính nó. Số ván tự đấu không bao giờ vượt số ván online người thật đã chơi. Bản mới chỉ được dùng khi thắng bản cũ rõ ràng.',
-    logged: 'Ván online đã ghi',
+    text: 'Mỗi đêm, máy học từ các ván có người chơi đã kết thúc (online, đấu với máy, hai người cùng máy) rồi tự đấu thử với chính nó. Số ván tự đấu không bao giờ vượt số ván có người chơi đã ghi. Bản mới chỉ được dùng khi thắng bản cũ rõ ràng. Ván chơi trên máy được gửi lên máy chủ khi kết thúc: chỉ có các nước đi và kết quả, không có tên.',
+    logged: 'Ván người chơi đã ghi',
     self: 'Ván máy tự đấu',
     version: 'Phiên bản máy',
   },
   en: {
     title: '🤖 How the computer learns',
-    text: 'Every night the computer studies the online games that have ended, then plays itself. It never plays itself more often than people have played online. A new version is used only when it clearly beats the old one.',
-    logged: 'Online games logged',
+    text: 'Every night the computer studies finished games with a person in them (online, against the computer, two on one device), then plays itself. It never plays itself more often than the logged games of people. A new version is used only when it clearly beats the old one. Games on this device are sent to the server when they end: the moves and the result only, no names.',
+    logged: 'Games of people logged',
     self: 'Self-play games',
     version: 'Computer version',
   },

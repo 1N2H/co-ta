@@ -1,6 +1,6 @@
 // How the computer opponent learns. Pure functions; the Cloud Function `learnNightly` runs them.
 //
-// 1. Finished online games suggest new numbers for the evaluation (what each piece and
+// 1. Finished games with a person in them (online or on one device) suggest new numbers for the evaluation (what each piece and
 //    position is worth): those that best predict who won.
 // 2. The suggestion plays the current version. The games it plays against itself may never
 //    outnumber the games people have played (the author's condition): see `reserve`.
@@ -20,7 +20,7 @@ export interface Candidate {
 export interface AiState {
   version: number;
   weights: Weights;
-  /** Finished online games at the last count. */
+  /** Finished games of people, online or reported by their devices, at the last count. */
   logged: number;
   /** Games the computer has played against itself, ever. Never more than `logged`. */
   selfPlayed: number;

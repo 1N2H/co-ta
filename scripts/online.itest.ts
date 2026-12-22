@@ -1,3 +1,6 @@
+import { rangersOf, type Variant } from '../src/engine';
+import { reportOf } from '../src/online/logged';
+import { randomGame } from '../src/online/testgame';
 import { describe, expect, it, beforeAll } from 'vitest';
 import { initializeApp, type FirebaseApp } from 'firebase/app';
 import { connectAuthEmulator, createUserWithEmailAndPassword, getAuth } from 'firebase/auth';
@@ -258,5 +261,30 @@ describe('online play through the emulators', () => {
     expect((await report({ ids: ['mjg0a1b2-aaaaaa'] })).played).toBe(online + 5);
     for (const bad of [{}, { ids: 'x' }, { ids: ['games/x'] }, { ids: [] }]) expect((await report(bad)).status).toBe(400);
     await expect(getDoc(doc(alice.fs, 'stats', 'played'))).rejects.toThrow();
+  });
+
+  it('games on a device count towards self-play too, once the server has replayed them', async () => {
+    type Info = { logged: number; selfPlayed: number; played: number };
+    const report = async (games: unknown[]) => (await fetch('http://127.0.0.1:5001/demo-cota/asia-southeast1/countGames', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ games }) })).status;
+    const learn = () => alice.call<Info>('learnNow', { nodes: 60 });
+    const local = (id: string, seed: number, variant?: Variant) => {
+      const g = randomGame(seed, variant);
+      return reportOf({ id, variant: g.variant, rangers: rangersOf(g), history: g.history, result: g.result });
+    };
+    const before = await learn();
+    // mjg0a1b2-aaaaaa was counted earlier by its id alone; the last one breaks the rules.
+    const good = [local('mjg0a1b2-aaaaaa', 1), local('mjg0a1b2-ffffff', 2), local('mjg0a1b2-gggggg', 3, 'beginner'), local('mjg0a1b2-hhhhhh', 4)];
+    const broken = { ...local('mjg0a1b2-iiiiii', 5), rangers: { red: [1, 7], green: [1, 7, 9] } };
+    const total = async () => ((await (await fetch('http://127.0.0.1:5001/demo-cota/asia-southeast1/countGames', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ids: ['mjg0a1b2-aaaaaa'] }) })).json()) as Info).played;
+    const count = await total();
+    expect(await Promise.all([report([...good, broken]), report(good)])).toEqual([200, 200]);
+    expect(await report(good)).toBe(200);
+    expect(await total()).toBe(count + 4); // all but the one already counted
+    const after = await learn();
+    expect(after.logged).toBe(before.logged + 4); // all but the broken one
+    expect(after.selfPlayed).toBe(Math.floor(after.logged / 2) * 2);
+    expect(after.played).toBe(after.selfPlayed - before.selfPlayed);
+    for (const bad of [[], [null], [{ id: 'games/x' }], Array.from({ length: 11 }, (_, i) => local(`mjg0a1b2-j${i}`, 1))]) expect(await report(bad)).toBe(400);
+    await expect(getDoc(doc(alice.fs, 'localGames', 'mjg0a1b2-ffffff'))).rejects.toThrow();
   });
 });

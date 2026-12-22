@@ -43,8 +43,9 @@ Kho bài đố nằm trong `src/ui/puzzle/puzzles.json` (150 bài, đủ khoản
 
 ## Máy tự học
 
-- Mỗi đêm lúc 3:20, hàm `learnNightly` đếm số ván online đã kết thúc, học từ các ván đó rồi cho bản mới đấu với bản đang dùng.
-- **Điều kiện của tác giả:** tổng số ván máy tự đấu không bao giờ vượt tổng số ván người chơi đã ghi. Số ván được "giữ chỗ" trước khi đấu, nên máy chủ có sập giữa chừng cũng không vượt.
+- Mỗi đêm lúc 3:20, hàm `learnNightly` đếm số ván có người chơi đã ghi, học từ các ván đó rồi cho bản mới đấu với bản đang dùng.
+- **Điều kiện của tác giả:** tổng số ván máy tự đấu không bao giờ vượt tổng số ván người chơi đã ghi. "Cứ có người trong đó là có tính" (22/12/2026): ván online, ván đấu với máy, ván hai người chung máy. Số ván được "giữ chỗ" trước khi đấu, nên máy chủ có sập giữa chừng cũng không vượt.
+- Ván trên máy chỉ được ghi khi máy chủ đi lại đủ các nước và thấy đúng luật.
 - Mỗi đêm tối đa 60 ván tự đấu và 13 phút chạy.
 - Dưới 100 ván người chơi dùng được (dài từ 16 nước, không kết thúc vì hết giờ) thì máy chỉ thử thay đổi nhỏ ngẫu nhiên; từ 100 ván mới học theo ván người chơi.
 - Bản mới chỉ thay bản cũ khi thắng rõ sau ít nhất 40 ván đấu với nhau.
@@ -53,7 +54,8 @@ Kho bài đố nằm trong `src/ui/puzzle/puzzles.json` (150 bài, đủ khoản
 ## Bộ đếm ván ở trang chủ
 
 - Số ván = ván online đã kết thúc + ván đấu với máy và ván hai người chung máy đã chơi đến hết (từ 10 nước trở lên).
-- Khi một ván trên máy kết thúc, app gửi **chỉ một mã ván ngẫu nhiên** lên hàm `countGames`; không gửi tên hay nước đi. Mỗi mã chỉ tính một lần. Ván chơi lúc mất mạng được gửi sau.
+- Khi một ván trên máy kết thúc, app gửi mã ván ngẫu nhiên, vị trí Biệt kích, các nước đi và kết quả lên hàm `countGames`; **không có tên**. App có báo điều này ở trang chủ, trong "Ván đã chơi" và "Máy học chơi cờ". Mỗi mã chỉ tính một lần. Ván chơi lúc mất mạng được gửi sau.
 - Ván cũ còn lưu trong "Ván đã chơi" trên từng máy được cộng vào khi máy đó mở bản mới.
-- Dữ liệu: Firestore `stats/played` (tổng ván trên máy) và `playedGames` (các mã đã tính).
-- Bộ đếm này **không** dùng cho giới hạn máy tự học; giới hạn đó vẫn chỉ tính ván online.
+- Dữ liệu: Firestore `stats/played` (tổng ván trên máy), `playedGames` (các mã đã tính), `localGames` (ván hợp lệ, để máy học).
+- Ván máy tự đấu **không bao giờ** cộng vào bộ đếm.
+- Bộ đếm có thể cao hơn "Ván người chơi đã ghi" một chút: ván không kiểm tra lại được vẫn được đếm nhưng không dùng để học.

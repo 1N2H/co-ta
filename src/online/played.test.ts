@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_IDS, MIN_PLIES, newIds, uncounted } from './played';
+import { MAX_IDS, MIN_PLIES, newIds, unreported } from './played';
 
 const id = (n: number) => `mjg0a1b2-${(100000 + n).toString(36)}`;
 const game = (n: number, plies: number, result: unknown = { winner: 'red' }) => ({ id: id(n), result, history: Array.from({ length: plies }) });
@@ -7,8 +7,8 @@ const game = (n: number, plies: number, result: unknown = { winner: 'red' }) => 
 describe('counting games played on a device', () => {
   it('counts finished games once, and not those that were only tried out', () => {
     const games = [game(1, 40), game(2, 40, null), game(3, MIN_PLIES - 1), game(4, MIN_PLIES), game(5, 80)];
-    expect(uncounted(games, [])).toEqual([id(1), id(4), id(5)]);
-    expect(uncounted(games, [id(1), id(5)])).toEqual([id(4)]);
+    expect(unreported(games, []).map((g) => g.id)).toEqual([id(1), id(4), id(5)]);
+    expect(unreported(games, [id(1), id(5)]).map((g) => g.id)).toEqual([id(4)]);
   });
 
   it('accepts only what the app sends', () => {

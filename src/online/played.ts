@@ -11,8 +11,8 @@ export function newIds(raw: unknown): string[] | null {
   return ids.every((id): id is string => typeof id === 'string' && /^[a-z0-9]{7,10}-[a-z0-9]{1,8}$/.test(id)) ? ids : null;
 }
 
-/** Finished games on this device that have not been counted yet. */
-export function uncounted(games: { id: string; result: unknown; history: unknown[] }[], counted: string[]): string[] {
-  const done = new Set(counted);
-  return games.filter((g) => g.result && g.history.length >= MIN_PLIES && !done.has(g.id) && newIds([g.id])).map((g) => g.id).slice(0, MAX_IDS);
+/** Finished games on this device that have not been reported yet. */
+export function unreported<G extends { id: string; result: unknown; history: unknown[] }>(games: G[], reported: string[]): G[] {
+  const done = new Set(reported);
+  return games.filter((g) => g.result && g.history.length >= MIN_PLIES && !done.has(g.id) && newIds([g.id]));
 }
