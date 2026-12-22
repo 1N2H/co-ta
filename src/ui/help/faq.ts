@@ -53,8 +53,8 @@ export const FAQ: Faq[] = [
     keys: ['bien ban', 'ghi lai', 'luu', 'luu van', 'in', 'in bien ban', 'nuoc di', 'van da choi', 'xem lai', 'record', 'score sheet', 'notation', 'print', 'save', 'saved games', 'replay', 'moves'],
     q: { vi: 'App có ghi lại các nước đi không? Xem và in biên bản ở đâu?', en: 'Does the app record the moves? Where can I see and print the score sheet?' },
     a: {
-      vi: 'Có. Trong lúc chơi, bảng “Biên bản” (dưới khu Xung phong) ghi mọi nước theo ký hiệu của sách luật; bên dưới có nút Sao chép, Tải về (.txt) và In biên bản. Ván chơi với máy và hai người cùng máy được tự lưu trên thiết bị: vào menu → “📜 Ván đã chơi” để xem lại từng nước và in. Ván online xem ở Hồ sơ → Lịch sử → Xem lại.',
-      en: 'Yes. While playing, the “Moves” list (under Charges) records every ply in the rule-book notation, with Copy, Download (.txt) and Print buttons below it. Games against the computer and two-player games are saved on this device: menu → “📜 Played games” to replay and print them. Online games are under Profile → History → Replay.',
+      vi: 'Có. Trong lúc chơi, bảng “Biên bản” (dưới phần chú giải) ghi mọi nước theo ký hiệu của sách luật; bên dưới có nút Sao chép, Tải về (.txt) và In biên bản. Ván chơi với máy và hai người cùng máy được tự lưu trên thiết bị: vào menu → “📜 Ván đã chơi” để xem lại từng nước và in. Ván online xem ở Hồ sơ → Lịch sử → Xem lại.',
+      en: 'Yes. While playing, the “Moves” list (under the legend) records every ply in the rule-book notation, with Copy, Download (.txt) and Print buttons below it. Games against the computer and two-player games are saved on this device: menu → “📜 Played games” to replay and print them. Online games are under Profile → History → Replay.',
     },
   },
   {

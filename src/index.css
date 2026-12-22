@@ -378,7 +378,7 @@ label.inline { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 8
 }
 /*
  * Any landscape screen (author's layout): the board as tall as the window in the middle; both
- * daises on the left, each next to its own side of the board; charges, buttons and moves on
+ * daises (with their charges) on the left, each next to its own side of the board; buttons and moves on
  * the right. The right column's box is dissolved so that its dais can move to the left.
  */
 @media (orientation: landscape) and (min-width: 640px) {
@@ -539,3 +539,30 @@ body:has(.game:not(.replay)) .update-toast { display: none; }
   .over-card { position: fixed; left: 0; right: 0; bottom: 0; z-index: 9; margin: 0 auto; max-width: 560px; border-radius: 16px 16px 0 0; border-bottom: 0; padding-bottom: calc(12px + env(safe-area-inset-bottom)); box-shadow: 0 -8px 24px #0008; }
 }
 @media (prefers-reduced-motion: reduce) { .over-card { animation: none; } }
+
+/* Author's order: undo, hint, HURRAH; then the smaller buttons, legend, moves, instructions.
+   Each side's charges are in its own box; an upright phone keeps both together in the panel. */
+.dais-head { display: flex; flex-wrap: wrap; gap: 2px 12px; justify-content: space-between; align-items: center; }
+.dais-charges { gap: 6px; }
+.dais-charges small { font-weight: 600; color: var(--muted); }
+.panel > .charges { display: none; }
+.panel > .actions { margin-top: 0; }
+.panel > .actions.minor { margin-top: 6px; }
+.actions.minor button { font-size: 0.82rem; padding: 5px 6px; }
+.hurrah-btn { background: #ff9f0a; border-color: #c26e00; color: #2b1a00; font-weight: 800; }
+.hurrah-btn:hover:not(:disabled) { background: #ffb340; }
+.hurrah-btn.on { box-shadow: inset 0 0 0 3px #7d3f00; }
+.board .ready { animation: danger 1.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .board .ready { animation: none; } }
+@media (max-width: 600px) and (orientation: portrait) {
+  .panel > .charges { display: flex; }
+  .dais-charges { display: none; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .dais-charges small { display: none; }
+}
+/* A draw offer must not cover the board either: it goes to the corner under the right column. */
+@media (orientation: landscape) and (min-width: 640px) {
+  .draw-offer { left: auto; right: 12px; bottom: 12px; margin: 0; max-width: 256px; flex-wrap: wrap; border: 2px solid var(--accent); }
+  .draw-offer > button { flex: 1; }
+}

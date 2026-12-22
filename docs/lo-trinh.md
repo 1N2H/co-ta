@@ -14,3 +14,10 @@ Tài liệu yêu cầu (req) rất lớn, gần bằng một nền tảng như c
 | 7. App điện thoại | Đóng gói iOS/Android (Capacitor), thông báo đẩy, đưa lên App Store và Google Play. | FCM |
 
 Quy mô trong tài liệu (1000+ người dùng, 100+ người online, 10+ trận cùng lúc) nằm trong khả năng của Firebase. Ở quy mô này, chi phí hằng tháng gần như bằng 0.
+
+## Bố cục màn chơi (tác giả, 22/12/2026)
+
+- Màn hình ngang: hai hậu cứ ở cột trái, **lượt xung phong của mỗi bên nằm trong khung hậu cứ của bên đó**.
+- Cột phải từ trên xuống: Đi lại, Gợi ý, **HURRAH!** → Hiến tế, Bỏ lượt, Đầu hàng (nút nhỏ) → chú giải → Biên bản → dòng hướng dẫn.
+- Nút HURRAH!: viền cam các Lính xung phong được; chọn một Lính thì chỉ hiện ô xung phong.
+- Bảng kết quả và lời xin hoà không được che bàn cờ.

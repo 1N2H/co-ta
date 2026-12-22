@@ -3,6 +3,7 @@ import {
   RANGER_COUNT,
   analyze,
   applyMove,
+  legalMoves,
   lordThreats,
   skipAllowed,
   colOf,
@@ -73,6 +74,8 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
   // Online, our side is only known once the game loads: turn the board then.
   useEffect(() => setFlipped(c.initialFlip), [c.initialFlip]);
   const [sac, setSac] = useState<SacUi>(emptySacUi);
+  /** HURRAH pressed: show who can charge, and only the charges of the Troop chosen. */
+  const [charging, setCharging] = useState(false);
 
   const [hint, setHint] = useState<Move | 'thinking' | null>(null);
   const [sound, setSoundOn] = useState(soundOn);
@@ -80,6 +83,7 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
   // Any new game state clears the in-progress selections.
   useEffect(() => {
     setHint(null);
+    setCharging(false);
     setSelected(null);
     setModal((m) => (m?.kind === 'over' && game.result ? m : null));
     setSac(emptySacUi());
@@ -122,6 +126,17 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
   // ---- moves ---------------------------------------------------------------------------
   const selMoves = useMemo(() => (selected === null || !humanTurn ? [] : movesForPiece(game, selected, analysis)), [selected, game, analysis, humanTurn]);
 
+  // Own Troops that may charge now (piece ids).
+  const chargers = useMemo(
+    () => new Set(humanTurn && game.charges[game.turn] > 0 ? legalMoves(game).filter((m) => m.charge > 0).map((m) => m.piece) : []),
+    [game, humanTurn],
+  );
+  const toggleCharging = () => {
+    setHint(null);
+    if (!charging && (selected === null || !chargers.has(selected))) setSelected(null);
+    setCharging(!charging);
+  };
+
   const targets = useMemo(() => {
     const map = new Map<number, TargetKind>();
     const rank = (m: Move): TargetKind => {
@@ -132,26 +147,29 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
     };
     const order: TargetKind[] = ['kill', 'move', 'deploy', 'reveal', 'charge'];
     for (const m of selMoves) {
+      if (charging && !m.charge) continue;
       const k = rank(m);
       const cur = map.get(m.to);
       if (!cur || order.indexOf(k) < order.indexOf(cur)) map.set(m.to, k);
     }
     return map;
-  }, [selMoves]);
+  }, [selMoves, charging]);
   // Tiles where the piece would walk into a surround (the rule book's "obvious trap").
   const traps = useMemo(() => {
     const first = new Map<number, Move>();
     for (const m of selMoves) {
+      if (charging && !m.charge) continue;
       const cur = first.get(m.to);
       if (!cur || m.charge < cur.charge || (m.charge === cur.charge && !m.reveal && cur.reveal)) first.set(m.to, m);
     }
     return new Set([...first.values()].filter((m) => walksIntoSurround(game, m)).map((m) => m.to));
-  }, [selMoves, game]);
+  }, [selMoves, game, charging]);
 
   const hinted = hint && hint !== 'thinking' ? hint : null;
   const shownTargets = useMemo(() => (hinted ? new Map<number, TargetKind>([[hinted.express?.to ?? hinted.to, 'chosen']]) : targets), [hinted, targets]);
   const askHint = () => {
     setHint('thinking');
+    setCharging(false);
     setSelected(null);
     const at = game;
     c.hint!()
@@ -221,7 +239,7 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
     : undefined;
 
   const chooseMove = (tile: number) => {
-    const vs = selMoves.filter((m) => m.to === tile);
+    const vs = selMoves.filter((m) => m.to === tile && (!charging || m.charge > 0));
     if (vs.length === 0) return;
     if (vs[0].kind === 'pigeon') {
       const base = vs.find((m) => !m.express)!;
@@ -290,13 +308,26 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
     turns[n - 1][h.side] = h.san;
   }
 
+  const pips = (side: Side) => (
+    <span className="pips" role="img" aria-label={`${t.charges}: ${game.charges[side]}/3`}>
+      {[0, 1, 2].map((i) => (
+        <i key={i} className={i < game.charges[side] ? 'on' : ''} />
+      ))}
+    </span>
+  );
   const dais = (side: Side) => {
     const waiting = game.pieces.filter((p) => p.side === side && p.zone === 'dais');
     const grave = game.pieces.filter((p) => p.zone === 'dead' && (p.diedAs ?? p.side) === other(side));
     return (
       <div className={`dais dais-${side}`}>
-        <div className="dais-title">
-          {sideName(side)} · {t.dais}
+        <div className="dais-title dais-head">
+          <span>
+            {sideName(side)} · {t.dais}
+          </span>
+          <span className={`dais-charges charge-row ${side}`} title={t.charges}>
+            <small>{t.charges}</small>
+            {pips(side)}
+          </span>
         </div>
         <div className="dais-slots">
           {waiting.map((p) => (
@@ -391,6 +422,7 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
             ghosts={ghosts}
             fallen={fallen}
             traps={hinted ? undefined : traps}
+            ready={charging ? new Set([...chargers].filter((id) => id !== selected).map((id) => game.pieces[id].pos!)) : undefined}
             onTileClick={onTileClick}
           />
         </main>
@@ -442,42 +474,8 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
                 </div>
               </section>
             )}
-            <div className="charges">
-              <h3 style={{ margin: '0 0 4px' }}>{t.charges}</h3>
-              {(['red', 'green'] as Side[]).map((s) => (
-                <div key={s} className={`charge-row ${s}`}>
-                  <span>{sideName(s)}</span>
-                  <span className="pips">
-                    {[0, 1, 2].map((i) => (
-                      <i key={i} className={i < game.charges[s] ? 'on' : ''} />
-                    ))}
-                  </span>
-                </div>
-              ))}
-              {game.charges[game.turn] > 0 && humanTurn && (
-                <p className={`hint ${[...targets.values()].includes('charge') ? 'charge-now' : ''}`}>
-                  {[...targets.values()].includes('charge') ? t.chargeHere : t.chargeHowTo}
-                </p>
-              )}
-            </div>
             <div className="actions">
-              <button onClick={() => humanTurn && c.skip()} disabled={!humanTurn || !skipAllowed(game)} title={skipAllowed(game) ? undefined : t.noThirdSkip}>
-                {t.skip}
-              </button>
-              <button
-                onClick={() => {
-                  setSelected(null);
-                  setSac({ ...emptySacUi(), offer: new Set() });
-                }}
-                disabled={!humanTurn || !!sac.offer || !sacrificeEligible(game, game.turn)}
-              >
-                {t.sacrifice}
-              </button>
-              {c.draw ? (
-                <button onClick={c.draw.offer} disabled={!c.draw.canOffer || !!game.result || phase.kind !== 'play'}>
-                  {offered && !drawAsked ? t.drawSent : t.drawOffer}
-                </button>
-              ) : (
+              {!c.draw && (
                 <button onClick={c.undo} disabled={!c.canUndo}>
                   {t.undo}
                 </button>
@@ -487,9 +485,43 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
                   <span className="nowrap">{hint === 'thinking' ? '…' : t.hint}</span>
                 </button>
               )}
+              <button className={`hurrah-btn ${charging ? 'on' : ''}`} onClick={toggleCharging} disabled={!humanTurn || !!sac.offer || chargers.size === 0} aria-pressed={charging} title={t.chargeHowTo}>
+                HURRAH!
+              </button>
+            </div>
+            <div className="actions minor">
+              <button
+                onClick={() => {
+                  setSelected(null);
+                  setCharging(false);
+                  setSac({ ...emptySacUi(), offer: new Set() });
+                }}
+                disabled={!humanTurn || !!sac.offer || !sacrificeEligible(game, game.turn)}
+              >
+                {t.sacrifice}
+              </button>
+              <button onClick={() => humanTurn && c.skip()} disabled={!humanTurn || !skipAllowed(game)} title={skipAllowed(game) ? undefined : t.noThirdSkip}>
+                {t.skip}
+              </button>
+              {c.draw && (
+                <button onClick={c.draw.offer} disabled={!c.draw.canOffer || !!game.result || phase.kind !== 'play'}>
+                  {offered && !drawAsked ? t.drawSent : t.drawOffer}
+                </button>
+              )}
               <button onClick={() => setModal({ kind: 'resign' })} disabled={!!game.result || phase.kind !== 'play' || c.busy}>
                 {t.resign}
               </button>
+            </div>
+            {charging && <p className="hint-line">📣 {[...shownTargets.values()].includes('charge') ? t.chargeHere : t.chargePick}</p>}
+            {/* Only on an upright phone, where the other side's box is far down the page. */}
+            <div className="charges">
+              <h3 style={{ margin: '0 0 4px' }}>{t.charges}</h3>
+              {(['red', 'green'] as Side[]).map((side) => (
+                <div key={side} className={`charge-row ${side}`}>
+                  <span>{sideName(side)}</span>
+                  {pips(side)}
+                </div>
+              ))}
             </div>
             {hinted && (
               <p className="hint-line">
@@ -559,6 +591,11 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
                 {names[game.pieces[selected].type === 'T' && game.pieces[selected].ranger && game.pieces[selected].revealed ? 'R' : game.pieces[selected].type]}
                 {game.pieces[selected].pos !== null ? ` · ${tileName(game.pieces[selected].pos!)}` : ''}
                 {analysis.stunned[selected] ? ` · ${t.stunned}` : ''}
+              </p>
+            )}
+            {game.charges[game.turn] > 0 && humanTurn && !charging && (
+              <p className={`hint ${[...shownTargets.values()].includes('charge') ? 'charge-now' : ''}`}>
+                {[...shownTargets.values()].includes('charge') ? t.chargeHere : t.chargeHowTo}
               </p>
             )}
           </div>

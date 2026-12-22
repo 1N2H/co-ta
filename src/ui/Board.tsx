@@ -24,6 +24,8 @@ interface Props {
   fallen?: { tile: number; from: number | null; look: PieceLook; captured: boolean }[];
   /** Targets where the moving piece would be surrounded. */
   traps?: Set<number>;
+  /** Tiles of the Troops that may charge (HURRAH button). */
+  ready?: Set<number>;
   /** Enemy pieces that could kill the Lord of the side to move: they and the Lord are marked. */
   danger?: number[];
   /** Tutorial: darken everything except these tiles. */
@@ -137,7 +139,7 @@ const Tiles = memo(function Tiles({ flipped }: { flipped: boolean }) {
   return <>{tiles}</>;
 });
 
-export function Board({ state, analysis, sets, flipped, selectedTile, targets, lastMove, secretSide, setupPick, marked, ghosts, fallen, traps, danger, spotlight, onTileClick }: Props) {
+export function Board({ state, analysis, sets, flipped, selectedTile, targets, lastMove, secretSide, setupPick, marked, ghosts, fallen, traps, ready, danger, spotlight, onTileClick }: Props) {
   const xy = (t: number) => tileXY(t, flipped);
   const highlight = [];
   if (lastMove) {
@@ -243,6 +245,10 @@ export function Board({ state, analysis, sets, flipped, selectedTile, targets, l
             <rect key={`dg${t}`} x={x - 0.46} y={y - 0.46} width={0.92} height={0.92} rx={0.16} fill="none" stroke="#ff3b30" strokeWidth={lord ? 0.08 : 0.035} strokeDasharray={lord ? undefined : '0.12 0.08'} className={`mark ${lord ? 'danger' : ''}`} />
           );
         })}
+      {ready && [...ready].map((t) => {
+        const [x, y] = xy(t);
+        return <rect key={`r${t}`} x={x - 0.45} y={y - 0.45} width={0.9} height={0.9} rx={0.14} fill="none" stroke="#ff9f0a" strokeWidth={0.07} className="mark ready" />;
+      })}
       {marks}
       {traps && [...traps].map((t) => {
         const [x, y] = xy(t);
