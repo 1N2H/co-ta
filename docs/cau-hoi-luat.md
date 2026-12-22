@@ -62,6 +62,11 @@ Bản thử nghiệm hiện tại đã cài toàn bộ luật trong sách luật
 - **Bản cơ bản không có hiến tế** (dù có Diều). → **Đã sửa.**
 - **Ký hiệu thả quân:** ghi như nước thường, ví dụ `Sd8`. Chỉ khi hai quân cùng loại cùng tới được một ô mới ghi thêm, giống cờ vua: quân trên bàn thêm cột (hoặc hàng nếu cột không phân biệt được; khi quân kia ở hậu cứ thì thêm hàng, ví dụ `P8d5`), quân thả từ hậu cứ thêm `@` (`P@d5`). → **Đã sửa** (áp dụng cho mọi quân, ví dụ hai Lính cùng tới f6: `Tef6`).
 
+## Đợt 7 (12/2026): góp ý của tác giả
+
+- **Gián điệp ở đất nhà** không có cả phá hoại lẫn tàng hình; chỉ có thể ăn Gián điệp địch hoặc làm nó lộ diện. → **Đã sửa.** Theo sách luật ("both their effects are negated"), hai Gián điệp đối địch đứng cạnh nhau thì mất **cả** phá hoại **lẫn** tàng hình; trước đây app quên phần tàng hình. Gián điệp đang bị choáng thì không làm lộ được ai.
+- **Huy hiệu hiệu ứng:** còng tay vẽ lại (hai vòng nối bằng dây xích), choáng là hình xoáy thay cho dấu giống "+", tất cả dồn về **mép trái bên dưới**, nhiều hiệu ứng thì xếp chồng lên trên. → **Đã sửa.**
+
 ## Còn chờ xác nhận
 
 Hiện không còn câu nào.

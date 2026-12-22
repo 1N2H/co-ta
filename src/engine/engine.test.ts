@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  fairView,
+  search,
   applyMove,
   analyze,
   botAnswerSacrifice,
@@ -27,7 +29,7 @@ import {
   surroundLevel,
   tileName,
 } from './index';
-import type { GameState, PieceType, Side } from './index';
+import type { GameState, Move, PieceType, Side } from './index';
 
 /** Empty board with both Lords placed, so the game is not over. */
 function empty(turn: Side = 'red'): GameState {
@@ -845,5 +847,82 @@ describe('notation, author answers round 6', () => {
     }
     expect(s.pieces.filter((p) => p.side === 'red' && p.zone === 'board').length).toBeLessThan(10);
     expect(sacrificeEligible(s, 'red')).toBe(false);
+  });
+});
+
+describe('Spy powers only on enemy soil (author, round 7)', () => {
+  it('at home a Spy neither ties, stuns nor hides (position from the author)', () => {
+    const s = empty('green');
+    const spy = place(s, 'S', 'red', 'd5');
+    const chariot = place(s, 'C', 'green', 'e5');
+    const horse = place(s, 'H', 'green', 'c4');
+    const troop = place(s, 'T', 'green', 'd4');
+    const enemySpy = place(s, 'S', 'green', 'b4');
+    const redHorse = place(s, 'H', 'red', 'a3');
+    const redTroop = place(s, 'T', 'red', 'a4');
+    const a = analyze(s);
+    expect([a.tied[chariot], a.tied[horse], a.stunned[troop], a.invisible[spy]]).toEqual([false, false, false, false]);
+    expect(movesForPiece(s, chariot).some((m) => m.kills.includes(parseTile('d5')))).toBe(true);
+    // The green Spy is on enemy soil: it keeps its powers.
+    expect([a.tied[redHorse], a.stunned[redTroop], a.invisible[enemySpy]]).toEqual([true, true, true]);
+  });
+
+  it('a home Spy exposes the enemy Spy next to it: no hiding, no sabotage', () => {
+    const s = empty();
+    place(s, 'S', 'red', 'd4');
+    const enemy = place(s, 'S', 'green', 'c4');
+    const horse = place(s, 'H', 'red', 'b4');
+    const chariot = place(s, 'C', 'red', 'c1');
+    const a = analyze(s);
+    expect([a.invisible[enemy], a.tied[horse]]).toEqual([false, false]);
+    expect(movesForPiece(s, chariot).some((m) => m.kills.includes(parseTile('c4')))).toBe(true);
+    // A stunned Spy exposes nobody.
+    s.pieces[s.board[parseTile('d4')]!].stunUntil = 5;
+    expect(analyze(s).invisible[enemy]).toBe(true);
+  });
+});
+
+describe('hidden Rangers stay hidden', () => {
+  it('the notation does not give away that the Troop next door is a Ranger', () => {
+    const s = empty();
+    const t = place(s, 'T', 'red', 'f3');
+    place(s, 'T', 'red', 'e3', { ranger: true });
+    const m = movesForPiece(s, t).find((x) => tileName(x.to) === 'f4')!;
+    expect(applyMove(s, m).state.history.at(-1)!.san).toBe('Tf4');
+  });
+
+  it('the computer does not see the opponent’s hidden Rangers, only its own', () => {
+    const s = initialState({ rangers: { red: [0, 8], green: [2, 4, 6] } });
+    const seen = fairView(s).pieces.filter((p) => p.ranger);
+    expect(seen).toHaveLength(2);
+    expect(seen.every((p) => p.side === 'red')).toBe(true);
+  });
+});
+
+describe('computer search', () => {
+  it('does not mistake losing its own Lord for a win', () => {
+    // Moving the Marshall off d1 opens the line for a surround of the red Lord.
+    const s = empty();
+    place(s, 'M', 'red', 'd1');
+    place(s, 'C', 'green', 'c1');
+    place(s, 'C', 'green', 'g1');
+    place(s, 'H', 'green', 'e3');
+    const loses = (m: Move) => applyMove(s, m).state.result?.winner === 'green';
+    expect(legalMoves(s).some(loses)).toBe(true);
+    expect(loses(search(s, 'normal', () => 0.5, 2000).move)).toBe(false);
+  });
+
+  it('moves never change the position they start from', () => {
+    let s = initialState();
+    for (let i = 0; i < 40 && !s.result; i++) {
+      const before = JSON.stringify(s);
+      const ms = legalMoves(s);
+      const m = ms[(i * 37) % ms.length];
+      const quiet = applyMove(s, m, { quiet: true }).state;
+      const next = applyMove(s, m).state;
+      expect(JSON.stringify(s)).toBe(before);
+      expect({ ...quiet, history: [] }).toEqual({ ...next, history: [] });
+      s = next;
+    }
   });
 });

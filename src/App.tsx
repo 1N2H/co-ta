@@ -3,7 +3,7 @@ import { Game, type GameConfig } from './ui/Game';
 import { Rules } from './ui/Rules';
 import { InstallButton, OfflineNote, usePwa } from './ui/Pwa';
 import { strings, type Lang } from './ui/i18n';
-import { IconDefs, PieceSvg, type IconSet, type IconSets } from './ui/PieceSvg';
+import { PieceSvg, type IconSet, type IconSets } from './ui/PieceSvg';
 import type { BotLevel, Side, Variant } from './engine';
 
 type Screen =
@@ -158,7 +158,6 @@ export default function App() {
       <div className="logo">
         {(['L', 'M', 'K'] as const).map((p, i) => (
           <svg key={p} viewBox="-0.5 -0.5 1 1" width={72} height={72}>
-            <IconDefs set={iconSets[i === 1 ? 'green' : 'red']} />
             <PieceSvg look={{ type: p, side: i === 1 ? 'green' : 'red' }} set={iconSets[i === 1 ? 'green' : 'red']} />
           </svg>
         ))}

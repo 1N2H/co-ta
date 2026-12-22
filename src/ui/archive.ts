@@ -19,48 +19,87 @@ export interface SavedGame {
   updatedAt: number;
 }
 
-const KEY = 'cota.savedGames';
+// One entry per game plus a small index, so saving a move writes that game only.
+const INDEX = 'cota.games';
+const ITEM = 'cota.game.';
+/** Until December 2026 all games were stored together under this key. */
+const OLD_KEY = 'cota.savedGames';
 const MAX = 100;
 
-export function listGames(): SavedGame[] {
+/** Newest first. */
+type Index = { id: string; updatedAt: number }[];
+
+function parse<T>(key: string): T | null {
   try {
-    const xs = JSON.parse(localStorage.getItem(KEY) || '[]') as SavedGame[];
-    return Array.isArray(xs) ? xs.sort((a, b) => b.updatedAt - a.updatedAt) : [];
+    return JSON.parse(localStorage.getItem(key) || 'null') as T | null;
   } catch {
-    return [];
+    return null;
   }
 }
 
-function write(games: SavedGame[]) {
-  // Drop the oldest games if the browser's storage is full.
-  for (let keep = games.length; keep >= 0; keep = Math.min(keep - 1, Math.floor(keep * 0.8))) {
+function readIndex(): Index {
+  const old = parse<SavedGame[]>(OLD_KEY);
+  if (Array.isArray(old)) {
+    // Move the games over; the old copy goes first, or both may not fit.
+    localStorage.removeItem(OLD_KEY);
+    for (const g of old.sort((a, b) => a.updatedAt - b.updatedAt)) put(g);
+  }
+  const ix = parse<Index>(INDEX);
+  return Array.isArray(ix) ? ix : [];
+}
+
+function put(g: SavedGame) {
+  const stored = parse<Index>(INDEX);
+  let ix: Index = [{ id: g.id, updatedAt: g.updatedAt }, ...(Array.isArray(stored) ? stored : []).filter((x) => x.id !== g.id)];
+  while (ix.length > MAX) localStorage.removeItem(ITEM + ix.pop()!.id);
+  for (;;) {
     try {
-      localStorage.setItem(KEY, JSON.stringify(games.slice(0, keep)));
+      localStorage.setItem(ITEM + g.id, JSON.stringify(g));
+      localStorage.setItem(INDEX, JSON.stringify(ix));
       return;
     } catch {
-      /* quota: try with fewer */
+      // Storage is full: drop the oldest game and try again.
+      if (ix.length <= 1) return;
+      localStorage.removeItem(ITEM + ix.at(-1)!.id);
+      ix = ix.slice(0, -1);
     }
+  }
+}
+
+export function listGames(): SavedGame[] {
+  try {
+    return readIndex()
+      .map((x) => parse<SavedGame>(ITEM + x.id))
+      .filter((g): g is SavedGame => g !== null);
+  } catch {
+    return [];
   }
 }
 
 /** Save (or update) a game in progress or finished. Games with no move yet are not kept. */
 export function saveGame(id: string, state: GameState, meta: SheetMeta, view: Side) {
   if (state.history.length === 0) return;
-  const rec: SavedGame = {
-    id,
-    meta,
-    variant: state.variant,
-    rangers: rangersOf(state),
-    history: state.history,
-    result: state.result,
-    view,
-    updatedAt: Date.now(),
-  };
-  write([rec, ...listGames().filter((g) => g.id !== id)].slice(0, MAX));
+  try {
+    readIndex();
+    put({
+      id,
+      meta,
+      variant: state.variant,
+      rangers: rangersOf(state),
+      history: state.history,
+      result: state.result,
+      view,
+      updatedAt: Date.now(),
+    });
+  } catch {
+    /* storage unavailable: the game goes on without being saved */
+  }
 }
 
 export function deleteGame(id: string) {
-  write(listGames().filter((g) => g.id !== id));
+  const ix = readIndex().filter((x) => x.id !== id);
+  localStorage.removeItem(ITEM + id);
+  localStorage.setItem(INDEX, JSON.stringify(ix));
 }
 
 /** Rebuild the last position of a saved game (pieces and history), for the replay viewer. */

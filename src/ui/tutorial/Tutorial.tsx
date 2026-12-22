@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { analyze, movesForPiece, parseTile, type GameState, type Move } from '../../engine';
 import { Board, type TargetKind } from '../Board';
 import type { Lang } from '../i18n';
-import { IconDefs, PieceSvg, type IconSets } from '../PieceSvg';
+import { PieceSvg, type IconSets } from '../PieceSvg';
 import { LESSONS } from './lessons';
 import { demoMove, lessonState } from './play';
 import { BoardZoom } from '../BoardZoom';
@@ -182,7 +182,6 @@ export function Tutorial({ lang, iconSets, onExit }: { lang: Lang; iconSets: Ico
             <div className="lesson-dais">
               {dais.map((p) => (
                 <svg key={p.id} viewBox="-0.5 -0.5 1 1" width={48} height={48}>
-                  <IconDefs set={iconSets[p.side]} />
                   <PieceSvg look={{ type: p.type, side: p.side }} set={iconSets[p.side]} />
                 </svg>
               ))}

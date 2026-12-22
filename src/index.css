@@ -105,7 +105,7 @@ select { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid 
 .legend { display: flex; gap: 10px; flex-wrap: wrap; font-size: 0.78rem; margin-top: 10px; color: var(--muted); }
 .legend span { display: inline-flex; gap: 4px; align-items: center; }
 .fx-legend { margin-top: 4px; }
-.fxdot { font-style: normal; display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: #8a7b52; color: #fff; font-size: 0.7rem; font-weight: 700; }
+.fxicon { flex: none; }
 .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
 .dot.move { background: #34c759; }
 .dot.kill { border: 2px solid #ff3b30; }

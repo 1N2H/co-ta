@@ -1,5 +1,5 @@
 import type { Lang } from './i18n';
-import { IconDefs, PieceSvg, type IconSet } from './PieceSvg';
+import { PieceSvg, type IconSet } from './PieceSvg';
 import type { PieceType } from '../engine';
 
 interface Entry {
@@ -17,7 +17,7 @@ const PIECES: Entry[] = [
   { t: 'E', vi: ['Voi', 'Đi chéo {1-3} hoặc 1 ô tiến/ngang. Xuyên phá: hạ tối đa 2 quân trên đường đi (quân cuối phải là quân địch) và có thể dừng ở bất kỳ ô nào sau đó.'], en: ['Elephant', 'Moves {1-3} diagonally, or 1 forward/sideways. Piercing: kills up to 2 pieces on its path (last one an enemy) and may stop anywhere after.'] },
   { t: 'G', vi: ['Pháo', 'Đi thường ngang/dọc {1-3}, không ăn được, qua sông phải đi chéo. Bắn {2-9}: bay qua đúng 1 quân để hạ quân địch; mảnh đạn hình quạt ở 3 ô phía trước điểm rơi (lính chết, quân khác bị choáng).'], en: ['Gun', 'Normal move {1-3} orthogonally, cannot kill, crosses the river diagonally. Fire {2-9}: flies over exactly 1 piece to kill an enemy; a fan of shrapnel hits the 3 tiles beyond (soldiers die, others are stunned).'] },
   { t: 'K', vi: ['Diều', 'Khi có đường nhìn thẳng (ngang/dọc/chéo) tới một quân ta ở khoảng cách d, Diều bay đến ô cách đúng d theo 7 hướng còn lại. Khi hạ quân, ô ngay trước và sau trên đường tấn công bị ảnh hưởng.'], en: ['Kite', 'With a clear line to an ally at distance d, flies exactly d tiles in any of the 7 other directions. When it kills, the tiles just before and after on its path take collateral.'] },
-  { t: 'S', vi: ['Gián điệp {2-3}', 'Thả vào 8 hàng phía nhà (tính từ hàng cuối của mình). Đi chéo, đổi hướng sau mỗi bước và phải rẽ ít nhất 1 lần. Chỉ hạ được Gián điệp địch. Tàng hình trên đất địch; phá hoại quân địch đứng kề.'], en: ['Spy {2-3}', 'Deploys on its own lower 8 rows. Moves diagonally, may turn after each step and must turn at least once. Only kills the enemy Spy. Invisible on enemy soil; sabotages adjacent enemies.'] },
+  { t: 'S', vi: ['Gián điệp {2-3}', 'Thả vào 8 hàng phía nhà (tính từ hàng cuối của mình). Đi chéo, đổi hướng sau mỗi bước và phải rẽ ít nhất 1 lần. Chỉ hạ được Gián điệp địch. Chỉ trên đất địch mới tàng hình và phá hoại quân địch đứng kề; đứng cạnh Gián điệp địch thì mất cả hai.'], en: ['Spy {2-3}', 'Deploys on its own lower 8 rows. Moves diagonally, may turn after each step and must turn at least once. Only kills the enemy Spy. Only on enemy soil is it invisible and able to sabotage adjacent enemies; next to an enemy Spy it loses both.'] },
   { t: 'B', vi: ['Quân nhạc {2-2}', 'Thả vào 4 hàng phía nhà. Bay tới ô cách 2. Cổ vũ: quân ta đứng kề +1 bước tối đa, quân địch kề −1.'], en: ['Band {2-2}', 'Deploys on its own lower 4 rows. Flies to a tile 2 away. Morale: adjacent allies get +1 max step, adjacent enemies −1.'] },
   { t: 'P', vi: ['Bồ câu {2-?}', 'Thả vào 6 hàng phía nhà. Bay ngang/dọc/chéo qua ít nhất 1 quân, đáp cạnh một quân ta; quân đó có thể “chuyển phát nhanh” đi đúng quãng đường ấy theo chiều ngược lại.'], en: ['Pigeon {2-?}', 'Deploys on its own lower 6 rows. Flies over at least 1 piece to land next to an ally; that ally may “express” the same flight in the opposite direction.'] },
   { t: 'T', vi: ['Lính {1-1}', 'Đi thẳng 1 ô; sang đất địch thì được đi ngang. Qua sông phải đi chéo. Tới hàng cuối của địch thành cựu binh, được đi lùi. Mỗi bên có 3 lần “HURRAH!!” để Lính thêm bước.'], en: ['Troop {1-1}', 'Moves 1 forward; sideways too on enemy soil. Crosses the river diagonally. On reaching the enemy’s last row it becomes a veteran and may move back. Each side has 3 “HURRAH!!” charges.'] },
@@ -63,7 +63,6 @@ export function Rules({ lang, iconSet, onBack }: { lang: Lang; iconSet: IconSet;
           return (
             <div className="rule-card" key={p.t}>
               <svg viewBox="-0.5 -0.5 1 1" width={56} height={56}>
-                <IconDefs set={iconSet} />
                 <PieceSvg look={{ type: p.t === 'R' ? 'T' : p.t, side: 'red', ranger: p.t === 'R' }} set={iconSet} />
               </svg>
               <div>

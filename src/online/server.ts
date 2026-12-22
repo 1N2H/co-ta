@@ -134,7 +134,7 @@ export function setRangers(d: Docs, uid: string, cols: number[], now: number): D
       status: 'active',
       state: encodeState(publicView(state)),
       clock: { ...pub.clock, turnStartedAt: now },
-      deadline: pub.clock.config.kind === 'corr' ? now + moveLimitMs(pub.clock.config)! : null,
+      deadline: deadlineOf({ ...pub.clock, turnStartedAt: now }, 'red'),
       version: pub.version + 1,
       updatedAt: now,
     },
@@ -232,6 +232,13 @@ function turnBook(clock: ClockState, before: GameState, after: GameState, actor:
   Object.assign(clock, { bank, debt, plyLeft, limit });
 }
 
+/** When the side to decide runs out of time (server ms). */
+function deadlineOf(clock: ClockState, actor: Side): number {
+  const cfg = clock.config;
+  if (cfg.kind === 'match') return clock.turnStartedAt + clock.remaining[actor];
+  return clock.turnStartedAt + (cfg.kind === 'turn' ? (clock.limit ?? moveLimitMs(cfg)!) : moveLimitMs(cfg)!);
+}
+
 function finish(pub: PublicGame, result: GameResult): PublicGame {
   return { ...pub, status: 'finished', result };
 }
@@ -262,7 +269,7 @@ export function act(d: Docs, uid: string, action: Action, now: number, rand: () 
       version: pub.version + 1,
       updatedAt: now,
     };
-    if (cfg.kind === 'corr') next.deadline = state.result ? null : clock.turnStartedAt + moveLimitMs(cfg)!;
+    next.deadline = state.result ? null : deadlineOf(clock, actorOf(state, clock.takeover));
     const done = state.result ? finish(next, state.result) : next;
     return { pub: done, priv: { ...d.priv, state: encodeState(state) }, finished: !!state.result };
   };

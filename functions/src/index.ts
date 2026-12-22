@@ -231,7 +231,7 @@ export const chooseRangers = onCall(async (req) =>
       saveGame(tx, gameId, r);
       tx.set(secretRef(gameId, uid), r.secret);
     });
-    return { ok: true };
+    return { ok: true, at: Date.now() };
   }),
 );
 
@@ -297,13 +297,13 @@ export const play = onCall(async (req) =>
     const action = req.data?.action as Action;
     if (!action || typeof action.type !== 'string') throw new GameError('bad-action');
     await db.runTransaction((tx) => applyAction(tx, gameId, uid, action, action.type === 'claimTimeout' ? null : version));
-    return { ok: true };
+    return { ok: true, at: Date.now() };
   }),
 );
 
 // ---------------------------------------------------------------------------
-// Correspondence games: every hour, end the games whose player to move ran out
-// of days (both players may be away, so nobody would claim the timeout).
+// Every hour, rule on the games whose player to move ran out of time while nobody was
+// there to claim it: correspondence games, and faster ones that both players walked away from.
 // ---------------------------------------------------------------------------
 
 async function sweepExpired(now: number): Promise<number> {
@@ -311,6 +311,8 @@ async function sweepExpired(now: number): Promise<number> {
   let n = 0;
   for (const g of due.docs) {
     const pub = g.data() as PublicGame;
+    // In a fast game a player who is present claims within seconds: leave them a minute.
+    if (pub.clock.config.kind !== 'corr' && pub.deadline! > now - 60_000) continue;
     const claimant = pub.players.red!.uid; // any participant may claim; the service checks the clock
     try {
       await db.runTransaction((tx) => applyAction(tx, g.id, claimant, { type: 'claimTimeout' }, null));

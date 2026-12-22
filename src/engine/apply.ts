@@ -5,7 +5,7 @@ import type { GameState, Move, Piece, PieceType, Side } from './types';
 export interface ApplyOptions {
   /** Advisor morph target when the move allows it. */
   morph?: PieceType;
-  /** Skip the notation (the computer's search does not need it, and it costs time). */
+  /** For the computer's search: no notation and no history entry, which it does not need. */
   quiet?: boolean;
 }
 
@@ -18,21 +18,32 @@ export interface ApplyEvents {
 
 const STUN_PLIES = 3; // stunned during the next ply and the one after it
 
-function kill(s: GameState, p: Piece, ev: ApplyEvents) {
-  if (p.zone !== 'board' || p.pos === null) return;
-  s.board[p.pos] = null;
+/**
+ * A copy of the piece that this new state may change. Untouched pieces stay shared with
+ * the previous state (states are never modified once made), which keeps the search fast.
+ */
+function own(s: GameState, id: number): Piece {
+  return (s.pieces[id] = { ...s.pieces[id] });
+}
+
+function kill(s: GameState, id: number, ev: ApplyEvents) {
+  if (s.pieces[id].zone !== 'board' || s.pieces[id].pos === null) return;
+  const p = own(s, id);
+  s.board[p.pos!] = null;
   p.pos = null;
   p.zone = 'dead';
   p.diedAs = p.side;
   ev.killed.push(p.id);
 }
 
-function move(s: GameState, p: Piece, to: number) {
+function move(s: GameState, id: number, to: number): Piece {
+  const p = own(s, id);
   if (p.pos !== null) s.board[p.pos] = null;
   p.pos = to;
   p.zone = 'board';
   s.board[to] = p.id;
   if (p.type === 'T' && rowOf(to) === lastRowFor(p.side)) p.veteran = true;
+  return p;
 }
 
 /** Collateral around a kill tile: soldiers die, commanders/officers are stunned. */
@@ -41,9 +52,9 @@ function collateral(s: GameState, landing: number, tiles: (number | null)[], att
     if (t === null || wallBetween(landing, t)) continue;
     const id = s.board[t];
     if (id === null || id === attacker.id) continue;
-    const q = s.pieces[id];
-    if (rankOf(q.type) === 'soldier') kill(s, q, ev);
+    if (rankOf(s.pieces[id].type) === 'soldier') kill(s, id, ev);
     else {
+      const q = own(s, id);
       q.stunUntil = Math.max(q.stunUntil, s.ply + STUN_PLIES);
       q.stunBy = attacker.side;
       ev.stunned.push(q.id);
@@ -87,23 +98,24 @@ function kiteCollateral(s: GameState, attacker: Piece, from: number, target: num
 export function resolveSurrounds(s: GameState, ev: ApplyEvents) {
   // Repeat until stable: a capture can complete a new formation.
   for (let guard = 0; guard < 10; guard++) {
-    const hits: { p: Piece; lvl: 1 | 2 }[] = [];
+    const hits: { id: number; lvl: 1 | 2 }[] = [];
     for (const p of s.pieces) {
       if (p.zone !== 'board') continue;
       const lvl = surroundLevel(s, p);
-      if (lvl === 1 || lvl === 2) hits.push({ p, lvl });
+      if (lvl === 1 || lvl === 2) hits.push({ id: p.id, lvl });
     }
     if (hits.length === 0) return;
-    for (const { p, lvl } of hits) {
+    for (const { id, lvl } of hits) {
       if (lvl === 1) {
+        const p = own(s, id);
         // A captured hidden Ranger stays hidden: its new owner knows, the
         // side that lost it does not (author-confirmed).
         p.side = other(p.side);
         p.veteran = false;
         ev.captured.push(p.id);
       } else {
-        kill(s, p, ev);
-        ev.destroyed.push(p.id);
+        kill(s, id, ev);
+        ev.destroyed.push(id);
       }
     }
   }
@@ -120,7 +132,16 @@ export function checkResult(s: GameState, mover: Side) {
 
 export function applyMove(prev: GameState, m: Move, opts: ApplyOptions = {}): { state: GameState; events: ApplyEvents } {
   if (prev.pending) throw new Error('a sacrifice is in progress');
-  const s = cloneState(prev);
+  const s: GameState = {
+    ...prev,
+    pieces: prev.pieces.slice(),
+    board: prev.board.slice(),
+    charges: { ...prev.charges },
+    lastSwapPly: { ...prev.lastSwapPly },
+    skipStreak: { red: prev.skipStreak?.red ?? 0, green: prev.skipStreak?.green ?? 0 },
+    // The search neither reads nor extends the history: share it.
+    history: opts.quiet ? prev.history : prev.history.slice(),
+  };
   const ev: ApplyEvents = { killed: [], stunned: [], captured: [], destroyed: [] };
   const side = s.turn;
 
@@ -130,12 +151,11 @@ export function applyMove(prev: GameState, m: Move, opts: ApplyOptions = {}): { 
   } else {
     s.consecutiveSkips = 0;
     s.skipStreak![side] = 0;
-    const p = s.pieces[m.piece];
-
     if (m.kind === 'deploy') {
-      move(s, p, m.to);
+      move(s, m.piece, m.to);
     } else if (m.kind === 'swap') {
-      const q = s.pieces[m.swapWith!];
+      const p = own(s, m.piece);
+      const q = own(s, m.swapWith!);
       const a = p.pos!;
       const b = q.pos!;
       s.board[a] = q.id;
@@ -144,27 +164,26 @@ export function applyMove(prev: GameState, m: Move, opts: ApplyOptions = {}): { 
       q.pos = a;
       s.lastSwapPly[side] = s.ply;
     } else if (m.kind === 'pigeon') {
-      move(s, p, m.to);
+      move(s, m.piece, m.to);
       if (m.express) {
         const e = m.express;
-        const ally = s.pieces[e.piece];
         for (const t of e.kills) {
           const v = s.board[t];
-          if (v !== null) kill(s, s.pieces[v], ev);
+          if (v !== null) kill(s, v, ev);
         }
-        move(s, ally, e.to);
+        const ally = move(s, e.piece, e.to);
         if (e.kills.length) {
           if (ally.type === 'G' && e.fire) gunCollateral(s, ally, e.from, e.to, ev);
           if (ally.type === 'K') kiteCollateral(s, ally, e.from, e.to, ev);
         }
       }
     } else {
-      const from = p.pos!;
+      const from = s.pieces[m.piece].pos!;
       for (const t of m.kills) {
         const v = s.board[t];
-        if (v !== null) kill(s, s.pieces[v], ev);
+        if (v !== null) kill(s, v, ev);
       }
-      move(s, p, m.to);
+      const p = move(s, m.piece, m.to);
       if (m.kind === 'fire') gunCollateral(s, p, from, m.to, ev);
       if (p.type === 'K' && m.kills.length) kiteCollateral(s, p, from, m.to, ev);
       if (m.charge) s.charges[side] -= m.charge;
@@ -178,7 +197,7 @@ export function applyMove(prev: GameState, m: Move, opts: ApplyOptions = {}): { 
   checkResult(s, side);
   if (!s.result && s.consecutiveSkips >= 4) s.result = { winner: null, reason: 'skips' };
 
-  s.history.push({ ply: s.ply, side, move: m, morph: opts.morph, san: opts.quiet ? '' : notate(prev, m, opts, ev) });
+  if (!opts.quiet) s.history.push({ ply: s.ply, side, move: m, morph: opts.morph, san: notate(prev, m, opts, ev) });
   s.ply++;
   s.turn = other(side);
   return { state: s, events: ev };
@@ -214,13 +233,15 @@ export function letterOf(p: Piece): string {
  * (author, like chess): a piece on the board adds its file, or its rank when the file does
  * not tell them apart (and its rank when the other one would come from the dais, e.g. P8d5);
  * a piece coming from the dais is written with @ (P@d5). Otherwise nothing is added (Sd8).
+ * The notation is public, so a Troop that could only get there by revealing itself as a
+ * hidden Ranger does not count: marking it would give the Ranger away.
  */
 function disambiguate(prev: GameState, m: Move, p: Piece): string {
   const letter = letterOf(p);
   const rivals = prev.pieces.filter((q) => q.id !== p.id && q.side === p.side && (q.zone === 'board' || q.zone === 'dais') && letterOf(q) === letter);
   if (rivals.length === 0) return '';
   const a = analyze(prev);
-  const reaching = rivals.filter((q) => movesForPiece(prev, q.id, a).some((x) => x.to === m.to && x.kind !== 'swap'));
+  const reaching = rivals.filter((q) => movesForPiece(prev, q.id, a).some((x) => x.to === m.to && x.kind !== 'swap' && !x.reveal && x.charge === m.charge));
   if (reaching.length === 0) return '';
   if (p.zone === 'dais' || p.pos === null) return reaching.some((q) => q.zone === 'board') ? '@' : '';
   const onBoard = reaching.filter((q) => q.pos !== null);

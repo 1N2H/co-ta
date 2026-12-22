@@ -64,6 +64,31 @@ describe('saved games on this device', () => {
     expect(listGames()).toHaveLength(0);
   });
 
+  it('moves games saved by the older version to the new storage', () => {
+    const s = play(8);
+    saveGame('new', s, meta, 'red');
+    const [rec] = listGames();
+    localStorage.removeItem('cota.games');
+    localStorage.setItem('cota.savedGames', JSON.stringify([{ ...rec, id: 'a', updatedAt: 5 }, { ...rec, id: 'b', updatedAt: 9 }]));
+    expect(listGames().map((g) => g.id)).toEqual(['b', 'a']);
+    expect(localStorage.getItem('cota.savedGames')).toBeNull();
+    expect(rebuild(listGames()[0]).board).toEqual(s.board);
+  });
+
+  it('drops the oldest games when the storage is full', () => {
+    const real = localStorage.setItem;
+    let used = 0;
+    localStorage.setItem = (k: string, v: string) => {
+      if (k.startsWith('cota.game.') && ++used > 3) {
+        used = 2; // room for one more once a game has been dropped
+        throw new Error('QuotaExceededError');
+      }
+      real(k, v);
+    };
+    for (const id of ['g1', 'g2', 'g3', 'g4']) saveGame(id, play(4), meta, 'red');
+    expect(listGames().map((g) => g.id)).toEqual(['g4', 'g3', 'g2']);
+  });
+
   it('does not keep a game before the first move', () => {
     saveGame('g2', initialState(), meta, 'red');
     expect(listGames()).toHaveLength(0);

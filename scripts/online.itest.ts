@@ -144,14 +144,14 @@ describe('online play through the emulators', () => {
     expect((await game(carol, second.gameId!)).status).toBe('setup');
   });
 
-  it('the hourly sweep ends correspondence games whose player ran out of days', async () => {
-    const { gameId: id } = await alice.call<{ gameId: string }>('createGame', { preset: 'c1', rated: false });
+  it.each([['c1', 23 * 3600_000], ['m5', 4 * 60_000]] as const)('the hourly sweep ends an abandoned %s game', async (preset, atLeast) => {
+    const { gameId: id } = await alice.call<{ gameId: string }>('createGame', { preset, rated: false });
     await bob.call('joinGame', { gameId: id });
     const aliceRed = (await game(alice, id)).players.red!.name.startsWith('alice');
     await alice.call('chooseRangers', { gameId: id, cols: aliceRed ? [0, 2] : [0, 2, 4] });
     await bob.call('chooseRangers', { gameId: id, cols: aliceRed ? [0, 2, 4] : [0, 2] });
     const g = await game(alice, id);
-    expect(g.deadline).toBeGreaterThan(Date.now() + 23 * 3600_000);
+    expect(g.deadline).toBeGreaterThan(Date.now() + atLeast);
     // Pretend the player to move has been away for two days (emulator admin write).
     const past = Date.now() - 2 * 86_400_000;
     const url = (path: string, fields: string[]) =>

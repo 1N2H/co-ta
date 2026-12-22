@@ -71,6 +71,17 @@ describe('online game service', () => {
     expect(pub(r).history.at(-1)?.move.kind).toBe('skip');
   });
 
+  it('every kind of clock records a deadline, so abandoned games can be ended', () => {
+    const { d } = started(m10);
+    expect(d.pub.deadline).toBe(3000 + 600_000);
+    const s0 = decodeState(d.priv.state);
+    const m = movesForPiece(s0, s0.board[parseTile('a1')]!).find((x) => tileName(x.to) === 'a3')!;
+    const r = act(d, 'alice', { type: 'move', key: moveKey(m) }, 3000 + 5000);
+    expect(r.pub.deadline).toBe(8000 + 600_000); // Green's ten minutes
+    expect(act(r, 'alice', { type: 'claimTimeout' }, r.pub.deadline! + 1).pub.result).toEqual({ winner: 'red', reason: 'timeout' });
+    expect(started(t15).d.pub.deadline).toBe(3000 + 15_000);
+  });
+
   it('correspondence: deadline follows each move and running out of days loses', () => {
     const c1 = CLOCK_PRESETS.find((p) => p.id === 'c1')!;
     const { d } = started(c1);

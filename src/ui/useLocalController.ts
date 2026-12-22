@@ -30,7 +30,6 @@ export interface GameConfig {
   variant?: Variant;
 }
 
-/** A game played on this device: two people sharing it, or one person against the computer. */
 const LEVEL_NAMES: Record<Lang, Record<BotLevel, string>> = {
   vi: { easy: 'Dễ', normal: 'Thường', hard: 'Khó', expert: 'Cao thủ' },
   en: { easy: 'Easy', normal: 'Normal', hard: 'Hard', expert: 'Expert' },
@@ -54,6 +53,7 @@ export function localSheet(config: GameConfig, lang: Lang, date: number): SheetM
   };
 }
 
+/** A game played on this device: two people sharing it, or one person against the computer. */
 export function useLocalController(config: GameConfig, thinkingLabel: string, lang: Lang = 'vi'): Controller {
   const botSide = config.mode === 'bot' ? other(config.humanSide) : null;
   const [rangers, setRangers] = useState<Record<Side, number[]>>({ red: [], green: [] });
@@ -137,8 +137,8 @@ export function useLocalController(config: GameConfig, thinkingLabel: string, la
     undo: () => {
       if (past.length === 0) return;
       // Against the computer, go back to the human's previous turn.
-      const steps = config.mode === 'bot' && game.turn === config.humanSide ? 2 : 1;
-      const i = Math.max(0, past.length - steps);
+      let i = past.length - 1;
+      if (botSide) while (i > 0 && past[i].turn !== config.humanSide) i--;
       setGame(past[i]);
       setPast(past.slice(0, i));
       setLastExtra(undefined);

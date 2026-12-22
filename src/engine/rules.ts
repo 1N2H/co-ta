@@ -4,13 +4,10 @@ import {
   DIAG,
   ORTHO,
   ROWS,
-  colOf,
   crossesRiver,
   forward,
-  idx,
   inCastle,
   isHomeSoil,
-  onBoard,
   other,
   rankOf,
   rowOf,
@@ -29,7 +26,7 @@ export interface Analysis {
   tied: boolean[];
   /** Change to max step limit from Bands (+ allies, - enemies). */
   bandBonus: number[];
-  /** Spy is invisible (on enemy soil, not stunned). */
+  /** Spy is invisible (on enemy soil, not stunned, no opposing Spy next to it). */
   invisible: boolean[];
   /** Pending surround effect for each piece (1 capture, 2 destroy, 3 stun). */
   surround: (0 | 1 | 2 | 3)[];
@@ -53,83 +50,107 @@ const at = (s: GameState, t: number): Piece | null => {
   return id === null ? null : s.pieces[id];
 };
 
-const neighbours = (t: number): number[] => {
-  const out: number[] = [];
-  for (const [dc, dr] of ALL_DIRS) {
-    const n = step(t, dc, dr);
-    if (n !== null) out.push(n);
-  }
-  return out;
-}
+/** RAYS[tile][direction]: tiles up to 3 steps away in each direction (ORTHO first, then DIAG). */
+const RAYS: number[][][] = Array.from({ length: COLS * ROWS }, (_, t) =>
+  ALL_DIRS.map(([dc, dr]) => [1, 2, 3].map((n) => step(t, dc, dr, n)).filter((x): x is number => x !== null)),
+);
+const NEIGHBOURS: number[][] = RAYS.map((rays) => rays.flatMap((r) => r.slice(0, 1)));
+const neighbours = (t: number): number[] => NEIGHBOURS[t];
 
 export function timedStun(s: GameState, p: Piece) {
   return s.ply < p.stunUntil;
 }
 
-/** Find the strongest surround affecting piece p (0 if none). */
+/** Distance (1-3) of the first piece on a ray when it is an enemy of `side`, else 0. */
+function enemyOnRay(s: GameState, ray: number[], side: Side): number {
+  for (let i = 0; i < ray.length; i++) {
+    const id = s.board[ray[i]];
+    if (id !== null) return s.pieces[id].side === side ? 0 : i + 1;
+  }
+  return 0;
+}
+
 /**
  * Surround (author-confirmed): 4 enemies symmetric around the piece at the same
  * distance k (1, 2 or 3) with clear lines to it, either orthogonally
  * (up/down/left/right) or diagonally (the four diagonal corners). On the board
  * edge only the orthogonal formation applies, and the edge replaces the missing
  * enemy (3 needed on an edge, 2 in a corner).
+ * A clear line means the enemy is the first piece met on that ray, so all rays
+ * must simply agree on one distance.
  */
-function formationAt(s: GameState, p: Piece, k: number, dirs: [number, number][], edgeCounts: boolean): boolean {
-  const c = colOf(p.pos!);
-  const r = rowOf(p.pos!);
-  let enemies = 0;
-  for (const [dc, dr] of dirs) {
-    const tc = c + dc * k;
-    const tr = r + dr * k;
-    if (!onBoard(tc, tr)) {
-      // The board edge stands in for a surrounding piece only when the
-      // surrounded piece is itself on that edge.
-      if (edgeCounts && !onBoard(c + dc, r + dr)) continue;
-      return false;
+function formationLevel(s: GameState, p: Piece): 0 | 1 | 2 | 3 {
+  const rays = RAYS[p.pos!];
+  const agree = (from: number, edgeCounts: boolean): number => {
+    let k = 0;
+    for (let d = from; d < from + 4; d++) {
+      if (rays[d].length === 0) {
+        if (edgeCounts) continue;
+        return 0;
+      }
+      const n = enemyOnRay(s, rays[d], p.side);
+      if (n === 0 || (k !== 0 && n !== k)) return 0;
+      k = n;
     }
-    const q = at(s, idx(tc, tr));
-    if (!q || q.side === p.side) return false;
-    for (let i = 1; i < k; i++) if (s.board[idx(c + dc * i, r + dr * i)] !== null) return false;
-    enemies++;
-  }
-  return enemies >= 2;
+    return k;
+  };
+  const a = agree(0, true);
+  const b = agree(4, false);
+  return (a && b ? Math.min(a, b) : a || b) as 0 | 1 | 2 | 3;
 }
 
+/**
+ * A Spy's powers (invisibility and sabotage) work only on enemy soil (author, round 7),
+ * and an opposing Spy next to it cancels them ("exposes" it), wherever that one stands.
+ * A stunned Spy neither has powers nor exposes.
+ */
+function spyActive(s: GameState, p: Piece): boolean {
+  if (isHomeSoil(p.side, rowOf(p.pos!)) || timedStun(s, p)) return false;
+  for (const t of NEIGHBOURS[p.pos!]) {
+    const q = at(s, t);
+    if (q && q.type === 'S' && q.side !== p.side && !timedStun(s, q) && formationLevel(s, q) !== 3) return false;
+  }
+  return true;
+}
+
+/** The strongest surround affecting piece p (0 if none). */
 export function surroundLevel(s: GameState, p: Piece): 0 | 1 | 2 | 3 {
   if (p.pos === null || p.zone !== 'board') return 0;
+  const lvl = formationLevel(s, p);
   // Invisible Spies cannot be surrounded.
-  if (p.type === 'S' && !isHomeSoil(p.side, rowOf(p.pos)) && !timedStun(s, p)) return 0;
-  for (const k of [1, 2, 3] as const) {
-    if (formationAt(s, p, k, ORTHO, true) || formationAt(s, p, k, DIAG, false)) return k;
-  }
-  return 0;
+  if (lvl !== 0 && p.type === 'S' && spyActive(s, p)) return 0;
+  return lvl;
 }
 
-export function analyze(s: GameState): Analysis {
+const NO_FX: PieceFx[] = [];
+
+/** `withFx`: also work out who caused each effect (for the badges); the computer's search leaves it out. */
+export function analyze(s: GameState, withFx = true): Analysis {
   const n = s.pieces.length;
   const stunned = new Array<boolean>(n).fill(false);
   const tied = new Array<boolean>(n).fill(false);
   const bandBonus = new Array<number>(n).fill(0);
   const invisible = new Array<boolean>(n).fill(false);
   const surround = new Array<0 | 1 | 2 | 3>(n).fill(0);
-  const fx: PieceFx[] = Array.from({ length: n }, () => ({ boost: 0, discourage: 0, stunBy: null, tiedBy: null }));
+  const fx: PieceFx[] = withFx ? Array.from({ length: n }, () => ({ boost: 0, discourage: 0, stunBy: null, tiedBy: null })) : NO_FX;
 
   const live = s.pieces.filter((p) => p.zone === 'board' && p.pos !== null);
   for (const p of live) {
     surround[p.id] = surroundLevel(s, p);
     if (timedStun(s, p)) {
       stunned[p.id] = true;
-      fx[p.id].stunBy = p.stunBy ?? other(p.side);
+      if (withFx) fx[p.id].stunBy = p.stunBy ?? other(p.side);
     } else if (surround[p.id] === 3) {
       stunned[p.id] = true;
-      fx[p.id].stunBy = other(p.side);
+      if (withFx) fx[p.id].stunBy = other(p.side);
     }
   }
 
   // Aura holders: Bands and Spies. Two opposing ones side by side negate each other
-  // (unless one of them is stunned).
+  // (unless one of them is stunned). A Spy at home has no powers at all.
   const auraActive = (p: Piece) => {
     if (stunned[p.id]) return false;
+    if (p.type === 'S') return spyActive(s, p);
     for (const t of neighbours(p.pos!)) {
       const q = at(s, t);
       if (q && q.type === p.type && q.side !== p.side && !stunned[q.id]) return false;
@@ -138,7 +159,7 @@ export function analyze(s: GameState): Analysis {
   };
 
   for (const p of live) {
-    if (p.type === 'S' && !isHomeSoil(p.side, rowOf(p.pos!)) && !stunned[p.id]) invisible[p.id] = true;
+    if (p.type === 'S' && !stunned[p.id] && spyActive(s, p)) invisible[p.id] = true;
   }
 
   for (const p of live) {
@@ -152,6 +173,7 @@ export function analyze(s: GameState): Analysis {
         // A Spy ties an adjacent enemy Band, but "tied" only means it cannot kill:
         // its aura still works.
         bandBonus[q.id] += q.side === p.side ? 1 : -1;
+        if (!withFx) continue;
         if (q.side === p.side) fx[q.id].boost++;
         else fx[q.id].discourage++;
       } else if (q.side !== p.side) {
@@ -159,11 +181,11 @@ export function analyze(s: GameState): Analysis {
         const rk = rankOf(q.type);
         if (rk === 'officer') {
           tied[q.id] = true;
-          fx[q.id].tiedBy = p.side;
+          if (withFx) fx[q.id].tiedBy = p.side;
         }
         if (rk === 'soldier') {
           stunned[q.id] = true;
-          fx[q.id].stunBy ??= p.side;
+          if (withFx) fx[q.id].stunBy ??= p.side;
         }
       }
     }
@@ -173,9 +195,10 @@ export function analyze(s: GameState): Analysis {
     if (p.type === 'B' || p.type === 'P' || p.type === 'S') tied[p.id] = true;
   }
   // A 1-step piece cannot be slowed below 1 by an enemy Band: it is tied instead (rule book).
-  for (const p of live) {
+  if (withFx) for (const p of live) {
+    if (bandBonus[p.id] >= 0) continue;
     const oneStep = p.type === 'T' || p.type === 'L' || (p.type === 'A' && !advisorUnlocked(s, p.side));
-    if (oneStep && bandBonus[p.id] < 0 && !fx[p.id].tiedBy) fx[p.id].tiedBy = other(p.side);
+    if (oneStep && !fx[p.id].tiedBy) fx[p.id].tiedBy = other(p.side);
   }
 
   return { stunned, tied, bandBonus, invisible, surround, fx };
@@ -772,18 +795,21 @@ function expressFor(
 
 export const DEPLOY_ROWS = { B: 4, P: 6, S: 8 } as const;
 
-function deployMoves(s: GameState, p: Piece): Move[] {
-  const moves: Move[] = [];
+/** Vacant tiles a piece on the dais may be placed on. */
+export function deployTiles(s: GameState, p: Piece): number[] {
+  const out: number[] = [];
   for (let t = 0; t < COLS * ROWS; t++) {
-    if (s.board[t] !== null) continue;
     const r = rowOf(t);
     const rel = p.side === 'red' ? r : ROWS - 1 - r; // 0 = own back row
     // Rule book v2: Band on the lower 4 rows, Pigeon the lower 6, Spy the lower 8 (own point of view).
-    const ok = rel < DEPLOY_ROWS[p.type as 'B' | 'P' | 'S'];
-    if (ok) moves.push({ ...blankMove(p, 'deploy', t), from: null });
+    if (s.board[t] === null && rel < DEPLOY_ROWS[p.type as 'B' | 'P' | 'S']) out.push(t);
   }
-  return moves;
+  return out;
 }
+
+export const deployMove = (p: Piece, to: number): Move => ({ ...blankMove(p, 'deploy', to), from: null });
+
+const deployMoves = (s: GameState, p: Piece): Move[] => deployTiles(s, p).map((t) => deployMove(p, t));
 
 export function movesForPiece(s: GameState, pieceId: number, a: Analysis = analyze(s)): Move[] {
   const p = s.pieces[pieceId];

@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Side } from '../../engine';
-import { decodeState, moveLimitMs, type PublicGame } from '../../online/protocol';
+import type { PendingSacrifice, Side } from '../../engine';
+import { moveLimitMs, type PublicGame } from '../../online/protocol';
 import { GameView } from '../Game';
 import type { Lang } from '../i18n';
 import type { IconSets } from '../PieceSvg';
-import { onlineStrings } from './strings';
-import { actorOf, useOnlineController } from './useOnlineController';
+import { serverNow } from '../../firebase/client';
+import { onlineStrings, type OnlineStrings } from './strings';
+import { useOnlineController, type OnlineCtrl } from './useOnlineController';
 
 interface Props {
   gameId: string;
@@ -47,47 +48,41 @@ export function timeLeft(pub: PublicGame, actor: Side, now: number): Record<Side
 }
 
 /** Per-move clock while choosing in the opponent's sacrifice: spare time from the last ply + next ply's time. */
-export function splitLeft(pub: PublicGame, actor: Side, now: number): [number, number] | null {
+export function splitLeft(pub: PublicGame, pending: PendingSacrifice | null, actor: Side, now: number): [number, number] | null {
   const c = pub.clock;
-  const st = decodeState(pub.state);
-  if (c.config.kind !== 'turn' || !st.pending || actor === st.pending.side || !c.bank || pub.status !== 'active') return null;
+  if (c.config.kind !== 'turn' || !pending || actor === pending.side || !c.bank || pub.status !== 'active') return null;
   const elapsed = now - c.turnStartedAt;
   const spare = Math.max(0, c.bank[actor] - elapsed);
   const total = (c.limit ?? moveLimitMs(c.config)!) - elapsed;
   return [spare, Math.max(0, total - spare)];
 }
 
-export function OnlineGame({ gameId, uid, lang, iconSets, onExit }: Props) {
-  const s = onlineStrings(lang);
-  const c = useOnlineController(gameId, uid, s, s.oppThinking);
-  const [now, setNow] = useState(Date.now());
-  const [copied, setCopied] = useState(false);
-  const claimed = useRef(-1);
-
+/** Both players' names, ratings and running clocks. Ticks on its own, so the board is not redrawn. */
+function Players({ c, lang, s }: { c: OnlineCtrl; lang: Lang; s: OnlineStrings }) {
+  const [now, setNow] = useState(serverNow);
+  const claimed = useRef({ version: -1, at: 0 });
   useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 250);
+    const id = setInterval(() => setNow(serverNow()), 250);
     return () => clearInterval(id);
   }, []);
 
   const pub = c.pub;
-  const actor = c.actor ?? actorOf(c.game);
+  const actor = c.actor ?? c.game.turn;
   const left = pub ? timeLeft(pub, actor, now) : { red: 0, green: 0 };
 
-  // Ask the server to rule on an expired clock (it checks with its own time).
+  // Ask the server to rule on an expired clock (it checks with its own time); ask again if it disagreed.
   useEffect(() => {
-    if (!pub || pub.status !== 'active' || pub.result) return;
-    if (left[actor] < -1500 && claimed.current !== pub.version) {
-      claimed.current = pub.version;
-      c.claimTimeout();
-    }
-  }, [pub, left, actor, c]);
-
-  const link = `${location.origin}${location.pathname}?game=${gameId}`;
+    if (!pub || pub.status !== 'active' || pub.result || left[actor] >= -1500) return;
+    if (claimed.current.version === pub.version && now - claimed.current.at < 4000) return;
+    claimed.current = { version: pub.version, at: now };
+    c.claimTimeout();
+  }, [pub, left, actor, c, now]);
 
   const player = (side: Side) => {
     const p = pub?.players[side];
     const active = pub?.status === 'active' && !pub.result && actor === side;
     const delta = pub?.ratingDelta?.[side];
+    const split = active && pub ? splitLeft(pub, c.game.pending, side, now) : null;
     return (
       <div className={`player ${side} ${active ? 'active' : ''}`}>
         <span className="pname">
@@ -99,16 +94,30 @@ export function OnlineGame({ gameId, uid, lang, iconSets, onExit }: Props) {
         <span className={`clock ${left[side] < 10_000 && active ? 'low' : ''}`}>
           {pub && pub.clock.config.kind !== 'match' && !active
             ? `${fmt(moveLimitMs(pub.clock.config)!, lang)} ${s.perTurn}`
-            : (() => {
-                const split = pub && splitLeft(pub, side, now);
-                return split && split[0] > 0 ? `${fmt(split[0], lang)} + ${fmt(split[1], lang)}` : fmt(left[side], lang);
-              })()}
+            : split && split[0] > 0
+              ? `${fmt(split[0], lang)} + ${fmt(split[1], lang)}`
+              : fmt(left[side], lang)}
         </span>
       </div>
     );
   };
 
   const topSide: Side = c.mySide === 'green' ? 'red' : 'green';
+  return (
+    <div className="players">
+      {player(topSide)}
+      {player(topSide === 'red' ? 'green' : 'red')}
+    </div>
+  );
+}
+
+export function OnlineGame({ gameId, uid, lang, iconSets, onExit }: Props) {
+  const s = onlineStrings(lang);
+  const c = useOnlineController(gameId, uid, s, s.oppThinking);
+  const [copied, setCopied] = useState(false);
+  const pub = c.pub;
+  const link = `${location.origin}${location.pathname}?game=${gameId}`;
+
   const top = (
     <div className="online-top">
       {pub?.status === 'waiting' && (
@@ -130,10 +139,7 @@ export function OnlineGame({ gameId, uid, lang, iconSets, onExit }: Props) {
           </div>
         </div>
       )}
-      <div className="players">
-        {player(topSide)}
-        {player(topSide === 'red' ? 'green' : 'red')}
-      </div>
+      <Players c={c} lang={lang} s={s} />
     </div>
   );
 

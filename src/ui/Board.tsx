@@ -1,7 +1,8 @@
+import { memo } from 'react';
 import { COLS, FILES, ROWS, colOf, idx, isWhiteTile, rowOf } from '../engine';
 import type { Analysis } from '../engine/rules';
 import type { GameState, Side } from '../engine';
-import { IconDefs, PieceSvg, lookOf, type IconSets, type PieceLook } from './PieceSvg';
+import { PieceSvg, lookOf, type IconSets, type PieceLook } from './PieceSvg';
 
 export type TargetKind = 'move' | 'kill' | 'charge' | 'reveal' | 'deploy' | 'chosen';
 
@@ -38,7 +39,8 @@ export function tileXY(t: number, flipped: boolean): [number, number] {
   return [M + x + 0.5, M + y + 0.5];
 }
 
-export function Board({ state, analysis, sets, flipped, selectedTile, targets, lastMove, secretSide, setupPick, marked, ghosts, fallen, spotlight, onTileClick }: Props) {
+/** Wood, river, lines, castles and coordinates: only change when the board is turned. */
+const Ground = memo(function Ground({ flipped }: { flipped: boolean }) {
   const xy = (t: number) => tileXY(t, flipped);
   const lineColor = '#f1d34a';
   // River sits between ranks 5 and 6 (centre line is the same when flipped).
@@ -82,14 +84,6 @@ export function Board({ state, analysis, sets, flipped, selectedTile, targets, l
     lines.push(<line key={`h${r}`} x1={xa} y1={y} x2={xb} y2={y} stroke={lineColor} strokeWidth={0.05} />);
   }
 
-  const tiles = [];
-  for (let t = 0; t < COLS * ROWS; t++) {
-    const [x, y] = xy(t);
-    tiles.push(
-      <circle key={`t${t}`} cx={x} cy={y} r={0.2} fill={isWhiteTile(t) ? '#f4f4f4' : '#1d1d1d'} stroke="#00000033" strokeWidth={0.015} />,
-    );
-  }
-
   const coords = [];
   for (let c = 0; c < COLS; c++) {
     const [x] = xy(idx(c, 0));
@@ -114,6 +108,33 @@ export function Board({ state, analysis, sets, flipped, selectedTile, targets, l
     );
   }
 
+  return (
+    <>
+      <rect x={0} y={0} width={W} height={H} rx={0.2} fill="#e9d8b4" />
+      <rect x={M - 0.1} y={M - 0.1} width={COLS + 0.2} height={ROWS + 0.2} fill="#c9935a" stroke="#8d6136" strokeWidth={0.05} />
+      <rect x={M - 0.1} y={riverY - 0.3} width={COLS + 0.2} height={0.6} fill="#1666d6" />
+      <rect x={M - 0.1} y={riverY - 0.07} width={COLS + 0.2} height={0.14} fill="#0c4fb3" opacity={0.6} />
+      {lines}
+      {castle('red')}
+      {castle('green')}
+      {coords}
+    </>
+  );
+});
+
+const Tiles = memo(function Tiles({ flipped }: { flipped: boolean }) {
+  const tiles = [];
+  for (let t = 0; t < COLS * ROWS; t++) {
+    const [x, y] = tileXY(t, flipped);
+    tiles.push(
+      <circle key={`t${t}`} cx={x} cy={y} r={0.2} fill={isWhiteTile(t) ? '#f4f4f4' : '#1d1d1d'} stroke="#00000033" strokeWidth={0.015} />,
+    );
+  }
+  return <>{tiles}</>;
+});
+
+export function Board({ state, analysis, sets, flipped, selectedTile, targets, lastMove, secretSide, setupPick, marked, ghosts, fallen, spotlight, onTileClick }: Props) {
+  const xy = (t: number) => tileXY(t, flipped);
   const highlight = [];
   if (lastMove) {
     for (const t of [lastMove.from, lastMove.to, lastMove.extra]) {
@@ -165,19 +186,9 @@ export function Board({ state, analysis, sets, flipped, selectedTile, targets, l
 
   return (
     <svg className="board" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Cota board">
-      {[...new Set([sets.red, sets.green])].map((s) => (
-        <IconDefs key={s} set={s} />
-      ))}
-      <rect x={0} y={0} width={W} height={H} rx={0.2} fill="#e9d8b4" />
-      <rect x={M - 0.1} y={M - 0.1} width={COLS + 0.2} height={ROWS + 0.2} fill="#c9935a" stroke="#8d6136" strokeWidth={0.05} />
-      <rect x={M - 0.1} y={riverY - 0.3} width={COLS + 0.2} height={0.6} fill="#1666d6" />
-      <rect x={M - 0.1} y={riverY - 0.07} width={COLS + 0.2} height={0.14} fill="#0c4fb3" opacity={0.6} />
-      {lines}
-      {castle('red')}
-      {castle('green')}
-      {coords}
+      <Ground flipped={flipped} />
       {highlight}
-      {tiles}
+      <Tiles flipped={flipped} />
       {pieces}
       {fallen?.map((f) => {
         const [x, y] = xy(f.tile);

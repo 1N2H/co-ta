@@ -11,19 +11,25 @@ const ICON_TYPES: (PieceType | 'R')[] = ['L', 'A', 'M', 'S', 'B', 'P', 'E', 'K',
 
 const base = import.meta.env.BASE_URL;
 
-/** Shared <defs>: one alpha mask per icon so icons can be tinted with any colour. */
-export function IconDefs({ set }: { set: IconSet }) {
+const ICON_SETS: IconSet[] = ['vn', 'intl'];
+
+/**
+ * One alpha mask per icon, so icons can be tinted with any colour. Rendered once for the
+ * whole page (main.tsx); every piece refers to these masks by id.
+ */
+export function IconMasks() {
   return (
-    <defs>
-      {ICON_TYPES.map((t) => (
-        <mask key={t} id={`ico-${set}-${t}`} maskContentUnits="userSpaceOnUse" style={{ maskType: 'alpha' }}>
-          <image href={`${base}pieces/${set}/${t}.png`} x={-0.3} y={-0.31} width={0.6} height={0.6} />
-        </mask>
-      ))}
-      <filter id="piece-shadow" x="-30%" y="-30%" width="160%" height="170%">
-        <feDropShadow dx="0.03" dy="0.06" stdDeviation="0.04" floodColor="#000" floodOpacity="0.45" />
-      </filter>
-    </defs>
+    <svg width={0} height={0} style={{ position: 'absolute' }} aria-hidden="true">
+      <defs>
+        {ICON_SETS.flatMap((set) =>
+          ICON_TYPES.map((t) => (
+            <mask key={`${set}-${t}`} id={`ico-${set}-${t}`} maskContentUnits="userSpaceOnUse" style={{ maskType: 'alpha' }}>
+              <image href={`${base}pieces/${set}/${t}.png`} x={-0.3} y={-0.31} width={0.6} height={0.6} />
+            </mask>
+          )),
+        )}
+      </defs>
+    </svg>
   );
 }
 
@@ -40,7 +46,7 @@ export interface PieceLook {
   stunned?: boolean;
   dim?: boolean;
   /** Effects on the piece, each coloured by the side that caused it (author's request). */
-  fx?: { boost?: Side; discourage?: Side; stun?: Side; tied?: Side };
+  fx?: Partial<Record<Glyph, Side>>;
 }
 
 export function lookOf(p: Piece, showSecret: boolean, stunned: boolean, fx?: PieceFx): PieceLook {
@@ -67,14 +73,10 @@ export function PieceSvg({ look, set }: { look: PieceLook; set: IconSet }) {
   const scale = commander ? 1.04 : soldier ? 0.9 : 1;
   return (
     <g transform={`scale(${scale})`} opacity={look.dim ? 0.45 : 1}>
-      <path
-        d={TOKEN}
-        fill="#fbf8ea"
-        stroke="#fbf8ea"
-        strokeWidth={0.12}
-        strokeLinejoin="round"
-        filter="url(#piece-shadow)"
-      />
+      {/* Drop shadow drawn as two plain shapes: an SVG blur filter on every piece is slow on phones. */}
+      <path d={TOKEN} transform="translate(0.03 0.065)" stroke="#000" strokeWidth={0.14} strokeLinejoin="round" opacity={0.13} />
+      <path d={TOKEN} transform="translate(0.02 0.04)" stroke="#000" strokeWidth={0.12} strokeLinejoin="round" opacity={0.22} />
+      <path d={TOKEN} fill="#fbf8ea" stroke="#fbf8ea" strokeWidth={0.12} strokeLinejoin="round" />
       <path d={TOKEN} fill="none" stroke={commander ? '#8a7b52' : '#c9c0a0'} strokeWidth={commander ? 0.03 : 0.015} strokeLinejoin="round" />
       <rect x={-0.4} y={-0.4} width={0.8} height={0.8} fill={SIDE_COLOR[look.side]} mask={`url(#ico-${set}-${icon})`} />
       {look.ranger && <circle cx={0} cy={0.22} r={0.06} fill="#f2e85a" stroke="#9c8f00" strokeWidth={0.012} />}
@@ -82,32 +84,60 @@ export function PieceSvg({ look, set }: { look: PieceLook; set: IconSet }) {
         <circle cx={0} cy={0.22} r={0.06} fill="#f2e85a" stroke="#9c8f00" strokeWidth={0.015} strokeDasharray="0.03 0.02" />
       )}
       {look.stunned && <path d={TOKEN} fill="#5b5b7a" opacity={0.45} />}
-      {look.fx?.boost && <FxBadge x={-0.32} y={-0.3} side={look.fx.boost} glyph="plus" />}
-      {look.fx?.discourage && <FxBadge x={0.32} y={-0.3} side={look.fx.discourage} glyph="minus" />}
-      {look.fx?.stun && <FxBadge x={-0.34} y={0.27} side={look.fx.stun} glyph="stun" />}
-      {look.fx?.tied && <FxBadge x={0.34} y={0.27} side={look.fx.tied} glyph="cuffs" />}
+      {look.fx && <FxBadges fx={look.fx} />}
     </g>
   );
 }
 
-type Glyph = 'plus' | 'minus' | 'stun' | 'cuffs';
+export type Glyph = 'boost' | 'discourage' | 'stun' | 'tied';
 
-/** Small round badge in the colour of the side that caused the effect. */
-function FxBadge({ x, y, side, glyph }: { x: number; y: number; side: Side; glyph: Glyph }) {
-  const w = { stroke: '#fff', strokeWidth: 0.032, strokeLinecap: 'round' as const, fill: 'none' };
+/** From the bottom up: what stops the piece first, then what changes its reach. */
+const FX_ORDER: Glyph[] = ['stun', 'tied', 'discourage', 'boost'];
+const BADGE_R = 0.115;
+/** The handcuffs need room between the two rings, or they look like binoculars. */
+const badgeWidth = (g: Glyph) => (g === 'tied' ? 0.42 : 2 * BADGE_R);
+
+/** All effects sit on the lower left edge of the piece, stacked upwards (author's request). */
+function FxBadges({ fx }: { fx: NonNullable<PieceLook['fx']> }) {
+  return FX_ORDER.filter((g) => fx[g]).map((g, i) => {
+    const y = 0.29 - i * 0.235;
+    const edge = -0.35 - (0.1 * (y + 0.36)) / 0.7; // the piece narrows towards the top
+    return <FxBadge key={g} x={edge - 0.03 + badgeWidth(g) / 2} y={y} color={SIDE_COLOR[fx[g]!]} glyph={g} />;
+  });
+}
+
+/** Small badge in the colour of the side that caused the effect. */
+export function FxBadge({ x = 0, y = 0, color, glyph }: { x?: number; y?: number; color: string; glyph: Glyph }) {
+  const w = badgeWidth(glyph);
+  const line = { stroke: '#fff', strokeWidth: 0.034, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: 'none' };
   return (
     <g transform={`translate(${x} ${y})`} className={`fx fx-${glyph}`}>
-      <circle r={0.115} fill={SIDE_COLOR[side]} stroke="#fff" strokeWidth={0.022} />
-      {glyph === 'plus' && <path d="M -0.06 0 H 0.06 M 0 -0.06 V 0.06" {...w} />}
-      {glyph === 'minus' && <path d="M -0.06 0 H 0.06" {...w} />}
-      {glyph === 'stun' && <path d="M 0 -0.075 L 0.02 -0.02 L 0.075 0 L 0.02 0.02 L 0 0.075 L -0.02 0.02 L -0.075 0 L -0.02 -0.02 Z" fill="#fff" />}
-      {glyph === 'cuffs' && (
-        <g {...w} strokeWidth={0.024}>
-          <circle cx={-0.042} cy={0.018} r={0.036} />
-          <circle cx={0.042} cy={0.018} r={0.036} />
-          <path d="M -0.042 -0.018 Q 0 -0.07 0.042 -0.018" />
-        </g>
+      <rect x={-w / 2} y={-BADGE_R} width={w} height={2 * BADGE_R} rx={BADGE_R} fill={color} stroke="#fff" strokeWidth={0.022} />
+      {glyph === 'boost' && <path d="M -0.06 0 H 0.06 M 0 -0.06 V 0.06" {...line} />}
+      {glyph === 'discourage' && <path d="M -0.06 0 H 0.06" {...line} />}
+      {glyph === 'stun' && <path d={SPIRAL} {...line} strokeWidth={0.026} />}
+      {glyph === 'tied' && (
+        <>
+          <circle cx={-0.108} r={0.056} {...line} strokeWidth={0.03} />
+          <circle cx={0.108} r={0.056} {...line} strokeWidth={0.03} />
+          <ellipse cx={-0.026} rx={0.03} ry={0.02} {...line} strokeWidth={0.016} />
+          <ellipse cx={0.026} rx={0.03} ry={0.02} {...line} strokeWidth={0.016} />
+        </>
       )}
     </g>
   );
 }
+
+/** The same badge on its own, for the legend. */
+export function FxIcon({ glyph }: { glyph: Glyph }) {
+  const w = badgeWidth(glyph) + 0.03;
+  const h = 2 * BADGE_R + 0.03;
+  return (
+    <svg className="fxicon" viewBox={`${-w / 2} ${-h / 2} ${w} ${h}`} width={(16 * w) / h} height={16} aria-hidden="true">
+      <FxBadge color="#8a7b52" glyph={glyph} />
+    </svg>
+  );
+}
+
+/** Dizzy swirl of a stunned piece. */
+const SPIRAL = 'M 0.006 0.000 L 0.007 0.003 L 0.008 0.006 L 0.006 0.010 L 0.003 0.014 L -0.002 0.016 L -0.008 0.017 L -0.014 0.015 L -0.020 0.010 L -0.024 0.003 L -0.026 -0.005 L -0.025 -0.014 L -0.020 -0.023 L -0.012 -0.030 L -0.001 -0.035 L 0.011 -0.035 L 0.023 -0.031 L 0.034 -0.023 L 0.041 -0.012 L 0.045 0.003 L 0.044 0.018 L 0.037 0.033 L 0.025 0.045 L 0.009 0.053 L -0.009 0.055 L -0.027 0.051 L -0.044 0.040 L -0.056 0.025 L -0.064 0.005 L -0.064 -0.017 L -0.056 -0.038 L -0.042 -0.056 L -0.022 -0.068';

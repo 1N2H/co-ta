@@ -144,7 +144,7 @@ export interface PublicGame {
   /** Incremented on every accepted action; clients send it back to avoid double submits. */
   version: number;
   result: GameResult | null;
-  /** Correspondence games: when the player to move runs out of time (ms). Used by the hourly sweep. */
+  /** When the player to decide runs out of time (server ms). Used by the hourly sweep. */
   deadline?: number | null;
   /** Rating change per side once a rated game ends. */
   ratingDelta?: Partial<Record<Side, number>>;

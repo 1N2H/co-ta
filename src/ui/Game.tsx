@@ -20,7 +20,7 @@ import {
 import { HurrahModal } from './HurrahModal';
 import { SacrificeBar, emptySacUi, type SacUi } from './SacrificeBar';
 import { Board, type TargetKind } from './Board';
-import { IconDefs, PieceSvg, lookOf, type IconSets } from './PieceSvg';
+import { FxIcon, PieceSvg, lookOf, type IconSets } from './PieceSvg';
 import { PIECE_NAMES, strings, type Lang } from './i18n';
 import { randomRangerCols, type Controller } from './controller';
 import { useLocalController, type GameConfig } from './useLocalController';
@@ -154,12 +154,13 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
   const fallen = useMemo(() => {
     const prev = prevGame.current;
     if (!prev || game.history.length !== prev.history.length + 1) return undefined;
+    const move = game.history.at(-1)?.move;
     return prev.pieces
       .filter((p) => p.zone === 'board' && p.pos !== null)
       .filter((p) => {
         const now = game.pieces[p.id];
         // A plain kill on the destination tile is obvious already; mark only the others.
-        const plainKill = now && now.zone !== 'board' && p.pos === game.history.at(-1)?.move.to;
+        const plainKill = now && now.zone !== 'board' && (p.pos === move?.to || p.pos === move?.express?.to);
         return now && !plainKill && (now.zone !== 'board' || now.side !== p.side);
       })
       .map((p) => ({ tile: p.pos!, look: lookOf(p, c.secretSide === p.side, false), captured: game.pieces[p.id].zone === 'board' }));
@@ -259,7 +260,6 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
               disabled={!humanTurn || p.side !== game.turn}
             >
               <svg viewBox="-0.5 -0.5 1 1">
-                <IconDefs set={iconSets[p.side]} />
                 <PieceSvg look={lookOf(p, false, false)} set={iconSets[p.side]} />
               </svg>
             </button>
@@ -269,7 +269,6 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
         <div className="grave">
           {grave.map((p) => (
             <svg key={p.id} viewBox="-0.5 -0.5 1 1" className="grave-piece" aria-label={names[p.type]}>
-              <IconDefs set={iconSets[p.diedAs ?? p.side]} />
               <PieceSvg look={{ ...lookOf(p, true, false), side: p.diedAs ?? p.side }} set={iconSets[p.diedAs ?? p.side]} />
             </svg>
           ))}
@@ -408,16 +407,16 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
             </div>
             <div className="legend fx-legend">
               <span>
-                <i className="fxdot">+</i> {lang === 'vi' ? 'được cổ vũ' : 'boosted'}
+                <FxIcon glyph="boost" /> {lang === 'vi' ? 'được cổ vũ' : 'boosted'}
               </span>
               <span>
-                <i className="fxdot">−</i> {lang === 'vi' ? 'bị làm nản' : 'discouraged'}
+                <FxIcon glyph="discourage" /> {lang === 'vi' ? 'bị làm nản' : 'discouraged'}
               </span>
               <span>
-                <i className="fxdot">✦</i> {lang === 'vi' ? 'bị choáng' : 'stunned'}
+                <FxIcon glyph="stun" /> {lang === 'vi' ? 'bị choáng' : 'stunned'}
               </span>
               <span>
-                <i className="fxdot">⛓</i> {lang === 'vi' ? 'bị trói (không ăn được)' : 'tied (cannot kill)'}
+                <FxIcon glyph="tied" /> {lang === 'vi' ? 'bị trói (không ăn được)' : 'tied (cannot kill)'}
               </span>
               <span className="muted">{lang === 'vi' ? 'màu = phe gây ra' : 'colour = side that caused it'}</span>
             </div>
@@ -485,7 +484,6 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
                   {MORPHS.map((pt) => (
                     <button key={pt} onClick={() => commit(modal.move, pt)}>
                       <svg viewBox="-0.5 -0.5 1 1" width={44} height={44}>
-                        <IconDefs set={iconSets[game.turn]} />
                         <PieceSvg look={{ type: pt, side: game.turn }} set={iconSets[game.turn]} />
                       </svg>
                       {names[pt]}

@@ -30,9 +30,26 @@ export function fb() {
 
 /** Call a Cloud Function; errors carry the server's code (e.g. "illegal", "stale"). */
 export async function call<T = unknown>(name: string, data: unknown): Promise<T> {
+  const sent = Date.now();
   const res = await httpsCallable(fb().fns, name)(data);
+  noteServerTime(sent, Date.now(), (res.data as { at?: unknown } | null)?.at);
   return res.data as T;
 }
+
+// Game clocks run on the server's time, and a player's device may be minutes off. Calls that
+// answer with the server's time (`at`) tell the difference; the quickest one is the most exact.
+let skew = 0;
+let bestTrip = Infinity;
+
+export function noteServerTime(sent: number, received: number, at: unknown) {
+  const trip = received - sent;
+  if (typeof at !== 'number' || trip > bestTrip) return;
+  bestTrip = trip;
+  skew = (sent + received) / 2 - at;
+}
+
+/** Now, by the server's clock. */
+export const serverNow = () => Date.now() - skew;
 
 export function errorCode(e: unknown): string {
   const msg = e instanceof Error ? e.message : String(e);

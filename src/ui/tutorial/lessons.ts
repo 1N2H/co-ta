@@ -231,8 +231,8 @@ export const LESSONS: Lesson[] = [
     id: 'spy',
     title: { vi: 'Gián điệp {2-3}', en: 'Spy {2-3}' },
     text: {
-      vi: 'Gián điệp được thả vào 8 hàng phía nhà. Nó đi chéo, có thể đổi hướng sau mỗi bước và phải rẽ ít nhất một lần. Trên đất địch, Gián điệp tàng hình: không bị vây, chỉ Gián điệp địch hoặc quân chỉ huy mới hạ được. Nó phá hoại quân địch đứng kề: sĩ quan bị trói, Lính bị choáng.',
-      en: 'The Spy deploys on its own lower 8 rows. It moves diagonally, may turn after each step and must turn at least once. On enemy soil it is invisible: it cannot be surrounded and only the enemy Spy or a commander can kill it. It sabotages adjacent enemies: officers are tied, soldiers stunned.',
+      vi: 'Gián điệp được thả vào 8 hàng phía nhà. Nó đi chéo, có thể đổi hướng sau mỗi bước và phải rẽ ít nhất một lần. Trên đất địch, Gián điệp tàng hình: không bị vây, chỉ Gián điệp địch hoặc quân chỉ huy mới hạ được. Ở đó nó còn phá hoại quân địch đứng kề: sĩ quan bị trói, Lính bị choáng. Trên đất nhà, Gián điệp không có hai khả năng này, nhưng đứng cạnh Gián điệp địch thì làm nó lộ diện.',
+      en: 'The Spy deploys on its own lower 8 rows. It moves diagonally, may turn after each step and must turn at least once. On enemy soil it is invisible: it cannot be surrounded and only the enemy Spy or a commander can kill it. There it also sabotages adjacent enemies: officers are tied, soldiers stunned. At home it has neither power, but standing next to an enemy Spy it exposes it.',
     },
     pieces: ['rL e1', 'gL e10', 'rS e8', 'gT d7', 'gC c9'],
     showMoves: 'e8',

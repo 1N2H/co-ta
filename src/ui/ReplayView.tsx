@@ -4,7 +4,7 @@ import { Board } from './Board';
 import { BoardZoom } from './BoardZoom';
 import { strings, type Lang } from './i18n';
 import { profileStrings } from './online/profileStrings';
-import { IconDefs, PieceSvg, lookOf, type IconSets } from './PieceSvg';
+import { PieceSvg, lookOf, type IconSets } from './PieceSvg';
 import { ScoresheetActions } from './Scoresheet';
 import { resultText, type SheetMeta } from './scoresheet';
 
@@ -76,7 +76,6 @@ export function ReplayView({ final: last, result, meta, lang, iconSets, initialF
       .filter((x) => x.zone === 'dead' && (x.diedAs ?? x.side) === other(side))
       .map((x) => (
         <svg key={x.id} viewBox="-0.5 -0.5 1 1" className="grave-piece">
-          <IconDefs set={iconSets[x.diedAs ?? x.side]} />
           <PieceSvg look={{ ...lookOf(x, true, false), side: x.diedAs ?? x.side }} set={iconSets[x.diedAs ?? x.side]} />
         </svg>
       ));

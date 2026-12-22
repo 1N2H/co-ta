@@ -14,7 +14,7 @@ import {
   type Placement,
   type Side,
 } from '../engine';
-import { IconDefs, PieceSvg, lookOf, type IconSets } from './PieceSvg';
+import { PieceSvg, lookOf, type IconSets } from './PieceSvg';
 import type { Strings } from './i18n';
 
 export interface SacUi {
@@ -49,7 +49,6 @@ function PieceButton({ p, sets, on, onClick, label }: { p: Piece; sets: IconSets
   return (
     <button className={`pool-piece ${on ? 'on' : ''}`} onClick={onClick} title={label}>
       <svg viewBox="-0.5 -0.5 1 1">
-        <IconDefs set={sets[side]} />
         <PieceSvg look={{ ...lookOf(p, true, false), side }} set={sets[side]} />
       </svg>
       <small>{livesOf(p.type)}</small>
