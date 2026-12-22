@@ -15,11 +15,11 @@ import {
   type RatingPoint,
   type UserProfile,
 } from '../../src/online/protocol';
-import { GameError, act, askRematch, canCancel, joinGame as joinDocs, newGame, ratingUpdate, secretsOf, setRangers } from '../../src/online/server';
+import { GameError, act, askRematch, canCancel, joinGame as joinDocs, newGame, ratingUpdate, readAction, secretsOf, setRangers } from '../../src/online/server';
 import { decodeState } from '../../src/online/protocol';
 import { AVATARS, COUNTRIES, DEFAULT_AVATAR, checkBio } from '../../src/online/profile';
 import { CHALLENGE_MULTIPLIER, dayKey } from '../../src/online/community';
-import { db, games, guard, info, loadGame, privRef, profile, queue, saveGame, secretRef, uidOf, usernames, users } from './common';
+import { db, games, guard, idOf, info, loadGame, privRef, profile, queue, saveGame, secretRef, uidOf, usernames, users } from './common';
 
 export * from './community';
 
@@ -147,7 +147,7 @@ export const createGame = onCall(async (req) =>
 export const joinGame = onCall(async (req) =>
   guard(async () => {
     const uid = uidOf(req);
-    const gameId = String(req.data?.gameId ?? '');
+    const gameId = idOf(req.data?.gameId);
     await db.runTransaction(async (tx) => {
       const d = await loadGame(tx, gameId);
       if (d.pub.uids.includes(uid)) return; // already in it
@@ -235,7 +235,7 @@ export const cancelMatch = onCall(async (req) =>
 export const chooseRangers = onCall(async (req) =>
   guard(async () => {
     const uid = uidOf(req);
-    const gameId = String(req.data?.gameId ?? '');
+    const gameId = idOf(req.data?.gameId);
     const cols = Array.isArray(req.data?.cols) ? req.data.cols.map(Number) : [];
     await db.runTransaction(async (tx) => {
       const d = await loadGame(tx, gameId);
@@ -304,10 +304,9 @@ async function applyAction(tx: Transaction, gameId: string, uid: string, action:
 export const play = onCall(async (req) =>
   guard(async () => {
     const uid = uidOf(req);
-    const gameId = String(req.data?.gameId ?? '');
+    const gameId = idOf(req.data?.gameId);
     const version = Number(req.data?.version);
-    const action = req.data?.action as Action;
-    if (!action || typeof action.type !== 'string') throw new GameError('bad-action');
+    const action = readAction(req.data?.action);
     await db.runTransaction((tx) => applyAction(tx, gameId, uid, action, ANYTIME.includes(action.type) ? null : version));
     return { ok: true, at: Date.now() };
   }),
@@ -324,7 +323,7 @@ function dropGame(tx: Transaction, gameId: string, pub: PublicGame) {
 export const cancelGame = onCall(async (req) =>
   guard(async () => {
     const uid = uidOf(req);
-    const gameId = String(req.data?.gameId || '-');
+    const gameId = idOf(req.data?.gameId);
     await db.runTransaction(async (tx) => {
       const snap = await tx.get(games.doc(gameId));
       if (!snap.exists) return; // the other player was quicker
@@ -340,7 +339,7 @@ export const cancelGame = onCall(async (req) =>
 export const rematch = onCall(async (req) =>
   guard(async () => {
     const uid = uidOf(req);
-    const ref = games.doc(String(req.data?.gameId || '-'));
+    const ref = games.doc(idOf(req.data?.gameId));
     return db.runTransaction(async (tx) => {
       const snap = await tx.get(ref);
       if (!snap.exists) throw new GameError('no-game');

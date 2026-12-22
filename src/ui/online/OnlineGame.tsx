@@ -147,7 +147,7 @@ export function OnlineGame({ gameId, uid, lang, iconSets, onExit, onOpen }: Prop
         <div className="invite">
           <div>{s.inviteTitle}</div>
           <div className="invite-row">
-            <input readOnly value={link} onFocus={(e) => e.target.select()} />
+            <input readOnly aria-label={s.inviteTitle} value={link} onFocus={(e) => e.target.select()} />
             <button
               className="primary"
               onClick={() => {

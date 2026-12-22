@@ -70,7 +70,7 @@ export function HurrahModal({ t, charge, extra, onSuccess, onFail, onCancel }: P
       )}
       {stage === 'listening' && (
         <>
-          <div className="meter" aria-label="volume">
+          <div className="meter" role="meter" aria-label="volume" aria-valuemin={-60} aria-valuemax={0} aria-valuenow={Math.round(Math.max(-60, Math.min(0, level)))}>
             <div className="meter-fill" style={{ width: `${pct}%` }} />
             <div className="meter-goal" style={{ left: `${goal}%` }} />
           </div>

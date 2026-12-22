@@ -20,6 +20,16 @@ export const queue = db.collection('queue');
 export const privRef = (id: string) => games.doc(id).collection('private').doc('state');
 export const secretRef = (id: string, uid: string) => games.doc(id).collection('secret').doc(uid);
 
+/**
+ * A document id sent by a client. A slash would point to a different document
+ * (say, a game's private part), so only plain ids are let through.
+ */
+export function idOf(v: unknown): string {
+  const id = String(v ?? '').trim();
+  if (!/^[A-Za-z0-9_-]{1,260}$/.test(id)) throw new GameError('bad-id');
+  return id;
+}
+
 export function uidOf(req: CallableRequest): string {
   const uid = req.auth?.uid;
   if (!uid) throw new HttpsError('unauthenticated', 'sign-in-required');

@@ -180,6 +180,9 @@ describe('online play through the emulators', () => {
     const a = await make();
     await bob.call('cancelGame', { gameId: a });
     expect(await exists(a)).toBe(false);
+    // A path instead of an id must not reach other documents.
+    await expect(alice.call('cancelGame', { gameId: `${gameId}/private/state` })).rejects.toThrow(/bad-id/);
+    await expect(alice.call('play', { gameId, version: 0, action: { type: 'forfeit', charge: -5 } })).rejects.toThrow(/bad-action/);
     await alice.call('cancelGame', { gameId: a }); // already gone: fine
     await expect(alice.call('cancelGame', { gameId })).rejects.toThrow(/already-started/);
     const b = await make();

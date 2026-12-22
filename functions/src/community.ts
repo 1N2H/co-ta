@@ -22,7 +22,7 @@ import {
 } from '../../src/online/community';
 import { presetById, type UserProfile } from '../../src/online/protocol';
 import { GameError, joinGame, newGame } from '../../src/online/server';
-import { db, guard, info, profile, saveGame, games, uidOf, users } from './common';
+import { db, guard, idOf, info, profile, saveGame, games, uidOf, users } from './common';
 
 type Profile = UserProfile & { role?: string; tier?: string };
 
@@ -69,7 +69,7 @@ async function assertNotBlocked(tx: Transaction, me: string, them: string) {
 export const friendRequest = onCall(async (req) =>
   guard(async () => {
     const me = uidOf(req);
-    const to = str(req.data?.to);
+    const to = idOf(req.data?.to);
     return db.runTransaction(async (tx) => {
       const now = Date.now();
       const mine = (await profile(tx, me)) as Profile;
@@ -100,7 +100,7 @@ export const friendRequest = onCall(async (req) =>
 export const answerFriend = onCall(async (req) =>
   guard(async () => {
     const me = uidOf(req);
-    const from = str(req.data?.from);
+    const from = idOf(req.data?.from);
     const accept = !!req.data?.accept;
     await db.runTransaction(async (tx) => {
       const r = await tx.get(requests.doc(`${from}_${me}`));
@@ -120,7 +120,7 @@ export const answerFriend = onCall(async (req) =>
 export const removeFriend = onCall(async (req) =>
   guard(async () => {
     const me = uidOf(req);
-    const uid = str(req.data?.uid);
+    const uid = idOf(req.data?.uid);
     await db.runTransaction(async (tx) => {
       const now = Date.now();
       const mine = (await profile(tx, me)) as Profile;
@@ -138,7 +138,7 @@ export const removeFriend = onCall(async (req) =>
 export const setNickname = onCall(async (req) =>
   guard(async () => {
     const me = uidOf(req);
-    const uid = str(req.data?.uid);
+    const uid = idOf(req.data?.uid);
     const kind = req.data?.kind === 'fan' ? 'fan' : 'friend';
     const nickname = str(req.data?.nickname) ? text(req.data?.nickname, MAX_NICKNAME) : '';
     await db.runTransaction(async (tx) => {
@@ -161,7 +161,7 @@ export const setNickname = onCall(async (req) =>
 export const follow = onCall(async (req) =>
   guard(async () => {
     const me = uidOf(req);
-    const uid = str(req.data?.uid);
+    const uid = idOf(req.data?.uid);
     const on = req.data?.follow !== false;
     await db.runTransaction(async (tx) => {
       const now = Date.now();
@@ -194,7 +194,7 @@ export const follow = onCall(async (req) =>
 export const sendMessage = onCall(async (req) =>
   guard(async () => {
     const me = uidOf(req);
-    const to = str(req.data?.to);
+    const to = idOf(req.data?.to);
     const body = text(req.data?.text, MAX_MESSAGE);
     const id = chatIdOf(me, to);
     await db.runTransaction(async (tx) => {
@@ -226,7 +226,7 @@ export const sendMessage = onCall(async (req) =>
 export const markChatRead = onCall(async (req) =>
   guard(async () => {
     const me = uidOf(req);
-    const id = str(req.data?.chatId);
+    const id = idOf(req.data?.chatId);
     const snap = await chats.doc(id).get();
     if (!snap.exists || !(snap.data()!.members as string[]).includes(me)) throw new GameError('no-chat');
     await chats.doc(id).update({ [`unread.${me}`]: 0 });
@@ -241,7 +241,7 @@ export const markChatRead = onCall(async (req) =>
 export const challenge = onCall(async (req) =>
   guard(async () => {
     const me = uidOf(req);
-    const to = str(req.data?.to);
+    const to = idOf(req.data?.to);
     const presetId = str(req.data?.preset);
     if (!presetById(presetId)) throw new GameError('bad-preset');
     const ref = challenges.doc(`${me}_${to}`);
@@ -260,7 +260,7 @@ export const challenge = onCall(async (req) =>
 export const answerChallenge = onCall(async (req) =>
   guard(async () => {
     const me = uidOf(req);
-    const id = str(req.data?.id);
+    const id = idOf(req.data?.id);
     const accept = !!req.data?.accept;
     return db.runTransaction(async (tx) => {
       const snap = await tx.get(challenges.doc(id));
@@ -295,7 +295,7 @@ export const answerChallenge = onCall(async (req) =>
 export const reportUser = onCall(async (req) =>
   guard(async () => {
     const me = uidOf(req);
-    const uid = str(req.data?.uid);
+    const uid = idOf(req.data?.uid);
     const reason = str(req.data?.reason);
     const when = Date.parse(str(req.data?.when));
     const note = str(req.data?.note).slice(0, 500);
@@ -342,7 +342,7 @@ export const postNews = onCall(async (req) =>
 export const commentNews = onCall(async (req) =>
   guard(async () => {
     const me = uidOf(req);
-    const id = str(req.data?.newsId);
+    const id = idOf(req.data?.newsId);
     const body = text(req.data?.text, MAX_COMMENT);
     await db.runTransaction(async (tx) => {
       const now = Date.now();
@@ -360,7 +360,7 @@ export const commentNews = onCall(async (req) =>
 export const voteNews = onCall(async (req) =>
   guard(async () => {
     const me = uidOf(req);
-    const id = str(req.data?.newsId);
+    const id = idOf(req.data?.newsId);
     const option = Number(req.data?.option);
     await db.runTransaction(async (tx) => {
       const mine = (await profile(tx, me)) as Profile;
@@ -381,7 +381,7 @@ export const voteNews = onCall(async (req) =>
 export const setRole = onCall(async (req) =>
   guard(async () => {
     const me = uidOf(req);
-    const uid = str(req.data?.uid);
+    const uid = idOf(req.data?.uid);
     const role = str(req.data?.role);
     await db.runTransaction(async (tx) => {
       const mine = (await profile(tx, me)) as Profile;
@@ -402,7 +402,7 @@ export const setRole = onCall(async (req) =>
 export const block = onCall(async (req) =>
   guard(async () => {
     const me = uidOf(req);
-    const uid = str(req.data?.uid);
+    const uid = idOf(req.data?.uid);
     const on = req.data?.block !== false;
     await db.runTransaction(async (tx) => {
       const them = await other(tx, me, uid);

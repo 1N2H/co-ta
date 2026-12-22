@@ -91,13 +91,13 @@ export function ProfilePage({ uid, me, lang, p, s, onReplay, onProfile, onMessag
           </div>
         </div>
         <div className="wdl">
-          <span className="w" style={{ flex: prof.wins || 0.0001 }}>
+          <span className="w" style={{ flexGrow: prof.games ? prof.wins : 1 }}>
             {prof.wins} {p.wins}
           </span>
-          <span className="d" style={{ flex: prof.draws || 0.0001 }}>
+          <span className="d" style={{ flexGrow: prof.games ? prof.draws : 1 }}>
             {prof.draws} {p.draws}
           </span>
-          <span className="l" style={{ flex: prof.losses || 0.0001 }}>
+          <span className="l" style={{ flexGrow: prof.games ? prof.losses : 1 }}>
             {prof.losses} {p.losses}
           </span>
         </div>

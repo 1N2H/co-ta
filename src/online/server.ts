@@ -25,6 +25,7 @@ import {
   vacantTiles,
   type GameResult,
   type GameState,
+  type PieceType,
   type Placement,
   type Side,
 } from '../engine';
@@ -41,6 +42,7 @@ import {
   type Action,
   type ClockPreset,
   type ClockState,
+  type MoveKey,
   type PlayerInfo,
   type PrivateGame,
   type PublicGame,
@@ -269,11 +271,71 @@ function finish(pub: PublicGame, result: GameResult): PublicGame {
   return { ...pub, status: 'finished', result };
 }
 
+const isInt = (v: unknown, min: number, max: number): v is number => typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max;
+const isPiece = (v: unknown): v is number => isInt(v, 0, 99);
+const isTile = (v: unknown): v is number => isInt(v, 0, 89);
+/** What an Advisor may turn into. */
+const MORPHS: PieceType[] = ['M', 'S', 'B', 'P', 'E', 'K', 'H', 'G', 'C', 'T'];
+
+/**
+ * Whatever a client sends, reduced to a well-formed action. The types only hold for our own
+ * app: anybody can call the server with other values (a negative charge would add charges).
+ */
+export function readAction(raw: unknown): Action {
+  const bad = () => new GameError('bad-action');
+  if (typeof raw !== 'object' || raw === null) throw bad();
+  const a = raw as Record<string, unknown>;
+  const pieces = (v: unknown): number[] => {
+    if (!Array.isArray(v) || v.length > 48 || !v.every(isPiece)) throw bad();
+    return v.slice();
+  };
+  switch (a.type) {
+    case 'skip':
+    case 'resign':
+    case 'claimTimeout':
+    case 'offerDraw':
+      return { type: a.type };
+    case 'answerDraw':
+      return { type: 'answerDraw', accept: a.accept === true };
+    case 'forfeit':
+      if (a.charge !== 1 && a.charge !== 3) throw bad();
+      return { type: 'forfeit', charge: a.charge };
+    case 'sacStart':
+    case 'sacPieces':
+      return { type: a.type, ids: pieces(a.ids) };
+    case 'sacTile':
+      if (!isTile(a.tile)) throw bad();
+      return { type: 'sacTile', tile: a.tile };
+    case 'sacPlace':
+      if (!isPiece(a.piece)) throw bad();
+      return { type: 'sacPlace', piece: a.piece };
+    case 'sacComplete': {
+      if (!Array.isArray(a.placements) || a.placements.length > 48) throw bad();
+      const placements = a.placements.map((x: unknown) => {
+        const { piece, tile } = (x ?? {}) as Record<string, unknown>;
+        if (!isPiece(piece) || !isTile(tile)) throw bad();
+        return { piece, tile };
+      });
+      return { type: 'sacComplete', placements };
+    }
+    case 'move': {
+      // The key is only ever compared with the legal moves, never used itself.
+      const key = a.key as MoveKey | null | undefined;
+      if (typeof key !== 'object' || key === null || !isPiece(key.piece)) throw bad();
+      const morph = MORPHS.find((m) => m === a.morph);
+      return { type: 'move', key, ...(morph ? { morph } : {}) };
+    }
+    default:
+      throw bad();
+  }
+}
+
 export interface ActResult extends Docs {
   finished: boolean;
 }
 
-export function act(d: Docs, uid: string, action: Action, now: number, rand: () => number = Math.random): ActResult {
+export function act(d: Docs, uid: string, raw: Action, now: number, rand: () => number = Math.random): ActResult {
+  const action = readAction(raw);
   let { pub } = d;
   if (pub.status !== 'active') throw new GameError('not-active');
   const side = sideOf(pub, uid);
@@ -362,7 +424,7 @@ export function act(d: Docs, uid: string, action: Action, now: number, rand: () 
       case 'move': {
         const m = movesForPiece(s, action.key.piece).find((x) => sameKey(action.key, moveKey(x)));
         if (!m) throw new GameError('illegal');
-        const morph = m.canMorph && action.morph && action.morph !== 'L' && action.morph !== 'A' ? action.morph : undefined;
+        const morph = m.canMorph ? action.morph : undefined;
         s = applyMove(s, m, morph ? { morph } : {}).state;
         break;
       }

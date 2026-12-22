@@ -1,30 +1,51 @@
 import { chooseBotMove, type BotLevel, type GameState, type Move } from '../engine';
 
+interface Request {
+  state: GameState;
+  level: BotLevel;
+  resolve: (m: Move) => void;
+}
+
 let worker: Worker | null | undefined;
 let seq = 0;
-const waiting = new Map<number, (m: Move) => void>();
+const waiting = new Map<number, Request>();
+
+/** Without a worker the page itself thinks (it freezes for a moment, but the game goes on). */
+const thinkHere = (r: Request) => setTimeout(() => r.resolve(chooseBotMove(r.state, r.level)), 0);
+
+/** The worker could not start or crashed: answer what it still owed, and do without it. */
+function giveUp() {
+  worker?.terminate();
+  worker = null;
+  const owed = [...waiting.values()];
+  waiting.clear();
+  owed.forEach(thinkHere);
+}
 
 function getWorker(): Worker | null {
   if (worker !== undefined) return worker;
   try {
     worker = new Worker(new URL('../engine/ai.worker.ts', import.meta.url), { type: 'module' });
     worker.onmessage = (e: MessageEvent<{ id: number; move: Move }>) => {
-      waiting.get(e.data.id)?.(e.data.move);
+      waiting.get(e.data.id)?.resolve(e.data.move);
       waiting.delete(e.data.id);
     };
+    worker.onerror = giveUp;
+    worker.onmessageerror = giveUp;
   } catch {
-    worker = null; // fall back to the main thread
+    worker = null;
   }
   return worker;
 }
 
 /** The computer's move, computed in a Web Worker when available. */
 export function botMove(state: GameState, level: BotLevel): Promise<Move> {
-  const w = getWorker();
-  if (!w) return new Promise((resolve) => setTimeout(() => resolve(chooseBotMove(state, level)), 0));
-  const id = ++seq;
   return new Promise((resolve) => {
-    waiting.set(id, resolve);
+    const r = { state, level, resolve };
+    const w = getWorker();
+    if (!w) return void thinkHere(r);
+    const id = ++seq;
+    waiting.set(id, r);
     w.postMessage({ id, state, level });
   });
 }

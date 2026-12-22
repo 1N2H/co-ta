@@ -54,7 +54,7 @@ export function MicTest({ lang }: { lang: Lang }) {
     <div className="card mic-test">
       <h3>{t.title}</h3>
       <p className="muted small">{t.hint}</p>
-      <div className="meter" aria-label="volume">
+      <div className="meter" role="meter" aria-label="volume" aria-valuemin={-60} aria-valuemax={0} aria-valuenow={Math.round(Math.max(-60, Math.min(0, (running ? level : -100))))}>
         <div className="meter-fill" style={{ width: `${pct(running ? level : -100)}%` }} />
         {max !== null && max > -100 && <div className="meter-max" style={{ left: `${Math.min(pct(max), 99.4)}%` }} />}
         <div className="meter-goal" style={{ left: `${pct(HURRAH_THRESHOLD_DBFS)}%` }} />

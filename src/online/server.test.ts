@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cheapestResurrection, initialState, movesForPiece, parseTile, placementAllowed, tileName, vacantTiles, type GameState, type Placement } from '../engine';
-import { ratingUpdate, act, askRematch, joinGame, newGame, secretsOf, setRangers, GameError, type Docs } from './server';
+import { ratingUpdate, act, askRematch, joinGame, newGame, readAction, secretsOf, setRangers, GameError, type Docs } from './server';
 import { CLOCK_PRESETS, decodeState, encodeState, moveKey, publicView, withSecrets, type ClockPreset } from './protocol';
 import { glicko2 } from './glicko';
 
@@ -94,6 +94,22 @@ describe('online game service', () => {
     const t = act(r, 'alice', { type: 'claimTimeout' }, 3000 + 3600_000 + 86_400_001);
     expect(t.pub.result).toEqual({ winner: 'red', reason: 'timeout' });
     expect(t.pub.deadline).toBeNull();
+  });
+
+  it('refuses made-up actions instead of trusting the client', () => {
+    const { d } = started();
+    const s0 = decodeState(d.priv.state);
+    const key = moveKey(movesForPiece(s0, s0.board[parseTile('a1')]!)[0]);
+    const bad: unknown[] = [
+      null, 'move', {}, { type: 'x' }, { type: '__proto__' },
+      { type: 'forfeit', charge: -5 }, { type: 'forfeit', charge: 0.5 }, { type: 'forfeit', charge: {} },
+      { type: 'sacStart', ids: 'all' }, { type: 'sacStart', ids: ['3'] }, { type: 'sacTile', tile: '7' }, { type: 'sacPlace', piece: -1 },
+      { type: 'sacComplete', placements: [{ piece: 1, tile: 400 }] }, { type: 'move', key: null },
+    ];
+    for (const a of bad) expect(() => act(d, 'alice', a as never, 4000), JSON.stringify(a)).toThrow('bad-action');
+    // An Advisor turns into real pieces only; anything else is no morph at all.
+    expect(readAction({ type: 'move', key, morph: 'C' })).toEqual({ type: 'move', key, morph: 'C' });
+    for (const morph of ['L', 'A', 'X', ['C'], {}, 5]) expect(readAction({ type: 'move', key, morph })).toEqual({ type: 'move', key });
   });
 
   it('draw offers: accept, decline, lapse, and no nagging', () => {

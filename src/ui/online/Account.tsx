@@ -144,7 +144,7 @@ export function UsernameForm({ s, lang, onSignOut }: { s: OnlineStrings; lang: L
             .finally(() => setBusy(false));
         }}
       >
-        <input value={name} onChange={(e) => setName(e.target.value.trim())} maxLength={20} autoFocus />
+        <input aria-label={s.pickUsername} value={name} onChange={(e) => setName(e.target.value.trim())} maxLength={20} autoFocus />
         <label>
           {lang === 'vi' ? 'Quốc gia (không đổi được sau này)' : 'Country (cannot be changed later)'}
           <CountrySelect value={country} onChange={setCountry} lang={lang} />

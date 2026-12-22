@@ -3,7 +3,7 @@
   --bg2: #3a2a1b;
   --panel: #f6efdd;
   --ink: #2b2118;
-  --muted: #8a7a63;
+  --muted: #6e5f4a;
   --red: #d8232a;
   --green: #1d8a3c;
   --accent: #f2b544;
@@ -188,8 +188,9 @@ select { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid 
 .ok { color: #1d7a36; font-weight: 600; }
 .back { align-self: flex-start; color: inherit; padding-left: 0; }
 .online-page > .back, .lobby > .back { color: #fbeed2; }
-.lobby .profile { flex-direction: row; align-items: center; justify-content: space-between; }
-.uname { font-size: 1.3rem; font-weight: 800; }
+.lobby .profile { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+.lobby .profile > :first-child { flex: 1 1 9rem; min-width: 0; }
+.uname { font-size: 1.3rem; font-weight: 800; overflow-wrap: anywhere; }
 .big-rating { font-size: 2rem; font-weight: 800; text-align: center; line-height: 1; }
 .big-rating small { display: block; font-size: 0.7rem; color: var(--muted); font-weight: 600; }
 .searching { display: flex; align-items: center; gap: 10px; }
@@ -226,8 +227,8 @@ select { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid 
 .online-tabs { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
 .online-tabs button { flex: 1; min-width: 110px; }
 .online-tabs button.on { background: var(--accent); font-weight: 700; }
-.profile-head { flex-direction: row; align-items: flex-start; gap: 14px; }
-.profile-head .who { flex: 1; min-width: 0; }
+.profile-head { flex-direction: row; flex-wrap: wrap; align-items: flex-start; gap: 14px; }
+.profile-head .who { flex: 1 1 10.5rem; min-width: 0; }
 .profile-head .bio { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .presence { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: middle; }
 .presence.online { background: #34c759; }
@@ -239,8 +240,8 @@ select { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid 
 .tile b { font-size: 1.4rem; }
 .wdl { display: flex; border-radius: 8px; overflow: hidden; font-size: 0.78rem; font-weight: 700; color: #fff; min-height: 24px; }
 .wdl span { display: flex; align-items: center; justify-content: center; white-space: nowrap; padding: 0 6px; min-width: fit-content; }
-.wdl .w { background: #2e8b4b; }
-.wdl .d { background: #8a7a63; }
+.wdl .w { background: #237a3d; }
+.wdl .d { background: #6e5f4a; }
 .wdl .l { background: #b3261e; }
 .chart { width: 100%; }
 .chart .tick { font-size: 11px; fill: var(--muted); }
@@ -355,8 +356,8 @@ label.inline { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 8
 .your-turn { color: #b35c00; }
 .variant { display: flex; gap: 8px; align-items: center; color: #e7cf9f; flex-wrap: wrap; justify-content: center; }
 .variant-hint { margin: 0; color: #e7cf9f; font-size: 0.85rem; max-width: 420px; }
-.puzzle-btn { background: #2e8b4b; border-color: #1d6b33; color: #fff; font-weight: 700; }
-.puzzle-btn:hover:not(:disabled) { background: #36a159 !important; }
+.puzzle-btn { background: #237a3d; border-color: #1d6b33; color: #fff; font-weight: 700; }
+.puzzle-btn:hover:not(:disabled) { background: #2a8a47 !important; }
 
 /* ---------- small screens (after the base rules so they win) ---------- */
 @media (max-width: 600px) {
@@ -483,3 +484,21 @@ label.inline { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 8
 }
 .nowrap { white-space: nowrap; }
 .cancel-game { align-self: flex-end; }
+/* Secondary text straight on the dark page background, not on a card. */
+.online-page > .muted, .archive > .muted, .puzzle > .muted, .crash .muted { color: #c9b48a; }
+.head-tools > .ghost { min-width: 38px; min-height: 38px; }
+.menu select, .variant { max-width: 100%; }
+.variant { flex-wrap: wrap; justify-content: center; }
+.variant select { min-width: 0; }
+@media (max-width: 360px) {
+  .menu { padding: 28px 12px; }
+  .menu h1 { font-size: 2.8rem; }
+  .game-head { padding: 6px 8px; }
+  .lesson { min-width: 0; }
+}
+.online-page .card { min-width: 0; }
+@media (max-width: 360px) {
+  .online-page { padding: 16px 10px; }
+  .wdl { flex-wrap: wrap; }
+  .online-tabs button, .sub-tabs button { padding-inline: 6px; font-size: 0.85rem; }
+}
