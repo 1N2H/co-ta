@@ -100,7 +100,7 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
     if (game.result) {
       const w = game.result.winner;
       play(w === null ? 'draw' : c.shared || c.controls(w) ? 'win' : 'lose');
-      // Let the last move be seen first: the panel covers the board.
+      // Let the last move be seen first: the result would draw the eye away.
       const seen = game.result.reason.startsWith('lord') && game.history.length > prev.history.length;
       setTimeout(() => setModal((m) => (heard.current?.result ? { kind: 'over' } : m)), seen ? 1500 : 0);
       return;
@@ -415,6 +415,33 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
           )}
           {dais(bottomSide)}
           <div className="panel">
+            {/* Beside the board (under it on a phone held upright), never over it: the last move must stay visible. */}
+            {modal?.kind === 'over' && game.result && (
+              <section className="over-card" role="status">
+                <button className="ghost over-close" onClick={() => setModal(null)} aria-label={t.viewBoard} title={t.viewBoard}>
+                  ✕
+                </button>
+                <h3 className="over-title">
+                  {game.result.winner === null ? '🤝' : c.shared || c.controls(game.result.winner) ? '🏆' : '🏳️'} {game.result.winner ? t.winner(sideName(game.result.winner)) : t.draw}
+                </h3>
+                <p className="muted">
+                  {t.reasons[game.result.reason]} · {t.plies(game.history.length)}
+                </p>
+                <div className="over-btns">
+                  {c.newGame && (
+                    <button className="primary" onClick={c.newGame}>
+                      {t.newGame}
+                    </button>
+                  )}
+                  {c.rematch && (
+                    <button className="primary" onClick={c.rematch.ask} disabled={c.rematch.asked}>
+                      {c.rematch.asked ? t.rematchWait : c.rematch.opponentAsked ? t.rematchAccept : t.rematch}
+                    </button>
+                  )}
+                  <button onClick={onExit}>{t.menu}</button>
+                </div>
+              </section>
+            )}
             <div className="charges">
               <h3 style={{ margin: '0 0 4px' }}>{t.charges}</h3>
               {(['red', 'green'] as Side[]).map((s) => (
@@ -479,7 +506,7 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
                   .join(', ')}
               </p>
             )}
-            {game.result && (
+            {game.result && modal?.kind !== 'over' && (
               <button className="primary after-game" onClick={() => setModal({ kind: 'over' })}>
                 {t.afterGame}
               </button>
@@ -563,7 +590,7 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
         </div>
       )}
 
-      {modal && (
+      {modal && modal.kind !== 'over' && (
         <div className="modal-bg" onClick={() => modal.kind !== 'charge' && setModal(null)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             {modal.kind === 'resign' && (
@@ -580,28 +607,6 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
                 </button>
                 <button className="ghost" onClick={() => setModal(null)}>
                   {t.keepPlaying}
-                </button>
-              </>
-            )}
-            {modal.kind === 'over' && game.result && (
-              <>
-                <h3 className="over-title">{game.result.winner === null ? '🤝' : c.shared || c.controls(game.result.winner) ? '🏆' : '🏳️'} {game.result.winner ? t.winner(sideName(game.result.winner)) : t.draw}</h3>
-                <p className="muted">
-                  {t.reasons[game.result.reason]} · {t.plies(game.history.length)}
-                </p>
-                {c.newGame && (
-                  <button className="primary big" onClick={c.newGame}>
-                    {t.newGame}
-                  </button>
-                )}
-                {c.rematch && (
-                  <button className="primary big" onClick={c.rematch.ask} disabled={c.rematch.asked}>
-                    {c.rematch.asked ? t.rematchWait : c.rematch.opponentAsked ? t.rematchAccept : t.rematch}
-                  </button>
-                )}
-                <button onClick={() => setModal(null)}>{t.viewBoard}</button>
-                <button className="ghost" onClick={onExit}>
-                  {t.menu}
                 </button>
               </>
             )}

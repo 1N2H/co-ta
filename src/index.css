@@ -526,3 +526,16 @@ label.inline { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 8
 .surround-note { background: #fde3df; color: #7d1712; font-weight: 600; }
 /* The update notice covered whose turn it is and the warning for the Lord: it waits for the menu. */
 body:has(.game:not(.replay)) .update-toast { display: none; }
+
+/* The result of the game: at the top of the right column, or a bar at the bottom of an upright phone. */
+.over-card { position: relative; order: -5; margin-bottom: 12px; padding: 14px 12px 12px; border-radius: 12px; background: #fff3d6; border: 2px solid var(--accent); animation: over-in 0.3s ease; }
+.over-card .over-title { margin: 0 24px 4px; font-size: 1.25rem; }
+.over-card p { margin: 0 0 10px; text-align: center; font-size: 0.9rem; }
+.over-close { position: absolute; top: 4px; right: 4px; min-width: 36px; min-height: 36px; padding: 4px; }
+.over-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.over-btns button { flex: 1 1 auto; }
+@keyframes over-in { from { opacity: 0; transform: translateY(8px); } }
+@media (orientation: portrait), (max-width: 639px) {
+  .over-card { position: fixed; left: 0; right: 0; bottom: 0; z-index: 9; margin: 0 auto; max-width: 560px; border-radius: 16px 16px 0 0; border-bottom: 0; padding-bottom: calc(12px + env(safe-area-inset-bottom)); box-shadow: 0 -8px 24px #0008; }
+}
+@media (prefers-reduced-motion: reduce) { .over-card { animation: none; } }

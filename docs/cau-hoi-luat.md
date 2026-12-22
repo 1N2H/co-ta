@@ -73,6 +73,9 @@ Bản thử nghiệm hiện tại đã cài toàn bộ luật trong sách luật
 - **App hiển thị sai, đã sửa:** quân chết do tự đi vào chỗ vây hiện mờ ở ô cũ (d7); giờ nó trượt tới ô mới rồi mới chết. Biên bản ghi nhầm `R×e7{d7}`; giờ là `Re7{e7}`. Dấu × chỉ còn dùng cho quân bị ăn, không dùng cho quân bị vây (theo ví dụ trong sách: `Mc6[d4]`, `Cg4{f5}`).
 - **Cảnh báo vây** (có trong bản yêu cầu đầu tiên): khi chọn quân, ô nào đi vào sẽ bị vây có dấu **!** đỏ.
 
+- **Quân đang bị choáng vẫn được tính là quân vây.** → Đúng như app.
+- **Bảng kết quả cuối ván** không được che bàn cờ và phải chờ một chút. → **Đã sửa:** hiện sau nước cuối 1,5 giây, nằm ở cột phải (điện thoại cầm dọc: dải ở đáy màn hình), không làm tối bàn cờ.
+
 ## Còn chờ xác nhận
 
-- **Quân đang bị choáng có được tính là quân vây không?** Trong video, Lính Xanh c7 đang bị Gián điệp Đỏ làm choáng. App đang tính **có**, vì sách luật chỉ nói quân choáng mất hiệu ứng và không đi được. Nếu **không** tính thì Biệt kích ở e7 sẽ sống và Pháo không bắn được Chúa.
+Hiện không còn câu hỏi nào về luật.
