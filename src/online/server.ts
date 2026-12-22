@@ -30,6 +30,7 @@ import {
 } from '../engine';
 import { glicko2, type Rating } from './glicko';
 import {
+  DRAW_WAIT,
   actorOf,
   decodeState,
   encodeState,
@@ -99,6 +100,20 @@ export function joinGame(d: Docs, joiner: PlayerInfo, now: number, rand: () => n
     },
     priv: d.priv,
   };
+}
+
+/**
+ * After a finished game a player asks for another one. Once both have, the new game is
+ * returned: same clock and rating terms, sides swapped, straight to choosing Rangers.
+ */
+export function askRematch(pub: PublicGame, uid: string, now: number): { rematch: Side[]; game: Docs | null } {
+  const side = sideOf(pub, uid);
+  if (!side) throw new GameError('not-player');
+  if (pub.status !== 'finished') throw new GameError('not-finished');
+  const rematch = [...new Set([...(pub.rematch ?? []), side])];
+  if (rematch.length < 2) return { rematch, game: null };
+  const fresh = newGame(pub.players.green!, { id: '', clock: pub.clock.config }, pub.rated, now);
+  return { rematch, game: joinGame(fresh, pub.players.red!, now, () => 0) };
 }
 
 export function sideOf(pub: PublicGame, uid: string): Side | null {
@@ -254,6 +269,7 @@ export function act(d: Docs, uid: string, action: Action, now: number, rand: () 
   if (!side) throw new GameError('not-player');
   let s = decodeState(d.priv.state);
   if (s.result) throw new GameError('finished');
+  const ply0 = s.ply;
 
   const clock = { ...pub.clock, remaining: { ...pub.clock.remaining } };
   const cfg = clock.config;
@@ -261,8 +277,11 @@ export function act(d: Docs, uid: string, action: Action, now: number, rand: () 
   const elapsed = Math.max(0, now - clock.turnStartedAt);
   const limitNow = cfg.kind === 'turn' ? (clock.limit ?? moveLimitMs(cfg)!) : moveLimitMs(cfg);
   const out = (state: GameState, p: PublicGame): ActResult => {
+    // Playing on instead of answering declines a draw offer.
+    const lapsed = !!state.result || (p.drawOffer === other(actor) && state.ply > ply0);
     const next: PublicGame = {
       ...p,
+      ...(p.drawOffer && lapsed ? { drawOffer: null } : {}),
       clock,
       // A finished game is public in full (Rangers included) so it can be replayed.
       state: encodeState(state.result ? state : publicView(state)),
@@ -276,6 +295,19 @@ export function act(d: Docs, uid: string, action: Action, now: number, rand: () 
 
   if (action.type === 'resign') {
     return out(resign(s, side), pub);
+  }
+
+  if (action.type === 'offerDraw') {
+    if (pub.drawOffer === other(side)) return out({ ...s, result: { winner: null, reason: 'agreement' } }, pub);
+    const last = pub.drawAsked?.[side];
+    if (pub.drawOffer === side || (last !== undefined && s.ply - last < DRAW_WAIT)) throw new GameError('draw-wait');
+    // The position is unchanged, so the version stays too: a move being sent right now is still good.
+    return { pub: { ...pub, drawOffer: side, drawAsked: { ...pub.drawAsked, [side]: s.ply }, updatedAt: now }, priv: d.priv, finished: false };
+  }
+  if (action.type === 'answerDraw') {
+    if (pub.drawOffer !== other(side)) throw new GameError('no-draw-offer');
+    if (action.accept) return out({ ...s, result: { winner: null, reason: 'agreement' } }, pub);
+    return { pub: { ...pub, drawOffer: null, updatedAt: now }, priv: d.priv, finished: false };
   }
 
   if (action.type === 'claimTimeout') {

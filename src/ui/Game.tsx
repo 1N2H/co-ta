@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   RANGER_COUNT,
   analyze,
+  applyMove,
+  lordThreats,
   skipAllowed,
   colOf,
   tileChoices,
@@ -26,6 +28,8 @@ import { randomRangerCols, type Controller } from './controller';
 import { useLocalController, type GameConfig } from './useLocalController';
 import { BoardZoom } from './BoardZoom';
 import { ScoresheetActions } from './Scoresheet';
+import type { CurrentGame } from './archive';
+import { play, setSound, soundOn } from './sound';
 
 export type { GameConfig } from './useLocalController';
 
@@ -34,6 +38,8 @@ type Modal =
   | { kind: 'morph'; move: Move }
   | { kind: 'charge'; move: Move }
   | { kind: 'reveal'; move: Move }
+  | { kind: 'resign' }
+  | { kind: 'over' }
   | null;
 
 const MORPHS: PieceType[] = ['M', 'C', 'E', 'K', 'H', 'G', 'S', 'B', 'P', 'T'];
@@ -48,9 +54,9 @@ interface ViewProps {
 }
 
 /** A local game: two players on one device, or one player against the computer. */
-export function Game({ config, lang, iconSets, onExit }: { config: GameConfig; lang: Lang; iconSets: IconSets; onExit: () => void }) {
-  const c = useLocalController(config, strings(lang).thinking, lang);
-  return <GameView c={c} lang={lang} iconSets={iconSets} onExit={onExit} />;
+export function Game({ config, resume, lang, iconSets, onExit, onNew }: { config: GameConfig; resume?: CurrentGame; lang: Lang; iconSets: IconSets; onExit: () => void; onNew: () => void }) {
+  const c = useLocalController(config, strings(lang).thinking, lang, resume);
+  return <GameView c={{ ...c, newGame: onNew }} lang={lang} iconSets={iconSets} onExit={onExit} />;
 }
 
 export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
@@ -67,15 +73,44 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
   useEffect(() => setFlipped(c.initialFlip), [c.initialFlip]);
   const [sac, setSac] = useState<SacUi>(emptySacUi);
 
+  const [hint, setHint] = useState<Move | 'thinking' | null>(null);
+  const [sound, setSoundOn] = useState(soundOn);
+
   // Any new game state clears the in-progress selections.
   useEffect(() => {
+    setHint(null);
     setSelected(null);
-    setModal(null);
+    setModal((m) => (m?.kind === 'over' && game.result ? m : null));
     setSac(emptySacUi());
   }, [game]);
   useEffect(() => setPicks(new Set()), [phase.kind === 'setup' ? phase.side : null]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const analysis = useMemo(() => analyze(game), [game]);
+  // The side to move is warned when its Lord could be killed next.
+  const threats = useMemo(() => (phase.kind === 'play' ? lordThreats(game, game.turn) : []), [game, phase.kind]);
+
+  // Sounds for what just happened (not for a position that was only opened or undone), and
+  // the closing panel when a game ends while we watch.
+  const heard = useRef<GameState | null>(null);
+  useEffect(() => {
+    const prev = heard.current;
+    heard.current = phase.kind === 'play' ? game : null; // a game still loading does not count
+    if (!prev || prev === game || prev.result) return;
+    if (game.result) {
+      const w = game.result.winner;
+      play(w === null ? 'draw' : c.shared || c.controls(w) ? 'win' : 'lose');
+      setModal({ kind: 'over' });
+      return;
+    }
+    if (game.history.length !== prev.history.length + 1) return;
+    const lost = prev.pieces.some((p) => p.zone === 'board' && (game.pieces[p.id].zone === 'dead' || game.pieces[p.id].side !== p.side));
+    play(threats.length ? 'check' : lost ? 'kill' : 'move');
+  }, [game]); // eslint-disable-line react-hooks/exhaustive-deps
+  const offered = c.draw?.offeredBy ?? null;
+  const drawAsked = offered !== null && !c.controls(offered) && !game.result;
+  useEffect(() => {
+    if (drawAsked) play('notice');
+  }, [drawAsked]);
   // Whose decision it is: during a sacrifice the opponent chooses first.
   const actor: Side = c.actor ?? (game.pending ? (game.pending.stage === 'opponent' ? other(game.pending.side) : game.pending.side) : game.turn);
   const humanActs = phase.kind === 'play' && c.controls(actor) && !game.result && !c.busy;
@@ -100,6 +135,17 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
     }
     return map;
   }, [selMoves]);
+
+  const hinted = hint && hint !== 'thinking' ? hint : null;
+  const shownTargets = useMemo(() => (hinted ? new Map<number, TargetKind>([[hinted.express?.to ?? hinted.to, 'chosen']]) : targets), [hinted, targets]);
+  const askHint = () => {
+    setHint('thinking');
+    setSelected(null);
+    const at = game;
+    c.hint!()
+      .then((m) => heard.current === at && setHint(m))
+      .catch(() => setHint(null));
+  };
 
   const commit = (m: Move, morph?: PieceType) => {
     setModal(null);
@@ -213,6 +259,7 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
       return;
     }
     if (!humanTurn) return;
+    setHint(null);
     if (targets.has(tile)) {
       chooseMove(tile);
       return;
@@ -254,7 +301,7 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
           {waiting.map((p) => (
             <button
               key={p.id}
-              className={`dais-piece ${selected === p.id || sac.offer?.has(p.id) ? 'sel' : ''}`}
+              className={`dais-piece ${selected === p.id || hinted?.piece === p.id || sac.offer?.has(p.id) ? 'sel' : ''}`}
               onClick={() => onDaisClick(p)}
               title={names[p.type]}
               disabled={!humanTurn || p.side !== game.turn}
@@ -293,7 +340,7 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
             : t.sacPlaceTitle(sideName(game.pending.side))
           : c.remote === actor
             ? c.remoteLabel
-            : `${sideName(game.turn)} ${t.toMove}`;
+            : `${sideName(game.turn)} ${t.toMove}${threats.length ? ` · ${t.lordDanger}` : ''}`;
 
   return (
     <div className="game">
@@ -304,8 +351,20 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
         <div className={`status ${game.result ? 'over' : ''} turn-${game.turn}`}>{statusText}</div>
         <div className="head-tools">
           <BoardZoom lang={lang} />
-          <button className="ghost" onClick={() => setFlipped((f) => !f)}>
-            ⟲ {t.flip}
+          <button
+            className="ghost icon-btn"
+            aria-label={t.sound}
+            aria-pressed={sound}
+            title={t.sound}
+            onClick={() => {
+              setSound(!sound);
+              setSoundOn(!sound);
+            }}
+          >
+            {sound ? '🔊' : '🔇'}
+          </button>
+          <button className="ghost" onClick={() => setFlipped((f) => !f)} aria-label={t.flip}>
+            ⟲ <span className="wide-only">{t.flip}</span>
           </button>
         </div>
       </header>
@@ -321,8 +380,9 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
             analysis={analysis}
             sets={iconSets}
             flipped={flipped}
-            selectedTile={selected !== null ? game.pieces[selected].pos : null}
-            targets={game.pending ? sacTargets : targets}
+            selectedTile={hinted ? hinted.from : selected !== null ? game.pieces[selected].pos : null}
+            targets={game.pending ? sacTargets : shownTargets}
+            danger={threats}
             lastMove={lastMove}
             secretSide={c.secretSide}
             setupPick={phase.kind === 'setup' ? picks : undefined}
@@ -384,13 +444,35 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
               >
                 {t.sacrifice}
               </button>
-              <button onClick={c.undo} disabled={!c.canUndo}>
-                {t.undo}
-              </button>
-              <button onClick={() => !game.result && phase.kind === 'play' && c.resign()} disabled={!!game.result || phase.kind !== 'play' || c.busy}>
+              {c.draw ? (
+                <button onClick={c.draw.offer} disabled={!c.draw.canOffer || !!game.result || phase.kind !== 'play'}>
+                  {offered && !drawAsked ? t.drawSent : t.drawOffer}
+                </button>
+              ) : (
+                <button onClick={c.undo} disabled={!c.canUndo}>
+                  {t.undo}
+                </button>
+              )}
+              {c.hint && (
+                <button onClick={askHint} disabled={!humanTurn || !!sac.offer || hint === 'thinking'}>
+                  <span className="nowrap">{hint === 'thinking' ? '…' : t.hint}</span>
+                </button>
+              )}
+              <button onClick={() => setModal({ kind: 'resign' })} disabled={!!game.result || phase.kind !== 'play' || c.busy}>
                 {t.resign}
               </button>
             </div>
+            {hinted && (
+              <p className="hint-line">
+                💡 {t.hintIs} <b>{applyMove(game, hinted).state.history.at(-1)!.san}</b> — {hinted.piece >= 0 ? names[game.pieces[hinted.piece].type] : t.skip}
+                {hinted.piece >= 0 && ` → ${tileName(hinted.to)}`}
+              </p>
+            )}
+            {game.result && (
+              <button className="primary after-game" onClick={() => setModal({ kind: 'over' })}>
+                {t.afterGame}
+              </button>
+            )}
             <div className="legend">
               <span>
                 <i className="dot move" /> {lang === 'vi' ? 'đi' : 'move'}
@@ -457,9 +539,58 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
         </div>
       )}
 
+      {drawAsked && (
+        <div className="draw-offer" role="alertdialog">
+          <b>{t.drawAsk}</b>
+          <button className="primary" onClick={() => c.draw!.answer(true)}>
+            {t.drawAccept}
+          </button>
+          <button onClick={() => c.draw!.answer(false)}>{t.drawDecline}</button>
+        </div>
+      )}
+
       {modal && (
         <div className="modal-bg" onClick={() => modal.kind !== 'charge' && setModal(null)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
+            {modal.kind === 'resign' && (
+              <>
+                <h3>{t.resignAsk}</h3>
+                <button
+                  className="primary"
+                  onClick={() => {
+                    setModal(null);
+                    c.resign();
+                  }}
+                >
+                  {t.resign}
+                </button>
+                <button className="ghost" onClick={() => setModal(null)}>
+                  {t.keepPlaying}
+                </button>
+              </>
+            )}
+            {modal.kind === 'over' && game.result && (
+              <>
+                <h3 className="over-title">{game.result.winner === null ? '🤝' : c.shared || c.controls(game.result.winner) ? '🏆' : '🏳️'} {game.result.winner ? t.winner(sideName(game.result.winner)) : t.draw}</h3>
+                <p className="muted">
+                  {t.reasons[game.result.reason]} · {t.plies(game.history.length)}
+                </p>
+                {c.newGame && (
+                  <button className="primary big" onClick={c.newGame}>
+                    {t.newGame}
+                  </button>
+                )}
+                {c.rematch && (
+                  <button className="primary big" onClick={c.rematch.ask} disabled={c.rematch.asked}>
+                    {c.rematch.asked ? t.rematchWait : c.rematch.opponentAsked ? t.rematchAccept : t.rematch}
+                  </button>
+                )}
+                <button onClick={() => setModal(null)}>{t.viewBoard}</button>
+                <button className="ghost" onClick={onExit}>
+                  {t.menu}
+                </button>
+              </>
+            )}
             {modal.kind === 'express' && (
               <>
                 <h3>{t.expressTitle}</h3>

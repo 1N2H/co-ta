@@ -90,7 +90,15 @@ export type Action =
   | { type: 'sacTile'; tile: number }
   | { type: 'sacPlace'; piece: number }
   | { type: 'sacComplete'; placements: Placement[] }
-  | { type: 'claimTimeout' };
+  | { type: 'claimTimeout' }
+  | { type: 'offerDraw' }
+  | { type: 'answerDraw'; accept: boolean };
+
+/** Actions that do not depend on the exact position, so a move on its way does not make them stale. */
+export const ANYTIME: Action['type'][] = ['claimTimeout', 'offerDraw', 'answerDraw'];
+
+/** Plies to wait before the same side may offer a draw again. */
+export const DRAW_WAIT = 10;
 
 export const moveKey = (m: Move): MoveKey => ({
   kind: m.kind,
@@ -146,6 +154,13 @@ export interface PublicGame {
   result: GameResult | null;
   /** When the player to decide runs out of time (server ms). Used by the hourly sweep. */
   deadline?: number | null;
+  /** A draw offer waiting for an answer; it lapses when the other side moves instead. */
+  drawOffer?: Side | null;
+  /** Ply at which each side last offered a draw. */
+  drawAsked?: Partial<Record<Side, number>>;
+  /** After the game: sides that want another one, and the new game once both do. */
+  rematch?: Side[];
+  nextGame?: string;
   /** Rating change per side once a rated game ends. */
   ratingDelta?: Partial<Record<Side, number>>;
   createdAt: number;

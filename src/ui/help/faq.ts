@@ -125,8 +125,8 @@ export const FAQ: Faq[] = [
     keys: ['hoa', 'draw', 'bo luot', 'skip'],
     q: { vi: 'Khi nào thì hoà?', en: 'When is it a draw?' },
     a: {
-      vi: 'Được phép bỏ lượt, nhưng không quá 2 lần liên tiếp. Nếu cả hai bên cùng bỏ lượt hai lần liên tiếp, ván hoà.',
-      en: 'Skipping a ply is allowed, but not three times in a row. If both sides skip twice in a row, the game is drawn.',
+      vi: 'Được phép bỏ lượt, nhưng không quá 2 lần liên tiếp. Nếu cả hai bên cùng bỏ lượt hai lần liên tiếp, ván hoà. Khi chơi online, bạn cũng có thể bấm “Xin hoà”; đối thủ đồng ý thì ván hoà.',
+      en: 'Skipping a ply is allowed, but not three times in a row. If both sides skip twice in a row, the game is drawn. Online you can also press “Offer draw”; the game is drawn if your opponent accepts.',
     },
   },
   {

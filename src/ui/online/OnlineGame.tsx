@@ -14,6 +14,8 @@ interface Props {
   lang: Lang;
   iconSets: IconSets;
   onExit: () => void;
+  /** Go to another game (a rematch that has just been agreed). */
+  onOpen: (gameId: string) => void;
 }
 
 /** mm:ss for short clocks; days and hours for correspondence games. */
@@ -111,11 +113,32 @@ function Players({ c, lang, s }: { c: OnlineCtrl; lang: Lang; s: OnlineStrings }
   );
 }
 
-export function OnlineGame({ gameId, uid, lang, iconSets, onExit }: Props) {
+export function OnlineGame({ gameId, uid, lang, iconSets, onExit, onOpen }: Props) {
   const s = onlineStrings(lang);
   const c = useOnlineController(gameId, uid, s, s.oppThinking);
   const [copied, setCopied] = useState(false);
   const pub = c.pub;
+
+  // A rematch agreed while we are here (not one found in an old game that was opened again).
+  const known = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (!pub) return;
+    const next = pub.nextGame ?? null;
+    if (known.current === null && next) onOpen(next);
+    known.current = next;
+  }, [pub, onOpen]);
+
+  // Say so in the browser tab when it is our move.
+  const mine = pub?.status === 'active' && !pub.result && c.mySide !== null && c.actor === c.mySide;
+  useEffect(() => {
+    if (!mine) return;
+    const title = document.title;
+    document.title = `● ${s.yourTurn} — ${title}`;
+    return () => {
+      document.title = title;
+    };
+  }, [mine, s]);
+
   const link = `${location.origin}${location.pathname}?game=${gameId}`;
 
   const top = (

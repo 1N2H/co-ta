@@ -4,6 +4,8 @@ import { Rules } from './ui/Rules';
 import { InstallButton, OfflineNote, usePwa } from './ui/Pwa';
 import { strings, type Lang } from './ui/i18n';
 import { PieceSvg, type IconSet, type IconSets } from './ui/PieceSvg';
+import { loadCurrent, type CurrentGame } from './ui/archive';
+import { localSheet } from './ui/useLocalController';
 import type { BotLevel, Side, Variant } from './engine';
 
 type Screen =
@@ -14,7 +16,7 @@ type Screen =
   | { kind: 'puzzle' }
   | { kind: 'online' }
   | { kind: 'archive' }
-  | { kind: 'game'; config: GameConfig; key: number };
+  | { kind: 'game'; config: GameConfig; key: number; resume?: CurrentGame };
 
 const Tutorial = lazy(() => import('./ui/tutorial/Tutorial').then((m) => ({ default: m.Tutorial })));
 const HelpPage = lazy(() => import('./ui/help/HelpPage').then((m) => ({ default: m.HelpPage })));
@@ -97,7 +99,17 @@ export default function App() {
   };
 
   if (screen.kind === 'game')
-    return <Game key={screen.key} config={screen.config} lang={lang} iconSets={iconSets} onExit={() => setScreen({ kind: 'menu' })} />;
+    return (
+      <Game
+        key={screen.key}
+        config={screen.config}
+        resume={screen.resume}
+        lang={lang}
+        iconSets={iconSets}
+        onExit={() => setScreen({ kind: 'menu' })}
+        onNew={() => setScreen({ kind: 'game', config: screen.config, key: Date.now() })}
+      />
+    );
   if (screen.kind === 'online')
     return (
       <Suspense fallback={<div className="online-page loading">…</div>}>
@@ -151,6 +163,7 @@ export default function App() {
 
   const start = (config: GameConfig) => setScreen({ kind: 'game', config, key: Date.now() });
   const pz = puzzleBadge();
+  const current = loadCurrent();
   const { online } = pwaState;
 
   return (
@@ -166,6 +179,14 @@ export default function App() {
       <p className="subtitle">{t.subtitle}</p>
 
       <div className="menu-buttons">
+        {current && (
+          <button className="primary big resume-btn" onClick={() => setScreen({ kind: 'game', config: current.config, resume: current, key: Date.now() })}>
+            ▶ {lang === 'vi' ? 'Chơi tiếp ván dở' : 'Continue your game'}
+            <small>
+              {localSheet(current.config, lang, current.startedAt).event} · {t.plies(current.state.history.length)}
+            </small>
+          </button>
+        )}
         {ONLINE && (
           <button className="primary big online-btn" disabled={!online} onClick={() => setScreen({ kind: 'online' })}>
             🌐 {lang === 'vi' ? 'Chơi online' : 'Play online'}

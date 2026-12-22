@@ -1,6 +1,7 @@
 import { initialState, type GameResult, type GameState, type HistoryEntry, type Side, type Variant } from '../engine';
 import { replayEntry, rangersOf } from '../engine/replay';
 import type { SheetMeta } from './scoresheet';
+import type { GameConfig } from './useLocalController';
 
 /**
  * Games played on this device (against the computer, or two people sharing it),
@@ -100,6 +101,34 @@ export function deleteGame(id: string) {
   const ix = readIndex().filter((x) => x.id !== id);
   localStorage.removeItem(ITEM + id);
   localStorage.setItem(INDEX, JSON.stringify(ix));
+}
+
+// ---------------------------------------------------------------------------
+// The game in progress, complete enough to go on with it after closing the app
+// ---------------------------------------------------------------------------
+
+const CURRENT = 'cota.current';
+
+export interface CurrentGame {
+  id: string;
+  startedAt: number;
+  config: GameConfig;
+  state: GameState;
+}
+
+/** Remember an unfinished game; a finished one (or null) clears it. */
+export function saveCurrent(g: CurrentGame | null) {
+  try {
+    if (g && !g.state.result && g.state.history.length > 0) localStorage.setItem(CURRENT, JSON.stringify(g));
+    else if (!g || g.state.result) localStorage.removeItem(CURRENT);
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+export function loadCurrent(): CurrentGame | null {
+  const g = parse<CurrentGame>(CURRENT);
+  return g?.config && Array.isArray(g.state?.pieces) && Array.isArray(g.state.board) && !g.state.result ? g : null;
 }
 
 /** Rebuild the last position of a saved game (pieces and history), for the replay viewer. */

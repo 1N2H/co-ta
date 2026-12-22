@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { applyMove, initialState, legalMoves, type GameState } from '../engine';
-import { deleteGame, listGames, rebuild, saveGame } from './archive';
+import { deleteGame, listGames, loadCurrent, rebuild, saveCurrent, saveGame } from './archive';
 import { sheetFileName, sheetRows, sheetText, type SheetMeta } from './scoresheet';
 
 function play(plies: number): GameState {
@@ -87,6 +87,17 @@ describe('saved games on this device', () => {
     };
     for (const id of ['g1', 'g2', 'g3', 'g4']) saveGame(id, play(4), meta, 'red');
     expect(listGames().map((g) => g.id)).toEqual(['g4', 'g3', 'g2']);
+  });
+
+  it('keeps the unfinished game to go on with, until it is over', () => {
+    const base = { id: 'g', startedAt: 1, config: { mode: 'bot', humanSide: 'red', level: 'hard' } as const };
+    saveCurrent({ ...base, state: initialState() });
+    expect(loadCurrent()).toBeNull(); // nothing played yet
+    const s = play(6);
+    saveCurrent({ ...base, state: s });
+    expect(loadCurrent()).toEqual({ ...base, state: s });
+    saveCurrent({ ...base, state: { ...s, result: { winner: 'red', reason: 'resign' } } });
+    expect(loadCurrent()).toBeNull();
   });
 
   it('does not keep a game before the first move', () => {

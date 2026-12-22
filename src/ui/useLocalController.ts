@@ -9,6 +9,7 @@ import {
   forfeitCharges,
   initialState,
   other,
+  replayStates,
   resign,
   skipMove,
   startSacrifice,
@@ -18,7 +19,7 @@ import {
   type Variant,
 } from '../engine';
 import { randomRangerCols, type Controller, type CtrlPhase } from './controller';
-import { saveGame } from './archive';
+import { saveCurrent, saveGame, type CurrentGame } from './archive';
 import type { Lang } from './i18n';
 import type { SheetMeta } from './scoresheet';
 import { botMove } from './botWorker';
@@ -53,22 +54,34 @@ export function localSheet(config: GameConfig, lang: Lang, date: number): SheetM
   };
 }
 
+/** Positions to undo to in a game picked up again. */
+function earlier(s: GameState): GameState[] {
+  try {
+    const all = replayStates(s);
+    return s.pending ? all : all.slice(0, -1);
+  } catch {
+    return [];
+  }
+}
+
 /** A game played on this device: two people sharing it, or one person against the computer. */
-export function useLocalController(config: GameConfig, thinkingLabel: string, lang: Lang = 'vi'): Controller {
+export function useLocalController(config: GameConfig, thinkingLabel: string, lang: Lang = 'vi', resume: CurrentGame | null = null): Controller {
   const botSide = config.mode === 'bot' ? other(config.humanSide) : null;
   const [rangers, setRangers] = useState<Record<Side, number[]>>({ red: [], green: [] });
   const beginner = config.variant === 'beginner';
   // Beginner games have no Rangers, so there is nothing to set up.
-  const [phase, setPhase] = useState<CtrlPhase>(beginner ? { kind: 'play' } : { kind: 'setup', side: config.mode === 'bot' ? config.humanSide : 'red' });
-  const [game, setGame] = useState<GameState>(() => initialState({ variant: config.variant }));
-  const [past, setPast] = useState<GameState[]>([]);
+  const [phase, setPhase] = useState<CtrlPhase>(resume || beginner ? { kind: 'play' } : { kind: 'setup', side: config.mode === 'bot' ? config.humanSide : 'red' });
+  const [game, setGame] = useState<GameState>(() => resume?.state ?? initialState({ variant: config.variant }));
+  const [past, setPast] = useState<GameState[]>(() => (resume ? earlier(resume.state) : []));
   const [lastExtra, setLastExtra] = useState<number | undefined>(undefined);
   // Every game on this device is kept (as it goes) so it can be replayed and printed later.
-  const [gameId] = useState(() => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`);
-  const [startedAt] = useState(() => Date.now());
+  const [gameId] = useState(() => resume?.id ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`);
+  const [startedAt] = useState(() => resume?.startedAt ?? Date.now());
   const sheet = localSheet(config, lang, startedAt);
   useEffect(() => {
-    if (phase.kind === 'play') saveGame(gameId, game, sheet, config.mode === 'bot' ? config.humanSide : 'red');
+    if (phase.kind !== 'play') return;
+    saveGame(gameId, game, sheet, config.mode === 'bot' ? config.humanSide : 'red');
+    saveCurrent({ id: gameId, startedAt, config, state: game });
   }, [game]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Development-only hook so automated UI checks can load a position.
@@ -129,6 +142,8 @@ export function useLocalController(config: GameConfig, thinkingLabel: string, la
     error: null,
     shared: config.mode === 'pvp',
     initialFlip: config.mode === 'bot' && config.humanSide === 'green',
+
+    hint: botSide ? () => botMove(game, 'hard') : undefined,
 
     move: (m, morph) => push(applyMove(game, m, morph ? { morph } : {}).state, m.express?.to),
     skip: () => push(applyMove(game, skipMove()).state),

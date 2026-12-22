@@ -72,6 +72,8 @@ const vi = {
     stale: 'Bàn cờ vừa thay đổi, hãy thử lại.',
     'not-your-turn': 'Chưa đến lượt bạn.',
     timeout: 'Hết giờ cho nước này.',
+    'draw-wait': 'Bạn vừa xin hoà rồi, hãy đi thêm vài nước nữa.',
+    'no-draw-offer': 'Lời xin hoà không còn nữa.',
     unknown: 'Có lỗi xảy ra, thử lại sau.',
   } as Record<string, string>,
 };
@@ -142,6 +144,8 @@ const en: OnlineStrings = {
     stale: 'The board just changed, try again.',
     'not-your-turn': 'Not your turn.',
     timeout: 'Time is up for this move.',
+    'draw-wait': 'You offered a draw recently. Play a few more moves first.',
+    'no-draw-offer': 'The draw offer is gone.',
     unknown: 'Something went wrong, try again later.',
   },
 };

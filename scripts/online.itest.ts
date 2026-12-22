@@ -144,6 +144,39 @@ describe('online play through the emulators', () => {
     expect((await game(carol, second.gameId!)).status).toBe('setup');
   });
 
+  it('draw by agreement, then a rematch with the sides swapped', async () => {
+    const { gameId: id } = await alice.call<{ gameId: string }>('createGame', { preset: 'm5', rated: false });
+    await bob.call('joinGame', { gameId: id });
+    const red = (await game(alice, id)).players.red!;
+    const aliceRed = red.name.startsWith('alice');
+    await alice.call('chooseRangers', { gameId: id, cols: aliceRed ? [0, 2] : [0, 2, 4] });
+    const { at } = await bob.call<{ at: number }>('chooseRangers', { gameId: id, cols: aliceRed ? [0, 2, 4] : [0, 2] });
+    expect(Math.abs(at - Date.now())).toBeLessThan(5000);
+    await alice.call('play', { gameId: id, version: -1, action: { type: 'offerDraw' } });
+    expect((await game(bob, id)).drawOffer).toBe(aliceRed ? 'red' : 'green');
+    await expect(alice.call('rematch', { gameId: id })).rejects.toThrow(/not-finished/);
+    await bob.call('play', { gameId: id, version: -1, action: { type: 'answerDraw', accept: true } });
+    expect((await game(bob, id)).result).toEqual({ winner: null, reason: 'agreement' });
+
+    expect(await alice.call('rematch', { gameId: id })).toEqual({ gameId: null });
+    const stranger = client('stranger');
+    await createUserWithEmailAndPassword(stranger.auth, `stranger${stamp}@test.dev`, 'secret123');
+    await expect(stranger.call('rematch', { gameId: id })).rejects.toThrow(/not-player/);
+    const { gameId: next } = await bob.call<{ gameId: string }>('rematch', { gameId: id });
+    expect((await game(alice, id)).nextGame).toBe(next);
+    expect(await alice.call('rematch', { gameId: id })).toEqual({ gameId: next });
+    const g = await game(alice, next);
+    expect(g.status).toBe('setup');
+    expect(g.players.green!.uid).toBe(red.uid);
+  });
+
+  it('limits questions from one visitor to five a day', async () => {
+    const visitor = client('visitor'); // not signed in
+    const send = () => visitor.call('submitInquiry', { text: 'A question about the river law', lang: 'en' });
+    for (let i = 0; i < 5; i++) await send();
+    await expect(send()).rejects.toThrow(/inquiry-limit/);
+  });
+
   it.each([['c1', 23 * 3600_000], ['m5', 4 * 60_000]] as const)('the hourly sweep ends an abandoned %s game', async (preset, atLeast) => {
     const { gameId: id } = await alice.call<{ gameId: string }>('createGame', { preset, rated: false });
     await bob.call('joinGame', { gameId: id });

@@ -863,6 +863,28 @@ export function legalMoves(s: GameState): Move[] {
   return out;
 }
 
+/**
+ * Tiles of enemy pieces that could kill `side`'s Lord if it were their turn ("check").
+ * A hidden Ranger that would have to reveal itself is not counted: the warning must not
+ * give it away.
+ */
+export function lordThreats(s: GameState, side: Side): number[] {
+  if (s.result || s.pending) return [];
+  const st: GameState = { ...s, turn: other(side) };
+  const a = analyze(st, false);
+  const isLord = (t: number) => {
+    const q = at(st, t);
+    return q !== null && q.type === 'L' && q.side === side;
+  };
+  const out: number[] = [];
+  for (const p of st.pieces) {
+    if (p.side === side || p.zone !== 'board') continue;
+    const hits = movesForPiece(st, p.id, a).some((m) => !m.reveal && (m.kills.some(isLord) || m.express?.kills.some(isLord)));
+    if (hits) out.push(p.pos!);
+  }
+  return out;
+}
+
 /** A side may skip at most two of its plies in a row. */
 export const MAX_SKIPS_IN_A_ROW = 2;
 export function skipAllowed(s: GameState): boolean {

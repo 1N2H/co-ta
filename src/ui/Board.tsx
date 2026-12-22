@@ -22,6 +22,8 @@ interface Props {
   ghosts?: { tile: number; look: PieceLook }[];
   /** Pieces lost on the last move (killed, destroyed by a surround, or captured), shown where they stood. */
   fallen?: { tile: number; look: PieceLook; captured: boolean }[];
+  /** Enemy pieces that could kill the Lord of the side to move: they and the Lord are marked. */
+  danger?: number[];
   /** Tutorial: darken everything except these tiles. */
   spotlight?: number[];
   onTileClick: (tile: number) => void;
@@ -133,7 +135,7 @@ const Tiles = memo(function Tiles({ flipped }: { flipped: boolean }) {
   return <>{tiles}</>;
 });
 
-export function Board({ state, analysis, sets, flipped, selectedTile, targets, lastMove, secretSide, setupPick, marked, ghosts, fallen, spotlight, onTileClick }: Props) {
+export function Board({ state, analysis, sets, flipped, selectedTile, targets, lastMove, secretSide, setupPick, marked, ghosts, fallen, danger, spotlight, onTileClick }: Props) {
   const xy = (t: number) => tileXY(t, flipped);
   const highlight = [];
   if (lastMove) {
@@ -226,6 +228,14 @@ export function Board({ state, analysis, sets, flipped, selectedTile, targets, l
           <rect x={0} y={0} width={W} height={H} fill="#000" opacity={0.6} mask="url(#spot-mask)" />
         </g>
       )}
+      {danger && danger.length > 0 &&
+        [...danger, ...state.pieces.filter((p) => p.type === 'L' && p.side === state.turn && p.zone === 'board').map((p) => p.pos!)].map((t) => {
+          const [x, y] = xy(t);
+          const lord = !danger.includes(t);
+          return (
+            <rect key={`dg${t}`} x={x - 0.46} y={y - 0.46} width={0.92} height={0.92} rx={0.16} fill="none" stroke="#ff3b30" strokeWidth={lord ? 0.08 : 0.035} strokeDasharray={lord ? undefined : '0.12 0.08'} className={`mark ${lord ? 'danger' : ''}`} />
+          );
+        })}
       {marks}
       {/* Click layer */}
       {Array.from({ length: COLS * ROWS }, (_, t) => {

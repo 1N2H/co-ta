@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { initialState, type GameState, type Side } from '../../engine';
-import { actorOf as protocolActorOf, decodeState, moveKey, withSecrets, type Action, type PublicGame, type SecretDoc } from '../../online/protocol';
+import { DRAW_WAIT, actorOf as protocolActorOf, decodeState, moveKey, withSecrets, type Action, type PublicGame, type SecretDoc } from '../../online/protocol';
 import { call, errorCode, fb } from '../../firebase/client';
 import type { Controller, CtrlPhase } from '../controller';
 import { errorText, type OnlineStrings } from './strings';
@@ -48,7 +48,10 @@ export function useOnlineController(gameId: string, uid: string, s: OnlineString
     };
   }, [gameId, uid, s]);
 
-  const game = useMemo(() => (pub ? withSecrets(decodeState(pub.state), secret) : initialState()), [pub, secret]);
+  // Only a new position makes a new game object: draw offers and the like must not disturb the board.
+  const state = pub?.state;
+  const secretKey = secret ? `${secret.side}:${secret.rangerIds.join()}` : '';
+  const game = useMemo(() => (state ? withSecrets(decodeState(state), secret) : initialState()), [state, secretKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const mySide = sideIn(pub, uid);
 
   const send = (action: Action) => {
@@ -112,6 +115,26 @@ export function useOnlineController(gameId: string, uid: string, s: OnlineString
         .catch((e) => setError(errorText(s, errorCode(e))))
         .finally(() => setBusy(false));
     },
+    draw:
+      mySide && pub
+        ? {
+            offeredBy: pub.drawOffer ?? null,
+            canOffer: pub.status === 'active' && pub.drawOffer !== mySide && game.ply - (pub.drawAsked?.[mySide] ?? -DRAW_WAIT) >= DRAW_WAIT,
+            offer: () => send({ type: 'offerDraw' }),
+            answer: (accept) => send({ type: 'answerDraw', accept }),
+          }
+        : undefined,
+    rematch:
+      mySide && pub?.status === 'finished'
+        ? {
+            asked: !!pub.rematch?.includes(mySide),
+            opponentAsked: !!pub.rematch?.some((x) => x !== mySide),
+            ask: () => {
+              setError(null);
+              call('rematch', { gameId }).catch((e) => setError(errorText(s, errorCode(e))));
+            },
+          }
+        : undefined,
     claimTimeout: () => {
       if (!pub) return;
       call('play', { gameId, version: pub.version, action: { type: 'claimTimeout' } }).catch(() => {});

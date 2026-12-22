@@ -18,7 +18,7 @@ import { Avatar } from './Avatar';
 import { CommunityPage, type CommunityTab } from './CommunityPage';
 import { communityStrings } from './communityStrings';
 import { useBlocked, useChallenges, useChats, useRequests } from './useCommunity';
-import { useGames } from './data';
+import { useYourMoves } from './data';
 
 type View = { kind: 'lobby' } | { kind: 'profile'; uid: string } | { kind: 'history' } | { kind: 'search' } | { kind: 'community' } | { kind: 'replay'; id: string };
 
@@ -180,8 +180,7 @@ function SignedIn({ lang, iconSets, uid, profile, gameId, setGameId, view, setVi
   const challenges = useChallenges(uid);
   const unread = chats.reduce((n, ch) => n + (ch.unread?.[uid] ?? 0), 0);
   const badge = unread + requests.length;
-  const myGames = useGames(uid) ?? [];
-  const yourMove = myGames.filter((r) => r.yourMove).length;
+  const yourMove = useYourMoves(uid);
   const opened = useRef(new Set<string>());
 
   // A challenge we sent was accepted: go to the game.
@@ -222,7 +221,7 @@ function SignedIn({ lang, iconSets, uid, profile, gameId, setGameId, view, setVi
     setView({ kind: 'community' });
   };
 
-  if (gameId) return <OnlineGame gameId={gameId} uid={user.uid} lang={lang} iconSets={iconSets} onExit={() => setGameId(null)} />;
+  if (gameId) return <OnlineGame key={gameId} onOpen={open} gameId={gameId} uid={user.uid} lang={lang} iconSets={iconSets} onExit={() => setGameId(null)} />;
   const toProfile = (uid: string) => setView({ kind: 'profile', uid });
   const toReplay = (id: string) => setView({ kind: 'replay', id });
   if (view.kind === 'replay')

@@ -4,7 +4,9 @@
 import { onCall } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import type { Transaction } from 'firebase-admin/firestore';
+import { createHash } from 'node:crypto';
 import {
+  ANYTIME,
   NEW_PLAYER,
   USERNAME_RE,
   presetById,
@@ -13,10 +15,10 @@ import {
   type RatingPoint,
   type UserProfile,
 } from '../../src/online/protocol';
-import { GameError, act, joinGame as joinDocs, newGame, ratingUpdate, secretsOf, setRangers } from '../../src/online/server';
+import { GameError, act, askRematch, joinGame as joinDocs, newGame, ratingUpdate, secretsOf, setRangers } from '../../src/online/server';
 import { decodeState } from '../../src/online/protocol';
 import { AVATARS, COUNTRIES, DEFAULT_AVATAR, checkBio } from '../../src/online/profile';
-import { CHALLENGE_MULTIPLIER } from '../../src/online/community';
+import { CHALLENGE_MULTIPLIER, dayKey } from '../../src/online/community';
 import { db, games, guard, info, loadGame, profile, queue, saveGame, secretRef, uidOf, usernames, users } from './common';
 
 export * from './community';
@@ -95,12 +97,22 @@ export const updateProfile = onCall(async (req) =>
 // Help: questions the FAQ assistant could not answer (signed in or not)
 // ---------------------------------------------------------------------------
 
+const INQUIRIES_PER_DAY = 5;
+
 export const submitInquiry = onCall(async (req) =>
   guard(async () => {
     const text = String(req.data?.text ?? '').trim();
     const email = String(req.data?.email ?? '').trim();
     if (text.length < 10 || text.length > 2000) throw new GameError('bad-text');
     if (email && (email.length > 200 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) throw new GameError('bad-email');
+    // Open to visitors without an account, so limit how many one of them can send a day.
+    const who = createHash('sha256').update(req.auth?.uid ?? `ip:${req.rawRequest.ip ?? ''}`).digest('hex').slice(0, 24);
+    const used = db.collection('inquiryUsage').doc(`${dayKey(Date.now())}_${who}`);
+    await db.runTransaction(async (tx) => {
+      const n = ((await tx.get(used)).data()?.n as number | undefined) ?? 0;
+      if (n >= INQUIRIES_PER_DAY) throw new GameError('inquiry-limit');
+      tx.set(used, { n: n + 1 });
+    });
     await db.collection('inquiries').add({
       text,
       email: email || null,
@@ -296,8 +308,35 @@ export const play = onCall(async (req) =>
     const version = Number(req.data?.version);
     const action = req.data?.action as Action;
     if (!action || typeof action.type !== 'string') throw new GameError('bad-action');
-    await db.runTransaction((tx) => applyAction(tx, gameId, uid, action, action.type === 'claimTimeout' ? null : version));
+    await db.runTransaction((tx) => applyAction(tx, gameId, uid, action, ANYTIME.includes(action.type) ? null : version));
     return { ok: true, at: Date.now() };
+  }),
+);
+
+/** Another game against the same opponent: starts as soon as both have asked. */
+export const rematch = onCall(async (req) =>
+  guard(async () => {
+    const uid = uidOf(req);
+    const ref = games.doc(String(req.data?.gameId || '-'));
+    return db.runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists) throw new GameError('no-game');
+      const pub = snap.data() as PublicGame;
+      if (pub.nextGame && pub.uids.includes(uid)) return { gameId: pub.nextGame };
+      const r = askRematch(pub, uid, Date.now());
+      if (!r.game) {
+        tx.update(ref, { rematch: r.rematch });
+        return { gameId: null };
+      }
+      // Names and ratings as they are now.
+      const { red, green } = r.game.pub.players;
+      const [pr, pg] = await Promise.all([profile(tx, red!.uid), profile(tx, green!.uid)]);
+      r.game.pub.players = { red: info(red!.uid, pr), green: info(green!.uid, pg) };
+      const next = games.doc();
+      saveGame(tx, next.id, r.game);
+      tx.update(ref, { rematch: r.rematch, nextGame: next.id });
+      return { gameId: next.id };
+    });
   }),
 );
 

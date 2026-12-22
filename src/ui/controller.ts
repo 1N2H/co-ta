@@ -43,6 +43,15 @@ export interface Controller {
   sacPlace(piece: number): void;
   sacComplete(placements: Placement[]): void;
   finishSetup(cols: number[]): void;
+
+  /** Against the computer: a suggested move. */
+  hint?(): Promise<Move>;
+  /** Start another game with the same settings (on this device). */
+  newGame?(): void;
+  /** Online: draw offers. */
+  draw?: { offeredBy: Side | null; canOffer: boolean; offer(): void; answer(accept: boolean): void };
+  /** Online, after the game: ask for another one. */
+  rematch?: { asked: boolean; opponentAsked: boolean; ask(): void };
 }
 
 export function randomRangerCols(side: Side): number[] {

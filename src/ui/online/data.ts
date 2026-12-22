@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { collection, doc, limit, onSnapshot, orderBy, query, where } from 'firebase/firestore';
-import { decodeState, type PublicGame, type RatingPoint, type UserProfile } from '../../online/protocol';
+import { actorOf, decodeState, type PublicGame, type RatingPoint, type UserProfile } from '../../online/protocol';
 import { fb } from '../../firebase/client';
 import type { Side } from '../../engine';
 
@@ -41,8 +41,31 @@ export interface GameRow {
   yourMove: boolean;
 }
 
-const actorOf = (s: ReturnType<typeof decodeState>): Side =>
-  s.pending ? (s.pending.stage === 'opponent' ? (s.pending.side === 'red' ? 'green' : 'red') : s.pending.side) : s.turn;
+const myMove = (g: PublicGame, side: Side) => g.status === 'active' && actorOf(decodeState(g.state), g.clock.takeover) === side;
+
+/**
+ * How many games wait for this player's move (the badge on the lobby tab). Asks only for
+ * games being played: the whole history would be downloaded on every sign-in otherwise.
+ */
+export function useYourMoves(uid: string): number {
+  const [n, setN] = useState(0);
+  useEffect(
+    () =>
+      onSnapshot(
+        query(collection(fb().db, 'games'), where('uids', 'array-contains', uid), where('status', '==', 'active'), limit(50)),
+        (s) =>
+          setN(
+            s.docs.filter((d) => {
+              const g = d.data() as PublicGame;
+              return myMove(g, g.players.red?.uid === uid ? 'red' : 'green');
+            }).length,
+          ),
+        () => setN(0),
+      ),
+    [uid],
+  );
+  return n;
+}
 
 /** Last 100 games of a player (newest first). */
 export function useGames(uid: string) {
@@ -58,7 +81,7 @@ export function useGames(uid: string) {
               const side: Side = g.players.red?.uid === uid ? 'red' : 'green';
               const opp = side === 'red' ? g.players.green : g.players.red;
               const outcome = g.result ? (g.result.winner === null ? 'draw' : g.result.winner === side ? 'win' : 'loss') : null;
-              const yourMove = g.status === 'active' && actorOf(decodeState(g.state)) === side;
+              const yourMove = myMove(g, side);
               return { id: d.id, g, side, outcome, opponent: opp, yourMove };
             }),
           ),

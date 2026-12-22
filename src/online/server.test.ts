@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cheapestResurrection, initialState, movesForPiece, parseTile, placementAllowed, tileName, vacantTiles, type GameState, type Placement } from '../engine';
-import { ratingUpdate, act, joinGame, newGame, secretsOf, setRangers, GameError, type Docs } from './server';
+import { ratingUpdate, act, askRematch, joinGame, newGame, secretsOf, setRangers, GameError, type Docs } from './server';
 import { CLOCK_PRESETS, decodeState, encodeState, moveKey, publicView, withSecrets, type ClockPreset } from './protocol';
 import { glicko2 } from './glicko';
 
@@ -94,6 +94,38 @@ describe('online game service', () => {
     const t = act(r, 'alice', { type: 'claimTimeout' }, 3000 + 3600_000 + 86_400_001);
     expect(t.pub.result).toEqual({ winner: 'red', reason: 'timeout' });
     expect(t.pub.deadline).toBeNull();
+  });
+
+  it('draw offers: accept, decline, lapse, and no nagging', () => {
+    const { d } = started();
+    const offer = act(d, 'bob', { type: 'offerDraw' }, 4000);
+    expect([offer.pub.drawOffer, offer.pub.version, offer.finished]).toEqual(['green', d.pub.version, false]);
+    expect(() => act(offer, 'bob', { type: 'answerDraw', accept: true }, 4100)).toThrow('no-draw-offer');
+    expect(act(offer, 'alice', { type: 'answerDraw', accept: true }, 4200).pub.result).toEqual({ winner: null, reason: 'agreement' });
+    expect(act(offer, 'alice', { type: 'offerDraw' }, 4200).pub.result?.reason).toBe('agreement');
+    expect(act(offer, 'alice', { type: 'answerDraw', accept: false }, 4200).pub.drawOffer).toBeNull();
+    // Alice plays on: the offer lapses, and Bob must wait before offering again.
+    const s0 = decodeState(offer.priv.state);
+    const m = movesForPiece(s0, s0.board[parseTile('a1')]!).find((x) => tileName(x.to) === 'a3')!;
+    const on = act(offer, 'alice', { type: 'move', key: moveKey(m) }, 5000);
+    expect(on.pub.drawOffer).toBeNull();
+    expect(() => act(on, 'bob', { type: 'offerDraw' }, 5100)).toThrow('draw-wait');
+    // Offering and then moving keeps the offer open for the opponent.
+    const mine = act(act(d, 'alice', { type: 'offerDraw' }, 4000), 'alice', { type: 'move', key: moveKey(m) }, 5000);
+    expect(mine.pub.drawOffer).toBe('red');
+  });
+
+  it('rematch: starts once both ask, with the sides swapped', () => {
+    const { d } = started();
+    expect(() => askRematch(d.pub, 'alice', 1)).toThrow('not-finished');
+    const end = act(d, 'bob', { type: 'resign' }, 4000).pub;
+    expect(() => askRematch(end, 'carol', 1)).toThrow('not-player');
+    const one = askRematch(end, 'alice', 5000);
+    expect(one).toEqual({ rematch: ['red'], game: null });
+    expect(askRematch({ ...end, rematch: ['red'] }, 'alice', 5000).game).toBeNull();
+    const { game } = askRematch({ ...end, rematch: ['red'] }, 'bob', 5000);
+    expect([game!.pub.players.red!.uid, game!.pub.players.green!.uid, game!.pub.status]).toEqual(['bob', 'alice', 'setup']);
+    expect(game!.pub.clock.config).toEqual(end.clock.config);
   });
 
   it('resigning ends the game, and the finished game reveals the Rangers', () => {

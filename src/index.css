@@ -450,3 +450,35 @@ label.inline { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 8
   .board .fall-body { animation: none; opacity: 0.35; }
   .board .fall-x, .board .fall-ring { animation: none; }
 }
+
+/* ---------- playing comfort ---------- */
+.icon-btn { padding: 6px 8px; font-size: 1.1rem; }
+.resume-btn small { display: block; font-size: 0.8rem; font-weight: 500; opacity: 0.8; }
+.hint-line { margin: 8px 0 0; padding: 6px 10px; border-radius: 10px; background: #fff3d6; font-size: 0.9rem; }
+.after-game { width: 100%; margin-top: 8px; }
+.over-title { font-size: 1.5rem; text-align: center; }
+.modal .big { min-width: 0; }
+.draw-offer { position: fixed; left: 0; right: 0; bottom: 16px; margin: 0 auto; width: max-content; max-width: calc(100vw - 24px); z-index: 9; display: flex; gap: 8px; align-items: center; background: var(--panel); color: var(--ink); border-radius: 14px; padding: 10px 14px; box-shadow: 0 10px 30px #000a; }
+.board .danger { animation: danger 1.2s ease-in-out infinite; }
+@keyframes danger { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .board .danger { animation: none; } }
+@media (max-width: 600px) { .wide-only { display: none; } }
+/* Phone held upright: board, own dais, buttons, then the rest, so nothing needed for a move is far away. */
+@media (max-width: 600px) and (orientation: portrait) {
+  .game-body { gap: 8px; }
+  .game-body > .side-col { gap: 8px; order: 1; }
+  .game-body > .side-col.right { order: 0; }
+  .game-body .dais { flex-basis: 100%; display: grid; grid-template: "title gtitle" auto "slots grave" 1fr / auto minmax(0, 1fr); column-gap: 14px; padding: 6px 10px; }
+  .game-body .dais-title { grid-area: title; margin: 0 0 4px; }
+  .game-body .dais-title.small { grid-area: gtitle; margin: 0 0 4px; align-self: end; }
+  .game-body .dais-slots { grid-area: slots; min-height: 46px; }
+  .game-body .dais-piece { width: 46px; height: 46px; }
+  .game-body .grave { grid-area: grave; align-content: start; }
+  .game-body .grave-piece { width: 24px; height: 24px; }
+  .game-body .panel { display: flex; flex-direction: column; }
+  .game-body .panel > .actions { order: -3; margin-top: 0; }
+  .game-body .panel > .hint-line, .game-body .panel > .after-game { order: -2; }
+  .game-body .panel > .charges { order: -1; margin-top: 10px; }
+  .actions button { font-size: 0.85rem; }
+}
+.nowrap { white-space: nowrap; }

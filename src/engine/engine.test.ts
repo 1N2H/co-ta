@@ -16,6 +16,7 @@ import {
   completeSacrifice,
   initialState,
   legalMoves,
+  lordThreats,
   movesForPiece,
   parseTile,
   pendingPool,
@@ -924,5 +925,17 @@ describe('computer search', () => {
       expect({ ...quiet, history: [] }).toEqual({ ...next, history: [] });
       s = next;
     }
+  });
+});
+
+describe('Lord in danger', () => {
+  it('names the attackers, but never a hidden Ranger that would have to reveal itself', () => {
+    const s = empty();
+    place(s, 'C', 'green', 'e6');
+    place(s, 'T', 'green', 'd2', { ranger: true });
+    expect(lordThreats(s, 'red').map(tileName)).toEqual(['e6']);
+    expect(lordThreats(s, 'green')).toEqual([]);
+    s.pieces.at(-1)!.revealed = true;
+    expect(lordThreats(s, 'red').map(tileName)).toEqual(['e6', 'd2']);
   });
 });
