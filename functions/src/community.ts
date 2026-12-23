@@ -22,7 +22,7 @@ import {
 } from '../../src/online/community';
 import { presetById, type UserProfile } from '../../src/online/protocol';
 import { GameError, joinGame, newGame } from '../../src/online/server';
-import { db, guard, idOf, info, profile, saveGame, games, uidOf, users } from './common';
+import { db, guard, idOf, info, member, profile, saveGame, games, uidOf, users } from './common';
 
 type Profile = UserProfile & { role?: string; tier?: string };
 
@@ -48,9 +48,16 @@ function text(v: unknown, max: number): string {
   return t;
 }
 
-async function other(tx: Transaction, me: string, uid: string): Promise<Profile> {
+async function anyone(tx: Transaction, me: string, uid: string): Promise<Profile> {
   if (!uid || uid === me) throw new GameError('bad-user');
   return (await profile(tx, uid)) as Profile;
+}
+
+/** Another player with an account. */
+async function other(tx: Transaction, me: string, uid: string): Promise<Profile> {
+  const them = await anyone(tx, me, uid);
+  if (them.guest) throw new GameError('members-only');
+  return them;
 }
 
 const blockedRef = (owner: string, other: string) => users.doc(owner).collection('blocked').doc(other);
@@ -72,7 +79,7 @@ export const friendRequest = onCall(async (req) =>
     const to = idOf(req.data?.to);
     return db.runTransaction(async (tx) => {
       const now = Date.now();
-      const mine = (await profile(tx, me)) as Profile;
+      const mine = (await member(tx, me)) as Profile;
       const them = await other(tx, me, to);
       await assertNotBlocked(tx, me, to);
       const [friend, mineReq, theirs, u] = await Promise.all([
@@ -107,7 +114,7 @@ export const answerFriend = onCall(async (req) =>
       if (!r.exists) throw new GameError('no-request');
       if (accept) {
         const now = Date.now();
-        const [mine, them] = await Promise.all([profile(tx, me), profile(tx, from)]);
+        const [mine, them] = await Promise.all([member(tx, me), member(tx, from)]);
         tx.set(users.doc(me).collection('friends').doc(from), { uid: from, name: them.username, since: now });
         tx.set(users.doc(from).collection('friends').doc(me), { uid: me, name: mine.username, since: now });
       }
@@ -123,7 +130,7 @@ export const removeFriend = onCall(async (req) =>
     const uid = idOf(req.data?.uid);
     await db.runTransaction(async (tx) => {
       const now = Date.now();
-      const mine = (await profile(tx, me)) as Profile;
+      const mine = (await member(tx, me)) as Profile;
       const [f, u] = await Promise.all([tx.get(users.doc(me).collection('friends').doc(uid)), usage(tx, me, now)]);
       if (!f.exists) throw new GameError('not-friends');
       tx.set(usageRef(me, now), spend(u, 'friend', tierOf(mine)));
@@ -143,7 +150,7 @@ export const setNickname = onCall(async (req) =>
     const nickname = str(req.data?.nickname) ? text(req.data?.nickname, MAX_NICKNAME) : '';
     await db.runTransaction(async (tx) => {
       const now = Date.now();
-      const mine = (await profile(tx, me)) as Profile;
+      const mine = (await member(tx, me)) as Profile;
       const ref = users.doc(me).collection(kind === 'fan' ? 'following' : 'friends').doc(uid);
       const [d, u] = await Promise.all([tx.get(ref), usage(tx, me, now)]);
       if (!d.exists) throw new GameError(kind === 'fan' ? 'not-following' : 'not-friends');
@@ -165,7 +172,7 @@ export const follow = onCall(async (req) =>
     const on = req.data?.follow !== false;
     await db.runTransaction(async (tx) => {
       const now = Date.now();
-      const mine = (await profile(tx, me)) as Profile;
+      const mine = (await member(tx, me)) as Profile;
       const them = await other(tx, me, uid);
       if (on) await assertNotBlocked(tx, me, uid);
       const ref = users.doc(me).collection('following').doc(uid);
@@ -199,7 +206,7 @@ export const sendMessage = onCall(async (req) =>
     const id = chatIdOf(me, to);
     await db.runTransaction(async (tx) => {
       const now = Date.now();
-      const mine = (await profile(tx, me)) as Profile;
+      const mine = (await member(tx, me)) as Profile;
       const them = await other(tx, me, to);
       await assertNotBlocked(tx, me, to);
       const u = await usage(tx, me, now);
@@ -246,7 +253,7 @@ export const challenge = onCall(async (req) =>
     if (!presetById(presetId)) throw new GameError('bad-preset');
     const ref = challenges.doc(`${me}_${to}`);
     await db.runTransaction(async (tx) => {
-      const mine = await profile(tx, me);
+      const mine = await member(tx, me);
       const them = await other(tx, me, to);
       await assertNotBlocked(tx, me, to);
       const prev = await tx.get(ref);
@@ -276,7 +283,7 @@ export const answerChallenge = onCall(async (req) =>
         tx.update(snap.ref, { status: 'declined' });
         return { ok: true };
       }
-      const [host, guest] = await Promise.all([profile(tx, c.from), profile(tx, me)]);
+      const [host, guest] = await Promise.all([member(tx, c.from), member(tx, me)]);
       const now = Date.now();
       const g = newGame(info(c.from, host), presetById(c.preset)!, true, now);
       g.pub.challenge = true;
@@ -302,7 +309,7 @@ export const reportUser = onCall(async (req) =>
     if (!REPORT_REASONS.includes(reason as (typeof REPORT_REASONS)[number])) throw new GameError('bad-reason');
     if (!Number.isFinite(when) || when > Date.now() + 86_400_000) throw new GameError('bad-time');
     await db.runTransaction(async (tx) => {
-      const them = await other(tx, me, uid);
+      const them = await anyone(tx, me, uid);
       tx.set(reports.doc(), { reporter: me, target: uid, targetName: them.username, reason, when, note, status: 'open', createdAt: Date.now() });
     });
     return { ok: true };
@@ -331,7 +338,7 @@ export const postNews = onCall(async (req) =>
     }
     const ref = news.doc();
     await db.runTransaction(async (tx) => {
-      const mine = (await profile(tx, me)) as Profile;
+      const mine = (await member(tx, me)) as Profile;
       if (!isStaff(mine.role)) throw new GameError('not-staff');
       tx.set(ref, { title, body, section, pinned: !!req.data?.pinned, author: me, authorName: mine.username, authorRole: mine.role, poll, comments: 0, createdAt: Date.now() });
     });
@@ -346,7 +353,7 @@ export const commentNews = onCall(async (req) =>
     const body = text(req.data?.text, MAX_COMMENT);
     await db.runTransaction(async (tx) => {
       const now = Date.now();
-      const mine = (await profile(tx, me)) as Profile;
+      const mine = (await member(tx, me)) as Profile;
       const [n, u] = await Promise.all([tx.get(news.doc(id)), usage(tx, me, now)]);
       if (!n.exists) throw new GameError('no-news');
       tx.set(usageRef(me, now), spend(u, 'comment', tierOf(mine)));
@@ -363,7 +370,7 @@ export const voteNews = onCall(async (req) =>
     const id = idOf(req.data?.newsId);
     const option = Number(req.data?.option);
     await db.runTransaction(async (tx) => {
-      const mine = (await profile(tx, me)) as Profile;
+      const mine = (await member(tx, me)) as Profile;
       const [n, v] = await Promise.all([tx.get(news.doc(id)), tx.get(news.doc(id).collection('votes').doc(me))]);
       const poll = n.data()?.poll as { question: string; options: { text: string; votes: number }[] } | null;
       if (!poll || !Number.isInteger(option) || option < 0 || option >= poll.options.length) throw new GameError('bad-vote');
@@ -384,7 +391,7 @@ export const setRole = onCall(async (req) =>
     const uid = idOf(req.data?.uid);
     const role = str(req.data?.role);
     await db.runTransaction(async (tx) => {
-      const mine = (await profile(tx, me)) as Profile;
+      const mine = (await member(tx, me)) as Profile;
       if (mine.role !== 'admin') throw new GameError('not-admin');
       await other(tx, me, uid);
       tx.update(users.doc(uid), { role: role === 'mod' || role === 'guide' || role === 'admin' ? role : FieldValue.delete() });
@@ -405,8 +412,7 @@ export const block = onCall(async (req) =>
     const uid = idOf(req.data?.uid);
     const on = req.data?.block !== false;
     await db.runTransaction(async (tx) => {
-      const them = await other(tx, me, uid);
-      const mine = await profile(tx, me);
+      const them = await anyone(tx, me, uid);
       const ref = blockedRef(me, uid);
       const [b, f1, fo1, fo2, r1, r2, c1, c2] = await Promise.all([
         tx.get(ref),
@@ -443,7 +449,6 @@ export const block = onCall(async (req) =>
       if (r1.exists) tx.delete(r1.ref);
       if (r2.exists) tx.delete(r2.ref);
       for (const c of [c1, c2]) if (c.exists && c.data()!.status === 'pending') tx.update(c.ref, { status: 'declined' });
-      void mine;
     });
     return { ok: true };
   }),

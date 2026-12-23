@@ -1,4 +1,5 @@
 import { Component, type ReactNode } from 'react';
+import { reportCrash } from '../crash';
 
 const RELOADED = 'cota.reloaded';
 
@@ -14,6 +15,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
   }
 
   componentDidCatch(e: unknown) {
+    reportCrash(e, 'render');
     try {
       const last = Number(sessionStorage.getItem(RELOADED) || 0);
       if (isMissingScript(e) && navigator.onLine && Date.now() - last > 60_000) {

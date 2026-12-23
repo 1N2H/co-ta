@@ -98,8 +98,8 @@ export const FAQ: Faq[] = [
     keys: ['online', 'choi online', 'ban be', 'friend', 'moi', 'invite', 'phong', 'room', 'link'],
     q: { vi: 'Chơi online với bạn bè thế nào?', en: 'How do I play a friend online?' },
     a: {
-      vi: 'Vào Chơi online → đăng nhập → Sảnh chờ → Tạo phòng mời bạn → Chép link và gửi cho bạn. Bạn bè mở link, đăng nhập rồi bấm Vào ván. Bạn cũng có thể thách đấu từ trang hồ sơ của họ.',
-      en: 'Play online → sign in → Lobby → Invite a friend → Copy link and send it. Your friend opens the link, signs in and taps Join. You can also challenge them from their profile.',
+      vi: 'Vào Chơi online → Chơi ngay (không cần tài khoản) hoặc đăng nhập → Tạo phòng mời bạn → Chép link và gửi cho bạn. Bạn bè mở link rồi bấm Chơi ngay là vào ván, không cần đăng ký. Ván có người chơi bằng tên khách thì không tính xếp hạng.',
+      en: 'Play online → Play now (no account needed) or sign in → Invite a friend → Copy link and send it. Your friend opens the link and taps Play now to join, without signing up. Games with a guest are unrated.',
     },
   },
   {

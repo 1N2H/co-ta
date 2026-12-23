@@ -4,6 +4,7 @@ import { call, errorCode, fb } from '../../firebase/client';
 import { CLOCK_PRESETS, decodeState, presetById, type PublicGame, type UserProfile } from '../../online/protocol';
 import { actorOf } from './useOnlineController';
 import { errorText, type OnlineStrings } from './strings';
+import { ErrorsCard } from './ErrorsCard';
 
 interface Props {
   s: OnlineStrings;
@@ -11,10 +12,11 @@ interface Props {
   profile: UserProfile;
   onOpen: (gameId: string) => void;
   onSignOut: () => void;
-  onBack: () => void;
+  /** A guest wants an account. */
+  onSignUp: () => void;
 }
 
-export function Lobby({ s, uid, profile, onOpen, onSignOut }: Props) {
+export function Lobby({ s, uid, profile, onOpen, onSignOut, onSignUp }: Props) {
   const [preset, setPreset] = useState('m10');
   const [invitePreset, setInvitePreset] = useState('m10');
   const [rated, setRated] = useState(false);
@@ -108,6 +110,7 @@ export function Lobby({ s, uid, profile, onOpen, onSignOut }: Props) {
       .finally(() => setBusy(false));
   };
 
+  const guest = !!profile.guest;
   const presetSelect = (value: string, set: (v: string) => void) => (
     <select value={value} onChange={(e) => set(e.target.value)} disabled={searching}>
       {CLOCK_PRESETS.map((p) => (
@@ -125,17 +128,26 @@ export function Lobby({ s, uid, profile, onOpen, onSignOut }: Props) {
           <div className="uname">{profile.username}</div>
           <div className="muted">{s.record(profile.wins, profile.losses, profile.draws)}</div>
         </div>
-        <div className="big-rating">
-          <small>{s.rating}</small>
-          {Math.round(profile.rating)}
-        </div>
-        <button className="ghost small" onClick={onSignOut}>
-          {s.signOut}
-        </button>
+        {guest ? (
+          <button className="primary" onClick={onSignUp}>
+            {s.guestUp}
+          </button>
+        ) : (
+          <>
+            <div className="big-rating">
+              <small>{s.rating}</small>
+              {Math.round(profile.rating)}
+            </div>
+            <button className="ghost small" onClick={onSignOut}>
+              {s.signOut}
+            </button>
+          </>
+        )}
+        {guest && <p className="muted small guest-note">{s.guestNote}</p>}
       </div>
 
       <div className="card">
-        <h3>{s.findMatch}</h3>
+        <h3>{guest ? s.findCasual : s.findMatch}</h3>
         <label>
           {s.timeControl} {presetSelect(preset, setPreset)}
         </label>
@@ -146,7 +158,7 @@ export function Lobby({ s, uid, profile, onOpen, onSignOut }: Props) {
           </div>
         ) : (
           <button className="primary big" onClick={find}>
-            {s.findMatch}
+            {guest ? s.findCasual : s.findMatch}
           </button>
         )}
       </div>
@@ -156,9 +168,12 @@ export function Lobby({ s, uid, profile, onOpen, onSignOut }: Props) {
         <label>
           {s.timeControl} {presetSelect(invitePreset, setInvitePreset)}
         </label>
-        <label className="check">
-          <input type="checkbox" checked={rated} onChange={(e) => setRated(e.target.checked)} /> {s.rated}
-        </label>
+        {!guest && (
+          <label className="check">
+            <input type="checkbox" checked={rated} onChange={(e) => setRated(e.target.checked)} /> {s.rated}
+          </label>
+        )}
+        {rated && <p className="muted small">{s.ratedHint}</p>}
         <button className="primary" onClick={create} disabled={busy}>
           {s.create}
         </button>
@@ -192,6 +207,7 @@ export function Lobby({ s, uid, profile, onOpen, onSignOut }: Props) {
           })}
         </ul>
       </div>
+      {(profile as { role?: string }).role === 'admin' && <ErrorsCard lang={s.lang} />}
     </div>
   );
 }

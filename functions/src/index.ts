@@ -3,10 +3,12 @@
 
 import { onCall } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
-import type { Transaction } from 'firebase-admin/firestore';
+import { FieldValue, type Transaction } from 'firebase-admin/firestore';
 import { createHash } from 'node:crypto';
 import {
   ANYTIME,
+  GUEST_NAME,
+  GUEST_RE,
   NEW_PLAYER,
   USERNAME_RE,
   presetById,
@@ -19,21 +21,59 @@ import { GameError, act, askRematch, canCancel, joinGame as joinDocs, newGame, r
 import { decodeState } from '../../src/online/protocol';
 import { AVATARS, COUNTRIES, DEFAULT_AVATAR, checkBio } from '../../src/online/profile';
 import { CHALLENGE_MULTIPLIER, dayKey } from '../../src/online/community';
-import { db, games, guard, idOf, info, loadGame, privRef, profile, queue, saveGame, secretRef, uidOf, usernames, users } from './common';
+import { db, games, guard, idOf, info, isAnonymous, loadGame, member, privRef, profile, queue, saveGame, secretRef, uidOf, usernames, users } from './common';
 
 export * from './community';
 export * from './ai';
 export { countGames } from './played';
+export * from './errors';
 
 // ---------------------------------------------------------------------------
 // Accounts
 // ---------------------------------------------------------------------------
 
+const newProfile = (username: string, now: number): UserProfile => ({
+  username,
+  usernameLower: username.toLowerCase(),
+  ...NEW_PLAYER,
+  games: 0,
+  wins: 0,
+  losses: 0,
+  draws: 0,
+  createdAt: now,
+  avatar: DEFAULT_AVATAR,
+  bio: '',
+  peak: NEW_PLAYER.rating,
+});
+
+/** Play without an account: a made-up name, unrated games only, no community. */
+export const startGuest = onCall(async (req) =>
+  guard(async () => {
+    const uid = uidOf(req);
+    if (!isAnonymous(req)) throw new GameError('not-guest');
+    const word = GUEST_NAME[req.data?.lang === 'en' ? 'en' : 'vi'];
+    await db.runTransaction(async (tx) => {
+      const me = await tx.get(users.doc(uid));
+      if (me.exists) return;
+      const names = Array.from({ length: 8 }, () => `${word}_${Math.floor(10_000 + Math.random() * 990_000)}`);
+      const taken = await tx.getAll(...names.map((n) => usernames.doc(n.toLowerCase())));
+      const i = taken.findIndex((t) => !t.exists);
+      if (i < 0) throw new GameError('busy');
+      tx.set(users.doc(uid), { ...newProfile(names[i], Date.now()), guest: true });
+      tx.set(taken[i].ref, { uid });
+    });
+    return { ok: true };
+  }),
+);
+
+/** Choosing a name completes a new account; a guest who signs up keeps their games. */
 export const setUsername = onCall(async (req) =>
   guard(async () => {
     const uid = uidOf(req);
     const username = String(req.data?.username ?? '').trim();
     if (!USERNAME_RE.test(username)) throw new GameError('bad-username');
+    if (GUEST_RE.test(username)) throw new GameError('username-taken');
+    if (isAnonymous(req)) throw new GameError('members-only');
     const lower = username.toLowerCase();
     const country = COUNTRIES.includes(String(req.data?.country)) ? String(req.data.country) : undefined;
     await db.runTransaction(async (tx) => {
@@ -41,25 +81,11 @@ export const setUsername = onCall(async (req) =>
       if (taken.exists && taken.data()!.uid !== uid) throw new GameError('username-taken');
       const now = Date.now();
       if (me.exists) {
-        const old = (me.data() as UserProfile).usernameLower;
+        const { usernameLower: old, guest } = me.data() as UserProfile;
         if (old !== lower) tx.delete(usernames.doc(old));
-        tx.update(users.doc(uid), { username, usernameLower: lower });
+        tx.update(users.doc(uid), { username, usernameLower: lower, ...(guest ? { guest: FieldValue.delete(), country } : {}) });
       } else {
-        const p: UserProfile = {
-          username,
-          usernameLower: lower,
-          ...NEW_PLAYER,
-          games: 0,
-          wins: 0,
-          losses: 0,
-          draws: 0,
-          createdAt: now,
-          avatar: DEFAULT_AVATAR,
-          country,
-          bio: '',
-          peak: NEW_PLAYER.rating,
-        };
-        tx.set(users.doc(uid), p);
+        tx.set(users.doc(uid), { ...newProfile(username, now), country });
       }
       tx.set(usernames.doc(lower), { uid });
     });
@@ -73,7 +99,7 @@ export const updateProfile = onCall(async (req) =>
     const uid = uidOf(req);
     const patch: Partial<UserProfile> = {};
     await db.runTransaction(async (tx) => {
-      const me = await profile(tx, uid);
+      const me = await member(tx, uid);
       if (req.data?.avatar !== undefined) {
         if (!AVATARS.includes(String(req.data.avatar))) throw new GameError('bad-avatar');
         patch.avatar = String(req.data.avatar);
@@ -108,7 +134,7 @@ export const submitInquiry = onCall(async (req) =>
     if (text.length < 10 || text.length > 2000) throw new GameError('bad-text');
     if (email && (email.length > 200 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) throw new GameError('bad-email');
     // Open to visitors without an account, so limit how many one of them can send a day.
-    const who = createHash('sha256').update(req.auth?.uid ?? `ip:${req.rawRequest.ip ?? ''}`).digest('hex').slice(0, 24);
+    const who = createHash('sha256').update(req.auth && !isAnonymous(req) ? req.auth.uid : `ip:${req.rawRequest.ip ?? ''}`).digest('hex').slice(0, 24);
     const used = db.collection('inquiryUsage').doc(`${dayKey(Date.now())}_${who}`);
     await db.runTransaction(async (tx) => {
       const n = ((await tx.get(used)).data()?.n as number | undefined) ?? 0;
@@ -140,7 +166,7 @@ export const createGame = onCall(async (req) =>
     const ref = games.doc();
     await db.runTransaction(async (tx) => {
       const me = await profile(tx, uid);
-      saveGame(tx, ref.id, newGame(info(uid, me), preset, rated, Date.now()));
+      saveGame(tx, ref.id, newGame(info(uid, me), preset, rated && !me.guest, Date.now()));
     });
     return { gameId: ref.id };
   }),
@@ -154,6 +180,8 @@ export const joinGame = onCall(async (req) =>
       const d = await loadGame(tx, gameId);
       if (d.pub.uids.includes(uid)) return; // already in it
       const me = await profile(tx, uid);
+      // A friend invited to a rated game may come without an account: it is then played unrated.
+      if (me.guest) d.pub.rated = false;
       saveGame(tx, gameId, joinDocs(d, info(uid, me), Date.now()));
     });
     return { gameId };
@@ -178,6 +206,7 @@ interface QueueEntry {
   createdAt: number;
   heartbeat: number;
   gameId: string | null;
+  guest?: true;
 }
 
 export const findMatch = onCall(async (req) =>
@@ -202,15 +231,16 @@ export const findMatch = onCall(async (req) =>
         .filter((e) => e.uid !== uid && !e.gameId && now - e.heartbeat < (preset.clock.kind === 'corr' ? CORR_STALE_MS : STALE_MS))
         .sort((a, b) => a.createdAt - b.createdAt);
       const pick = candidates.find(
-        (e) => Math.abs(e.rating - me.rating) <= WINDOW || now - e.createdAt > WAIT_ANYONE_MS || now - since > WAIT_ANYONE_MS,
+        // A guest's rating says nothing, and the game is unrated: no need to look for a close one.
+        (e) => me.guest || e.guest || Math.abs(e.rating - me.rating) <= WINDOW || now - e.createdAt > WAIT_ANYONE_MS || now - since > WAIT_ANYONE_MS,
       );
       if (!pick) {
-        tx.set(queue.doc(uid), { uid, preset: presetId, rating: me.rating, createdAt: since, heartbeat: now, gameId: null });
+        tx.set(queue.doc(uid), { uid, preset: presetId, rating: me.rating, createdAt: since, heartbeat: now, gameId: null, guest: me.guest });
         return { queued: true };
       }
       const other = await profile(tx, pick.uid);
       const ref = games.doc();
-      const d = joinDocs(newGame(info(pick.uid, other), preset, true, now), info(uid, me), now);
+      const d = joinDocs(newGame(info(pick.uid, other), preset, !me.guest && !other.guest, now), info(uid, me), now);
       saveGame(tx, ref.id, d);
       tx.set(queue.doc(pick.uid), { ...pick, gameId: ref.id });
       if (mine) tx.delete(queue.doc(uid));

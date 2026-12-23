@@ -25,13 +25,15 @@ interface Props {
   me: string;
   uid: string;
   name: string;
+  /** One of the two has no account: they can only be reported. */
+  limited: boolean;
   c: CommunityStrings;
   s: OnlineStrings;
   onMessage: (uid: string) => void;
 }
 
 /** Buttons on another player's profile: friend, follow, message, challenge, report. */
-export function ProfileActions({ me, uid, name, c, s, onMessage }: Props) {
+export function ProfileActions({ me, uid, name, limited, c, s, onMessage }: Props) {
   const friend = useExists(['users', me, 'friends', uid]);
   const requested = useExists(['friendRequests', `${me}_${uid}`]);
   const following = useExists(['users', me, 'following', uid]);
@@ -62,26 +64,32 @@ export function ProfileActions({ me, uid, name, c, s, onMessage }: Props) {
         </div>
       )}
       <div className="acts-row" hidden={blocked}>
-        {friend ? (
-          <button disabled={busy} onClick={() => run(call('removeFriend', { uid }))}>
-            ✓ {c.friends} · {c.unfriend}
-          </button>
-        ) : (
-          <button className="primary" disabled={busy || requested} onClick={() => run(call('friendRequest', { to: uid }))}>
-            {requested ? c.requested : `＋ ${c.addFriend}`}
-          </button>
+        {!limited && (
+          <>
+            {friend ? (
+              <button disabled={busy} onClick={() => run(call('removeFriend', { uid }))}>
+                ✓ {c.friends} · {c.unfriend}
+              </button>
+            ) : (
+              <button className="primary" disabled={busy || requested} onClick={() => run(call('friendRequest', { to: uid }))}>
+                {requested ? c.requested : `＋ ${c.addFriend}`}
+              </button>
+            )}
+            <button disabled={busy} onClick={() => run(call('follow', { uid, follow: !following }))}>
+              {following ? c.unfollow : `★ ${c.follow}`}
+            </button>
+            <button onClick={() => onMessage(uid)}>✉ {c.message}</button>
+            <button onClick={() => setDialog('challenge')}>⚔ {c.challenge}</button>
+          </>
         )}
-        <button disabled={busy} onClick={() => run(call('follow', { uid, follow: !following }))}>
-          {following ? c.unfollow : `★ ${c.follow}`}
-        </button>
-        <button onClick={() => onMessage(uid)}>✉ {c.message}</button>
-        <button onClick={() => setDialog('challenge')}>⚔ {c.challenge}</button>
         <button className="ghost danger" onClick={() => setDialog('report')}>
           ⚑ {c.report}
         </button>
-        <button className="ghost danger" onClick={() => setDialog('block')}>
-          🚫 {c.block}
-        </button>
+        {!limited && (
+          <button className="ghost danger" onClick={() => setDialog('block')}>
+            🚫 {c.block}
+          </button>
+        )}
       </div>
       {dialog === 'block' && (
         <div className="modal-bg" onClick={() => setDialog(null)}>

@@ -131,6 +131,8 @@ export interface PlayerInfo {
   uid: string;
   name: string;
   rating: number;
+  /** Plays without an account. */
+  guest?: true;
 }
 
 export type GameStatus = 'waiting' | 'setup' | 'active' | 'finished';
@@ -200,6 +202,8 @@ export interface UserProfile {
   lastSeen?: { toMillis(): number };
   /** Highest rating reached. */
   peak?: number;
+  /** Plays without an account: unrated games only, no community. Removed on signing up. */
+  guest?: true;
 }
 
 /** users/{uid}/ratings/{gameId}: one point of the rating graph per rated game. */
@@ -214,6 +218,9 @@ export interface RatingPoint {
 export const NEW_PLAYER = { rating: 1500, rd: 350, vol: 0.06 };
 
 export const USERNAME_RE = /^[A-Za-z0-9_.]{3,20}$/;
+/** Names given to guests; nobody can choose one. */
+export const GUEST_NAME = { vi: 'Khach', en: 'Guest' };
+export const GUEST_RE = /^(khach|guest)_\d+$/i;
 
 // ---------------------------------------------------------------------------
 // Hidden information

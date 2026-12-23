@@ -3,11 +3,11 @@ import { reportOf } from '../src/online/logged';
 import { randomGame } from '../src/online/testgame';
 import { describe, expect, it, beforeAll } from 'vitest';
 import { initializeApp, type FirebaseApp } from 'firebase/app';
-import { connectAuthEmulator, createUserWithEmailAndPassword, getAuth } from 'firebase/auth';
+import { EmailAuthProvider, connectAuthEmulator, createUserWithEmailAndPassword, getAuth, linkWithCredential, signInAnonymously } from 'firebase/auth';
 import { collection, connectFirestoreEmulator, doc, getDoc, getDocs, getFirestore, serverTimestamp, updateDoc, query, where } from 'firebase/firestore';
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/functions';
 import { movesForPiece, parseTile, tileName } from '../src/engine';
-import { decodeState, moveKey, withSecrets, type PublicGame, type SecretDoc } from '../src/online/protocol';
+import { decodeState, moveKey, withSecrets, type PublicGame, type SecretDoc, type UserProfile } from '../src/online/protocol';
 
 function client(name: string) {
   const app: FirebaseApp = initializeApp({ projectId: 'demo-cota', apiKey: 'demo-key', authDomain: 'demo-cota.firebaseapp.com' }, name);
@@ -286,5 +286,63 @@ describe('online play through the emulators', () => {
     expect(after.played).toBe(after.selfPlayed - before.selfPlayed);
     for (const bad of [[], [null], [{ id: 'games/x' }], Array.from({ length: 11 }, (_, i) => local(`mjg0a1b2-j${i}`, 1))]) expect(await report(bad)).toBe(400);
     await expect(getDoc(doc(alice.fs, 'localGames', 'mjg0a1b2-ffffff'))).rejects.toThrow();
+  });
+
+  it('guests play without an account: unrated, no community, and they keep their games on signing up', async () => {
+    const guest = client('guest');
+    await signInAnonymously(guest.auth);
+    const uid = guest.auth.currentUser!.uid;
+    const me = async () => (await getDoc(doc(guest.fs, 'users', uid))).data() as UserProfile;
+    await expect(guest.call('createGame', { preset: 'm10' })).rejects.toThrow(/no-username/);
+    await expect(guest.call('setUsername', { username: `sneaky${stamp}` })).rejects.toThrow(/members-only/);
+    await expect(alice.call('startGuest', {})).rejects.toThrow(/not-guest/);
+    await Promise.all([guest.call('startGuest', { lang: 'vi' }), guest.call('startGuest', { lang: 'vi' })]);
+    const name = (await me()).username;
+    expect(name).toMatch(/^Khach_\d{5,6}$/);
+    expect((await me()).guest).toBe(true);
+    await expect(alice.call('setUsername', { username: 'khach_123456' })).rejects.toThrow(/username-taken/);
+
+    // Joining a rated invitation makes it unrated; so does the matchmaker.
+    const { gameId: id } = await alice.call<{ gameId: string }>('createGame', { preset: 'm10', rated: true });
+    await guest.call('joinGame', { gameId: id });
+    const g = await game(guest, id);
+    expect([g.rated, g.uids.includes(uid)]).toEqual([false, true]);
+    expect(Object.values(g.players).find((p) => p.uid === uid)).toMatchObject({ name, guest: true });
+    const { gameId: own } = await guest.call<{ gameId: string }>('createGame', { preset: 'm10', rated: true });
+    expect((await game(guest, own)).rated).toBe(false);
+    expect(await alice.call('findMatch', { preset: 't30' })).toEqual({ queued: true });
+    const m = await guest.call<{ gameId: string }>('findMatch', { preset: 't30' });
+    expect((await game(guest, m.gameId)).rated).toBe(false);
+
+    const to = alice.auth.currentUser!.uid;
+    const social: [string, object][] = [['friendRequest', { to }], ['follow', { uid: to }], ['sendMessage', { to, text: 'hello' }], ['challenge', { to, preset: 'm10' }], ['commentNews', { newsId: 'x', text: 'hello' }], ['updateProfile', { bio: 'hello' }], ['postNews', { title: 'hello', body: 'x' }]];
+    for (const [fn, data] of social) await expect(guest.call(fn, data), fn).rejects.toThrow(/members-only/);
+    for (const [fn, data] of [['friendRequest', { to: uid }], ['sendMessage', { to: uid, text: 'hello' }], ['challenge', { to: uid, preset: 'm10' }]] as [string, object][]) await expect(alice.call(fn, data), fn).rejects.toThrow(/members-only/);
+    await expect(getDoc(doc(guest.fs, 'games', id, 'private', 'state'))).rejects.toThrow();
+
+    // Signing up: same player, same games, a name of their own.
+    await linkWithCredential(guest.auth.currentUser!, EmailAuthProvider.credential(`guest${stamp}@test.dev`, 'secret123'));
+    await guest.auth.currentUser!.getIdToken(true);
+    await guest.call('setUsername', { username: `lan${stamp}`, country: 'VN' });
+    const now = await me();
+    expect(guest.auth.currentUser!.uid).toBe(uid);
+    expect([now.username, now.guest, now.country]).toEqual([`lan${stamp}`, undefined, 'VN']);
+    expect((await getDoc(doc(guest.fs, 'usernames', name.toLowerCase()))).exists()).toBe(false);
+    await guest.call('friendRequest', { to });
+    expect((await game(guest, (await guest.call<{ gameId: string }>('createGame', { preset: 'm10', rated: true })).gameId)).rated).toBe(true);
+  });
+
+  it('errors on players\' devices: counted per fault, for admins only', async () => {
+    const send = async (body: unknown) => (await fetch('http://127.0.0.1:5001/demo-cota/asia-southeast1/reportError', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).status;
+    const crash = { message: `TypeError: test ${stamp}`, stack: 'at f (https://x.dev/a.js:1:2)', kind: 'page', build: 'a.js', agent: 'test' };
+    expect(await Promise.all([send(crash), send(crash), send({ ...crash, build: 'b.js' })])).toEqual([200, 200, 200]);
+    for (const bad of [{}, { message: 'Failed to fetch' }, 'x']) expect(await send(bad)).toBe(400);
+    await expect(bob.call('listErrors', {})).rejects.toThrow(/not-admin/);
+    await expect(bob.call('clearError', { id: 'x' })).rejects.toThrow(/not-admin/);
+    await expect(getDocs(collection(alice.fs, 'errors'))).rejects.toThrow();
+    const list = async () => (await alice.call<{ errors: { id: string; build: string; count: number }[] }>('listErrors', {})).errors;
+    expect((await list()).map((e) => [e.build, e.count]).sort()).toEqual([['a.js', 2], ['b.js', 1]]);
+    await alice.call('clearError', { id: (await list()).find((e) => e.build === 'a.js')!.id });
+    expect((await list()).map((e) => e.build)).toEqual(['b.js']);
   });
 });

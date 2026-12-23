@@ -1,4 +1,5 @@
 import { chooseBotMove, type BotLevel, type GameState, type Move } from '../engine';
+import { reportCrash } from '../crash';
 import { learnedWeights } from './aiProfile';
 
 interface Request {
@@ -31,7 +32,10 @@ function getWorker(): Worker | null {
       waiting.get(e.data.id)?.resolve(e.data.move);
       waiting.delete(e.data.id);
     };
-    worker.onerror = giveUp;
+    worker.onerror = (e) => {
+      reportCrash(e.error ?? `Worker: ${e.message ?? 'did not start'}`, 'worker');
+      giveUp();
+    };
     worker.onmessageerror = giveUp;
   } catch {
     worker = null;

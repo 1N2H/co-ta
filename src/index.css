@@ -575,3 +575,10 @@ body:has(.game:not(.replay)) .update-toast { display: none; }
 .ai-history li { display: flex; gap: 10px; align-items: baseline; }
 .ai-history b { flex: none; min-width: 1.9em; text-align: center; border-radius: 8px; background: #efe4c8; padding: 2px 4px; font-variant-numeric: tabular-nums; }
 .ai-history small { display: block; color: var(--muted); }
+
+.auth .play-now { width: 100%; }
+.guest-note { flex-basis: 100%; margin: 6px 0 0; }
+.errors-card ul { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 8px; }
+.errors-card li { display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; }
+.errors-card li > span { min-width: 0; overflow-wrap: anywhere; }
+.errors-card small { display: block; color: var(--muted); }

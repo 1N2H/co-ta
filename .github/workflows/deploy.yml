@@ -62,10 +62,12 @@ jobs:
         if: steps.backend.outcome == 'success'
         run: |
           curl -sS --max-time 60 --retry 3 https://asia-southeast1-co-ta-65320.cloudfunctions.net/aiInfo || echo "::warning::aiInfo does not answer"
-          # An empty report must be refused (400), which shows that the counter can be reached.
-          code=$(curl -sS --max-time 60 -o /dev/null -w '%{http_code}' -X POST -H 'content-type: application/json' -d '{}' https://asia-southeast1-co-ta-65320.cloudfunctions.net/countGames)
-          echo "countGames answers $code"
-          [ "$code" = 400 ] || echo "::warning::countGames answered $code"
+          # An empty report must be refused (400), which shows that these can be reached.
+          for fn in countGames reportError; do
+            code=$(curl -sS --max-time 60 -o /dev/null -w '%{http_code}' -X POST -H 'content-type: application/json' -d '{}' https://asia-southeast1-co-ta-65320.cloudfunctions.net/$fn)
+            echo "$fn answers $code"
+            [ "$code" = 400 ] || echo "::warning::$fn answered $code"
+          done
       - name: Build web app with online play
         if: steps.backend.outcome == 'success'
         run: VITE_ONLINE=1 npm run build

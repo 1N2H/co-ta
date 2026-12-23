@@ -303,8 +303,8 @@ function Screens({ iconSets, setIconSets }: { iconSets: IconSets; setIconSets: (
       {reportsGames && (
         <p className="muted small">
           {lang === 'vi'
-            ? 'Ván đấu với máy và ván hai người cùng máy, khi chơi xong, được gửi lên máy chủ để đếm và để máy học: chỉ có nước đi và kết quả, không có tên.'
-            : 'Games against the computer and on one shared device are sent to the server when they end, to be counted and for the computer to learn from: moves and result only, no names.'}
+            ? 'Ván đấu với máy và ván hai người cùng máy, khi chơi xong, được gửi lên máy chủ để đếm và để máy học: chỉ có nước đi và kết quả, không có tên. Khi app gặp lỗi, nội dung lỗi cũng được gửi, không có tên.'
+            : 'Games against the computer and on one shared device are sent to the server when they end, to be counted and for the computer to learn from: moves and result only, no names. If the app runs into an error, the error is sent too, without names.'}
         </p>
       )}
       <p className="muted small">{t.prototype}</p>

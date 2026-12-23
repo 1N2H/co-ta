@@ -43,7 +43,8 @@ function serviceWorker(): Plugin {
         if (c.type === 'chunk' && c.isEntry) visit(f)
       }
       const offline = built.filter((f) => bundle[f].type === 'asset' || needed.has(f))
-      const pub = listFiles('public').filter((f) => !relative('.', f).startsWith('.'))
+      // share.jpg is only for link previews in other apps.
+      const pub = listFiles('public').filter((f) => !relative('.', f).startsWith('.') && f !== 'share.jpg')
       const files = [...new Set(['./', 'index.html', ...offline, ...pub])].sort()
       const hash = createHash('sha256')
       for (const f of built) {

@@ -39,6 +39,13 @@ export default function Online({ lang, iconSets, onExit, joinId, onJoined }: Pro
   const [profile, setProfile] = useState<UserProfile | null | undefined>(undefined);
   const [gameId, setGameId] = useState<string | null>(null);
   const [joinErr, setJoinErr] = useState<string | null>(null);
+  /** A guest is signing up. */
+  const [signUp, setSignUp] = useState(false);
+  /** Pressed "Play now" on an invitation: go straight into the game. */
+  const straightIn = useRef(false);
+  /** The server has just made a guest's profile: look again, in case the news of it was missed. */
+  const [named, setNamed] = useState(0);
+  const [guestErr, setGuestErr] = useState<string | null>(null);
 
   useEffect(
     () =>
@@ -60,16 +67,26 @@ export default function Online({ lang, iconSets, onExit, joinId, onJoined }: Pro
   );
 
   useEffect(() => {
-    if (!user) {
-      setProfile(user === null ? null : undefined);
-      return;
-    }
+    setProfile(user === null ? null : undefined); // whoever was here before is not this user
+    if (!user) return;
     return onSnapshot(
       doc(fb().db, 'users', user.uid),
       (snap) => setProfile(snap.exists() ? (snap.data() as UserProfile) : null),
       () => setProfile(null),
     );
-  }, [user]);
+  }, [user, named]);
+
+  // Someone without an account gets a made-up name from the server.
+  const nameless = !!user?.isAnonymous && profile === null;
+  useEffect(() => {
+    if (!nameless) return;
+    // Named, and still nothing to read: do not go round in circles.
+    if (named > 2) return setGuestErr(onlineStrings(lang).errors.unknown);
+    setGuestErr(null);
+    call('startGuest', { lang })
+      .then(() => setNamed((n) => n + 1))
+      .catch((e) => setGuestErr(errorText(onlineStrings(lang), errorCode(e))));
+  }, [nameless, lang, named]);
 
   const open = useCallback((id: string) => setGameId(id), []);
   const hasProfile = !!profile;
@@ -108,12 +125,44 @@ export default function Online({ lang, iconSets, onExit, joinId, onJoined }: Pro
       });
   };
 
+  useEffect(() => {
+    if (!hasProfile || !straightIn.current) return;
+    straightIn.current = false;
+    join();
+  }, [hasProfile]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const out = () => {
     void signOut(fb().auth);
     setGameId(null);
+    setSignUp(false);
   };
 
   if (user === undefined || (user && profile === undefined)) return <div className="online-page loading">…</div>;
+  if (nameless)
+    return (
+      <div className="online-page loading">
+        {guestErr ? (
+          <div className="card auth">
+            <p className="warn">{guestErr}</p>
+            <button onClick={out}>{s.back}</button>
+          </div>
+        ) : (
+          '…'
+        )}
+      </div>
+    );
+  if (user && profile?.guest && !user.isAnonymous)
+    return (
+      <div className="online-page">
+        <UsernameForm s={s} lang={lang} onSignOut={out} />
+      </div>
+    );
+  if (user && profile?.guest && signUp)
+    return (
+      <div className="online-page">
+        <SignIn s={s} guest onBack={() => setSignUp(false)} onLinked={() => setSignUp(false)} />
+      </div>
+    );
   if (user && profile)
     return (
       <SignedIn
@@ -131,13 +180,14 @@ export default function Online({ lang, iconSets, onExit, joinId, onJoined }: Pro
         onJoined={onJoined}
         onExit={onExit}
         out={out}
+        signUp={() => setSignUp(true)}
         open={open}
       />
     );
   if (!user)
     return (
       <div className="online-page">
-        <SignIn s={s} onBack={onExit} />
+        <SignIn s={s} onBack={onExit} invited={!!joinId} onGuest={() => (straightIn.current = !!joinId)} />
       </div>
     );
   if (!profile)
@@ -164,10 +214,11 @@ interface SignedInProps {
   onJoined: () => void;
   onExit: () => void;
   out: () => void;
+  signUp: () => void;
   open: (id: string) => void;
 }
 
-function SignedIn({ lang, iconSets, uid, profile, gameId, setGameId, view, setView, joinId, join, joinErr, onJoined, onExit, out, open }: SignedInProps) {
+function SignedIn({ lang, iconSets, uid, profile, gameId, setGameId, view, setView, joinId, join, joinErr, onJoined, onExit, out, signUp, open }: SignedInProps) {
   const s = onlineStrings(lang);
   const p = profileStrings(lang);
   const c = communityStrings(lang);
@@ -259,12 +310,12 @@ function SignedIn({ lang, iconSets, uid, profile, gameId, setGameId, view, setVi
           {s.back}
         </button>
         <button className="me" onClick={() => toProfile(user.uid)}>
-          <Avatar id={profile.avatar} size={28} /> {profile.username} · {Math.round(profile.rating)}
+          <Avatar id={profile.avatar} size={28} /> {profile.username} · {profile.guest ? s.guestTag : Math.round(profile.rating)}
         </button>
       </div>
-      <nav className="tabs online-tabs">{(['lobby', 'profile', 'history', 'community', 'search'] as const).map(tab)}</nav>
-      {view.kind === 'lobby' && <Lobby s={s} uid={user.uid} profile={profile} onOpen={open} onSignOut={out} onBack={onExit} />}
-      {view.kind === 'profile' && <ProfilePage key={view.uid} uid={view.uid} me={user.uid} lang={lang} p={p} s={s} onReplay={toReplay} onProfile={toProfile} onMessage={toMessage} />}
+      <nav className="tabs online-tabs">{(profile.guest ? (['lobby', 'profile', 'history'] as const) : (['lobby', 'profile', 'history', 'community', 'search'] as const)).map(tab)}</nav>
+      {view.kind === 'lobby' && <Lobby s={s} uid={user.uid} profile={profile} onOpen={open} onSignOut={out} onSignUp={signUp} />}
+      {view.kind === 'profile' && <ProfilePage key={view.uid} uid={view.uid} me={user.uid} guest={!!profile.guest} lang={lang} p={p} s={s} onReplay={toReplay} onProfile={toProfile} onMessage={toMessage} />}
       {view.kind === 'history' && <HistoryPage uid={user.uid} lang={lang} p={p} s={s} onReplay={toReplay} onProfile={toProfile} />}
       {view.kind === 'search' && <SearchPlayers p={p} onProfile={toProfile} />}
       {view.kind === 'community' && (

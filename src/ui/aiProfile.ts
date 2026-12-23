@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { DEFAULT_WEIGHTS, type Weights } from '../engine';
-import { onProductionHost } from '../firebase/config';
+import { SERVER, hasServer } from '../firebase/server';
 import { cleanTrial, cleanUpgrades, cleanWeights, type AiInfo } from '../online/learn';
 import { BATCH, reportOf } from '../online/logged';
 import { unreported } from '../online/played';
@@ -12,8 +12,6 @@ import { listGames } from './archive';
  */
 const KEY = 'cota.ai';
 const DAY = 86_400_000;
-const SERVER = import.meta.env.VITE_EMULATORS === '1' ? 'http://127.0.0.1:5001/demo-cota/asia-southeast1' : 'https://asia-southeast1-co-ta-65320.cloudfunctions.net';
-const available = import.meta.env.VITE_EMULATORS === '1' || (import.meta.env.VITE_ONLINE === '1' && onProductionHost());
 
 const count = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : 0);
 const clean = (x: Partial<AiInfo>): AiInfo => ({
@@ -50,7 +48,7 @@ function keep(next: AiInfo) {
 }
 
 export async function refreshAi(maxAge = DAY): Promise<AiInfo | null> {
-  if (!available || !navigator.onLine || Date.now() - fetchedAt < maxAge) return info;
+  if (!hasServer || !navigator.onLine || Date.now() - fetchedAt < maxAge) return info;
   try {
     const res = await fetch(`${SERVER}/aiInfo`);
     if (!res.ok) return info;
@@ -65,7 +63,7 @@ export async function refreshAi(maxAge = DAY): Promise<AiInfo | null> {
 }
 
 /** Finished games on this device go to the server (the player is told so on the main page). */
-export const reportsGames = available;
+export const reportsGames = hasServer;
 
 // Until 22 December 2026 only the ids were sent; games counted then are reported again with their moves.
 const REPORTED = 'cota.reported';
@@ -73,7 +71,7 @@ let reporting = false;
 
 /** Tell the server about games finished on this device, once each (also those from before, or played offline). */
 export async function reportGames(): Promise<void> {
-  if (!available || !navigator.onLine || reporting) return;
+  if (!hasServer || !navigator.onLine || reporting) return;
   reporting = true;
   try {
     localStorage.removeItem('cota.counted');

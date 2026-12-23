@@ -23,6 +23,8 @@ export const countryName = (code: string | undefined, lang: Lang) => {
 interface Props {
   uid: string;
   me: string;
+  /** The visitor plays without an account. */
+  guest: boolean;
   lang: Lang;
   p: ProfileStrings;
   s: OnlineStrings;
@@ -31,7 +33,7 @@ interface Props {
   onMessage: (uid: string) => void;
 }
 
-export function ProfilePage({ uid, me, lang, p, s, onReplay, onProfile, onMessage }: Props) {
+export function ProfilePage({ uid, me, guest, lang, p, s, onReplay, onProfile, onMessage }: Props) {
   const prof = useProfile(uid);
   const points = useRatingPoints(uid);
   const games = useGames(uid, 50);
@@ -60,7 +62,7 @@ export function ProfilePage({ uid, me, lang, p, s, onReplay, onProfile, onMessag
           </div>
           <p className="bio">{prof.bio || <span className="muted">{p.noBio}</span>}</p>
         </div>
-        {uid === me && !editing && (
+        {uid === me && !guest && !editing && (
           <button className="small" onClick={() => setEditing(true)}>
             {p.edit}
           </button>
@@ -68,7 +70,7 @@ export function ProfilePage({ uid, me, lang, p, s, onReplay, onProfile, onMessag
       </div>
 
       {editing && <EditProfile prof={prof} lang={lang} p={p} s={s} onDone={() => setEditing(false)} />}
-      {uid !== me && <ProfileActions me={me} uid={uid} name={prof.username} c={communityStrings(lang)} s={s} onMessage={onMessage} />}
+      {uid !== me && <ProfileActions me={me} limited={guest || !!prof.guest} uid={uid} name={prof.username} c={communityStrings(lang)} s={s} onMessage={onMessage} />}
 
       <div className="card">
         <h3>{p.stats}</h3>

@@ -1,13 +1,19 @@
 import { useState } from 'react';
 import {
+  EmailAuthProvider,
   GoogleAuthProvider,
   browserLocalPersistence,
   browserSessionPersistence,
   createUserWithEmailAndPassword,
+  linkWithCredential,
+  linkWithPopup,
   sendPasswordResetEmail,
   setPersistence,
+  signInAnonymously,
+  signInWithCredential,
   signInWithEmailAndPassword,
   signInWithPopup,
+  type AuthError,
 } from 'firebase/auth';
 import { call, errorCode, fb } from '../../firebase/client';
 import { USERNAME_RE } from '../../online/protocol';
@@ -31,19 +37,54 @@ async function applyRemember(r: Remember) {
   }
 }
 
-export function SignIn({ s, onBack }: { s: OnlineStrings; onBack: () => void }) {
-  const [mode, setMode] = useState<'in' | 'up'>('in');
+interface SignInProps {
+  s: OnlineStrings;
+  onBack: () => void;
+  /** Opened by a guest: signing up keeps the guest's games. */
+  guest?: boolean;
+  /** A guest now has an account (the same user, so nothing else announces it). */
+  onLinked?: () => void;
+  /** Came with an invitation link. */
+  invited?: boolean;
+  /** Play without an account. */
+  onGuest?: () => void;
+}
+
+/** Give a guest's account a way to sign in; the games stay with it. */
+async function keepGuest(email: string, password: string) {
+  const user = fb().auth.currentUser!;
+  await linkWithCredential(user, EmailAuthProvider.credential(email, password));
+  await user.getIdToken(true); // the server must see that this is no guest any more
+}
+
+/** Returns false when that Google account already plays here: it is signed in to instead. */
+async function keepGuestWithGoogle(): Promise<boolean> {
+  const { auth } = fb();
+  try {
+    await linkWithPopup(auth.currentUser!, new GoogleAuthProvider());
+    await auth.currentUser!.getIdToken(true);
+    return true;
+  } catch (e) {
+    const known = (e as AuthError).code === 'auth/credential-already-in-use' ? GoogleAuthProvider.credentialFromError(e as AuthError) : null;
+    if (!known) throw e;
+    await signInWithCredential(auth, known);
+    return false;
+  }
+}
+
+export function SignIn({ s, onBack, guest = false, onLinked, invited = false, onGuest }: SignInProps) {
+  const [mode, setMode] = useState<'in' | 'up'>(guest ? 'up' : 'in');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [remember, setRemember] = useState<Remember>('w4');
   const [msg, setMsg] = useState<{ text: string; ok?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const run = async (fn: () => Promise<unknown>) => {
+  const run = async (fn: () => Promise<unknown>, keep: Remember = remember) => {
     setBusy(true);
     setMsg(null);
     try {
-      await applyRemember(remember);
+      await applyRemember(keep);
       await fn();
     } catch (e) {
       setMsg({ text: errorText(s, errorCode(e)) });
@@ -55,7 +96,9 @@ export function SignIn({ s, onBack }: { s: OnlineStrings; onBack: () => void }) 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const { auth } = fb();
-    void run(() => (mode === 'in' ? signInWithEmailAndPassword(auth, email, password) : createUserWithEmailAndPassword(auth, email, password)));
+    if (mode === 'in') void run(() => signInWithEmailAndPassword(auth, email, password));
+    else if (guest) void run(() => keepGuest(email, password).then(onLinked));
+    else void run(() => createUserWithEmailAndPassword(auth, email, password));
   };
 
   return (
@@ -63,6 +106,27 @@ export function SignIn({ s, onBack }: { s: OnlineStrings; onBack: () => void }) 
       <button className="ghost back" onClick={onBack}>
         {s.back}
       </button>
+      {invited && <h2>{s.joinPrompt}</h2>}
+      {onGuest && (
+        <>
+          <button
+            className="primary big play-now"
+            disabled={busy}
+            onClick={() =>
+              void run(async () => {
+                await signInAnonymously(fb().auth);
+                onGuest();
+              }, 'forever')
+            }
+          >
+            {s.playNow}
+          </button>
+          <p className="muted small">{s.playNowHint}</p>
+          {msg && !msg.ok && <p className="warn">{msg.text}</p>}
+          <div className="or">{s.or}</div>
+        </>
+      )}
+      {guest && <p className="muted small">{s.keepGames}</p>}
       <div className="tabs">
         <button className={mode === 'in' ? 'on' : ''} onClick={() => setMode('in')}>
           {s.signIn}
@@ -71,7 +135,7 @@ export function SignIn({ s, onBack }: { s: OnlineStrings; onBack: () => void }) 
           {s.signUp}
         </button>
       </div>
-      <button className="google" disabled={busy} onClick={() => run(() => signInWithPopup(fb().auth, new GoogleAuthProvider()))}>
+      <button className="google" disabled={busy} onClick={() => run(() => (guest ? keepGuestWithGoogle().then((kept) => kept && onLinked?.()) : signInWithPopup(fb().auth, new GoogleAuthProvider())))}>
         <span className="g">G</span> {s.google}
       </button>
       <div className="or">{s.or}</div>
@@ -118,7 +182,7 @@ export function SignIn({ s, onBack }: { s: OnlineStrings; onBack: () => void }) 
           {s.forgot}
         </button>
       )}
-      {msg && <p className={msg.ok ? 'ok' : 'warn'}>{msg.text}</p>}
+      {msg && (msg.ok || !onGuest) && <p className={msg.ok ? 'ok' : 'warn'}>{msg.text}</p>}
     </div>
   );
 }

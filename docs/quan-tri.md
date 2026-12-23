@@ -33,6 +33,22 @@ Người chơi không đọc được hai collection này; chỉ bạn xem đư�
 
 Do server kiểm tra, tính theo ngày giờ Việt Nam: 20 lượt bạn bè, 30 lượt theo dõi, nhắn tin với 30 người mới, 20 bình luận, phiếu bình chọn có trọng số 1. Các con số này đã được nới so với tài liệu yêu cầu (1 / 2 / 5 / 4) để không cản việc mời bạn bè. Đổi trong `src/online/community.ts` (bảng `LIMITS`). Mọi người chơi đều chặn được người khác: App Store và Google Play yêu cầu điều này với app có chat và bình luận.
 
+## Chơi online không cần tài khoản
+
+- Cần bật một lần: Firebase → Authentication → Sign-in method → **Anonymous** → Enable. Tắt đi thì nút "Chơi ngay" chỉ báo tạm đóng.
+- Khách có tên tự đặt (`Khach_12345`), chỉ chơi ván không xếp hạng, không dùng được phần cộng đồng. Phòng có tính điểm mà khách vào thì thành ván không tính điểm.
+- Khách đăng ký thì giữ nguyên các ván đã chơi. Khách xoá dữ liệu trình duyệt thì mất tên khách đó.
+
+## Lỗi app tự báo
+
+- App gửi nội dung lỗi (dòng code, trình duyệt, phiên bản), không có tên hay email. Server gộp lỗi giống nhau và đếm số lần.
+- Admin xem ở cuối **Sảnh chờ** của Chơi online: "🛠 Lỗi app gặp phải". Bấm **Chép tất cả** rồi gửi cho người sửa; sửa xong bấm **Đã xử lý**. Dữ liệu gốc: Firestore, `errors`.
+- Tìm dòng code thật: build lại đúng commit có tên file `index-….js` đó với `VITE_ONLINE=1 npx vite build --sourcemap hidden`.
+
+## Ảnh xem trước khi gửi link
+
+Ảnh `public/share.jpg` (1200×630) và các thẻ `og:` trong `index.html`. Zalo và Facebook nhớ bản cũ một thời gian sau khi đổi.
+
 ## Ván đánh chậm
 
 Hết hạn (1 hoặc 3 ngày cho mỗi nước) thì thua. Mỗi giờ server tự quét và kết thúc các ván quá hạn (hàm `sweepTimeouts`). Admin có thể chạy ngay bằng hàm `sweepNow`.

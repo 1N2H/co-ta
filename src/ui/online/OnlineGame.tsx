@@ -91,7 +91,7 @@ function Players({ c, lang, s }: { c: OnlineCtrl; lang: Lang; s: OnlineStrings }
           {p ? p.name : '…'}
           {c.mySide === side ? ` (${s.you})` : ''}
         </span>
-        <span className="prating">{p ? p.rating : ''}</span>
+        <span className="prating">{p ? (p.guest ? s.guestTag : p.rating) : ''}</span>
         {delta !== undefined && <span className={`pdelta ${delta >= 0 ? 'up' : 'down'}`}>{delta >= 0 ? `+${delta}` : delta}</span>}
         <span className={`clock ${left[side] < 10_000 && active ? 'low' : ''}`}>
           {pub && pub.clock.config.kind !== 'match' && !active

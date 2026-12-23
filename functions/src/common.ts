@@ -53,7 +53,37 @@ export async function profile(tx: Transaction, uid: string): Promise<UserProfile
   return snap.data() as UserProfile;
 }
 
-export const info = (uid: string, p: UserProfile): PlayerInfo => ({ uid, name: p.username, rating: Math.round(p.rating) });
+/** Someone with an account: guests may play, but not befriend, write, comment or play rated games. */
+export async function member(tx: Transaction, uid: string): Promise<UserProfile> {
+  const p = await profile(tx, uid);
+  if (p.guest) throw new GameError('members-only');
+  return p;
+}
+
+export const info = (uid: string, p: UserProfile): PlayerInfo => ({ uid, name: p.username, rating: Math.round(p.rating), ...(p.guest ? { guest: true as const } : {}) });
+
+/** Playing without an account (Firebase anonymous sign-in, nothing linked to it yet). */
+export function isAnonymous(req: CallableRequest): boolean {
+  const t = req.auth?.token;
+  return t?.firebase?.sign_in_provider === 'anonymous' && !t.email && Object.keys(t.firebase.identities ?? {}).length === 0;
+}
+
+/** At most `max` of something per hour from one address (counted per server instance). */
+export function perHour(max: number): (ip: string | undefined, n: number) => boolean {
+  let hour = 0;
+  const from = new Map<string, number>();
+  return (ip = '', n) => {
+    const now = Math.floor(Date.now() / 3600_000);
+    if (now !== hour) {
+      hour = now;
+      from.clear();
+    }
+    const used = (from.get(ip) ?? 0) + n;
+    if (used > max) return false;
+    from.set(ip, used);
+    return true;
+  };
+}
 
 export async function loadGame(tx: Transaction, gameId: string): Promise<Docs> {
   const [pub, priv] = await Promise.all([tx.get(games.doc(gameId)), tx.get(privRef(gameId))]);

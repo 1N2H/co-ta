@@ -8,7 +8,7 @@ import type { GameState } from '../../src/engine';
 import { rangersOf } from '../../src/engine';
 import { BATCH, checkReport, pack, unpack, type Report } from '../../src/online/logged';
 import { newIds } from '../../src/online/played';
-import { db, games } from './common';
+import { db, games, perHour } from './common';
 
 const total = db.collection('stats').doc('played');
 const seen = db.collection('playedGames');
@@ -26,9 +26,7 @@ export async function someLocalGames(n: number): Promise<GameState[]> {
 }
 
 /** Nobody finishes hundreds of games an hour: at most this many from one address (per server instance). */
-const PER_HOUR = 200;
-let hour = 0;
-const from = new Map<string, number>();
+const allowed = perHour(200);
 
 export const countGames = onRequest({ cors: true, maxInstances: 2 }, async (req, res) => {
   // Versions of the app from before the computer learned from these games send `ids` only.
@@ -36,14 +34,7 @@ export const countGames = onRequest({ cors: true, maxInstances: 2 }, async (req,
   const reports = Array.isArray(body?.games) && body.games.length <= BATCH ? (body.games as (Report | null)[]) : null;
   const ids = newIds(reports ? reports.map((g) => g?.id) : body?.ids);
   if (!ids) return void res.status(400).json({ error: 'bad-request' });
-  const now = Math.floor(Date.now() / 3600_000);
-  if (now !== hour) {
-    hour = now;
-    from.clear();
-  }
-  const used = (from.get(req.ip ?? '') ?? 0) + ids.length;
-  if (used > PER_HOUR) return void res.status(429).json({ error: 'too-many' });
-  from.set(req.ip ?? '', used);
+  if (!allowed(req.ip, ids.length)) return void res.status(429).json({ error: 'too-many' });
 
   const checked = new Map<string, string>();
   for (const g of reports ?? []) {
