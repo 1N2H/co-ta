@@ -1015,3 +1015,31 @@ describe('author feedback, round 7', () => {
     expect(applyMove(s, m).state.pieces[v].diedAt).toBe(s.ply);
   });
 });
+
+describe('author answers, round 9: only the Horse and the Spy turn', () => {
+  it('every other piece keeps its direction, apart from the forced diagonal step across the river', () => {
+    let x = 7;
+    const rnd = (n: number) => (x = (x * 16807) % 2147483647) % n;
+    const xy = (t: number) => [t % 9, Math.floor(t / 9)];
+    let moves = 0;
+    let across = 0;
+    for (let g = 0; g < 25; g++) {
+      let s = initialState({ rangers: { red: [0, 4], green: [2, 4, 6] } });
+      for (let i = 0; i < 80 && !s.result; i++) {
+        const ms = legalMoves(s);
+        for (const m of ms) {
+          if (m.kind !== 'step' || m.from === null || ['H', 'S', 'B'].includes(s.pieces[m.piece].type)) continue;
+          moves++;
+          const at = [m.from, ...m.path].map(xy);
+          const steps = m.path.map((_, k) => ({ d: `${at[k + 1][0] - at[k][0]},${at[k + 1][1] - at[k][1]}`, river: Math.min(at[k][1], at[k + 1][1]) === 4 && Math.max(at[k][1], at[k + 1][1]) === 5 }));
+          if (steps.some((q) => q.river)) across++;
+          const own = new Set(steps.filter((q) => !q.river).map((q) => q.d));
+          expect(own.size, `${s.pieces[m.piece].type} ${tileName(m.from)} ${m.path.map(tileName)}`).toBeLessThanOrEqual(1);
+        }
+        s = applyMove(s, ms[rnd(ms.length)]).state;
+      }
+    }
+    expect(moves).toBeGreaterThan(10000);
+    expect(across).toBeGreaterThan(500);
+  });
+});

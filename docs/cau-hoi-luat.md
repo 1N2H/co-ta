@@ -84,6 +84,8 @@ Bản thử nghiệm hiện tại đã cài toàn bộ luật trong sách luật
 - **Xem lại ván:** nghĩa địa xếp theo thứ tự quân chết (cả khi đang chơi); biên bản ghi mỗi lượt một dòng, Đỏ và Xanh hai cột; ván cũ hiện bằng ký hiệu mới nhất. → **Đã sửa**, chờ tác giả xem đã đúng ý chưa.
 - **Phần Hướng dẫn cần làm lại:** chờ tác giả chỉ trực tiếp.
 
+- **Đổi hướng, nguyên tắc chung (tác giả, 25/12/2026):** chỉ quân nào ghi rõ là phải đổi hướng (Ngựa, Gián điệp) mới được đổi. Quân không ghi thì không được. Bước chéo bắt buộc khi qua sông không tính là đổi hướng. Pháo được cổ vũ đi e4→e5→d6 còn 1 bước thì chỉ được đi thẳng tiếp. → **Đúng như app.**
+
 ## Còn chờ xác nhận
 
-1. **Pháo được cổ vũ** đi thẳng tới bờ sông rồi qua sông (ví dụ e4→e5→d6, còn 1 bước): app hiểu là chỉ được đi thẳng tiếp, giống Lính. Đúng không?
+Hiện không còn câu hỏi nào về luật. Chờ tác giả xem màn Xem lại ván.
