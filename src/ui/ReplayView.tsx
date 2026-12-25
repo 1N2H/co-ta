@@ -1,13 +1,13 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { analyze, other, replayStates, type GameResult, type GameState, type Side } from '../engine';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { analyze, replayStates, type GameResult, type GameState, type Side } from '../engine';
 import { Board } from './Board';
 import { BoardZoom } from './BoardZoom';
 import { strings, type Lang } from './i18n';
 import { profileStrings } from './online/profileStrings';
 import { PieceSvg, lookOf, type IconSets } from './PieceSvg';
-import { lossesOf } from './losses';
+import { graveOf, lossesOf } from './losses';
 import { ScoresheetActions } from './Scoresheet';
-import { resultText, type SheetMeta } from './scoresheet';
+import { resultText, sheetRows, type SheetMeta } from './scoresheet';
 
 interface Props {
   /** Last position of the game, with its full history. */
@@ -63,23 +63,34 @@ export function ReplayView({ final: last, result, meta, lang, iconSets, initialF
     return () => window.removeEventListener('keydown', onKey);
   }, [n]);
 
+  // Keep the current move in sight, scrolling the list only and never the page.
+  const list = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    const el = list.current;
+    const cur = el?.querySelector('.cur');
+    if (!el || !cur) return;
+    const a = el.getBoundingClientRect();
+    const b = cur.getBoundingClientRect();
+    if (b.top < a.top) el.scrollTop -= a.top - b.top;
+    else if (b.bottom > a.bottom) el.scrollTop += b.bottom - a.bottom;
+  }, [i]);
+
   const state = states[i];
   const analysis = useMemo(() => (state ? analyze(state) : null), [state]);
 
   if (!state || !analysis) return null;
 
-  const h = last.history;
+  // Written again by today's rules of notation: an old game may have been saved with older ones.
+  const h = states.length > 1 ? states[n].history : last.history;
   const lastPly = i > 0 ? h[i - 1].move : null;
   const lastMove = lastPly && lastPly.kind !== 'skip' ? { from: lastPly.from, to: lastPly.to, extra: lastPly.express?.to } : null;
 
   const grave = (side: Side) =>
-    state.pieces
-      .filter((x) => x.zone === 'dead' && (x.diedAs ?? x.side) === other(side))
-      .map((x) => (
-        <svg key={x.id} viewBox="-0.5 -0.5 1 1" className="grave-piece">
-          <PieceSvg look={{ ...lookOf(x, true, false), side: x.diedAs ?? x.side }} set={iconSets[x.diedAs ?? x.side]} />
-        </svg>
-      ));
+    graveOf(state, side).map((x) => (
+      <svg key={x.id} viewBox="-0.5 -0.5 1 1" className="grave-piece">
+        <PieceSvg look={{ ...lookOf(x, true, false), side: x.diedAs ?? x.side }} set={iconSets[x.diedAs ?? x.side]} />
+      </svg>
+    ));
 
   const player = (side: Side) => (
     <div className={`player ${side}`}>
@@ -143,13 +154,20 @@ export function ReplayView({ final: last, result, meta, lang, iconSets, initialF
             <input type="range" min={0} max={n} value={i} onChange={(e) => setI(Number(e.target.value))} className="scrub" />
             <div className="muted small">{p.plyOf(i, n)}</div>
             <h3>{t.moves}</h3>
-            <ol className="movelist replay-list">
-              {h.map((e, k) => (
-                <li key={k} className={k === i - 1 ? 'cur' : ''}>
-                  <button className={`mv ${e.side}`} onClick={() => setI(k + 1)}>
-                    {e.side === 'red' ? `${Math.floor(e.ply / 2) + 1}. ` : `${Math.floor(e.ply / 2) + 1}… `}
-                    {e.san}
-                  </button>
+            <ol className="movelist replay-list" ref={list}>
+              {sheetRows(h).map((r) => (
+                <li key={r.n}>
+                  <span className="n">{r.n}.</span>
+                  {(['red', 'green'] as const).map((side, k) => {
+                    const at = 2 * (r.n - 1) + k + 1;
+                    return r[side] === undefined ? (
+                      <span key={side} />
+                    ) : (
+                      <button key={side} className={`mv ${side} ${at === i ? 'cur' : ''}`} onClick={() => setI(at)}>
+                        {r[side]}
+                      </button>
+                    );
+                  })}
                 </li>
               ))}
             </ol>

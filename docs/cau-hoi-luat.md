@@ -78,6 +78,12 @@ Bản thử nghiệm hiện tại đã cài toàn bộ luật trong sách luật
 
 - **Nhìn thấy Biệt kích Đỏ dù nó mới đi thường (i4→i5):** lỗi của app. Máy lật Biệt kích ngay cả khi Lính thường cũng đi được nước đó. → **Đã sửa:** nước nào Lính thường đi được thì không bao giờ lật Biệt kích; máy chỉ lật khi nước đi cần đến.
 
+## Đợt 9 (23/12/2026)
+
+- **Biệt kích i7 xung phong ×3 sang g4** (i7→i6→h5→g4): lỗi của app. Lính không được đổi hướng khi đã đi. → **Đã sửa:** quân đã đi thẳng tới bờ sông thì sau bước chéo qua sông phải đi thẳng tiếp (tới h4). Chỉ khi nước đi **bắt đầu** bằng bước qua sông thì bước còn lại mới được rẽ (Tb5×d6 vẫn đúng). Áp dụng cho cả Pháo đang được cổ vũ.
+- **Xem lại ván:** nghĩa địa xếp theo thứ tự quân chết (cả khi đang chơi); biên bản ghi mỗi lượt một dòng, Đỏ và Xanh hai cột; ván cũ hiện bằng ký hiệu mới nhất. → **Đã sửa**, chờ tác giả xem đã đúng ý chưa.
+- **Phần Hướng dẫn cần làm lại:** chờ tác giả chỉ trực tiếp.
+
 ## Còn chờ xác nhận
 
-Hiện không còn câu hỏi nào về luật.
+1. **Pháo được cổ vũ** đi thẳng tới bờ sông rồi qua sông (ví dụ e4→e5→d6, còn 1 bước): app hiểu là chỉ được đi thẳng tiếp, giống Lính. Đúng không?

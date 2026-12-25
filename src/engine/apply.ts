@@ -33,6 +33,7 @@ function kill(s: GameState, id: number, ev: ApplyEvents) {
   p.pos = null;
   p.zone = 'dead';
   p.diedAs = p.side;
+  p.diedAt = s.ply;
   ev.killed.push(p.id);
 }
 

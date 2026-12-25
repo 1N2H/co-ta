@@ -268,9 +268,10 @@ interface LineOpts {
   /** Restrict every tile on the path to this side's castle. */
   castle?: Side;
   /**
-   * Soldiers: after the crossing maneuver, the remaining steps "move like normal"
-   * from the landing tile, so they may take any direction the piece has there
-   * (e.g. sideways on enemy soil), then go straight.
+   * Soldiers and Guns: a move that starts with the crossing maneuver has no direction yet, so
+   * the remaining steps "move like normal" from the landing tile and may take any direction the
+   * piece has there (e.g. sideways on enemy soil), then go straight. A piece that was already
+   * moving when it reached the river keeps its direction (author: Rg4 from i7 is a bug).
    */
   afterCrossing?: (landing: number, dr: number) => [number, number][];
 }
@@ -319,7 +320,7 @@ function walkLine(s: GameState, a: Analysis, p: Piece, dc: number, dr: number, o
       }
       if (nsteps >= o.min) out.push({ to: t, path: [...path, t], kill: false });
       if (finalOnly) continue;
-      const next: [number, number][] = maneuver && o.afterCrossing ? o.afterCrossing(t, dr) : [[dc, dr]];
+      const next: [number, number][] = maneuver && o.afterCrossing && steps === 0 ? o.afterCrossing(t, dr) : [[dc, dr]];
       for (const [nc, nr] of next) rec(t, nsteps, budget - cost, [...path, t], nc, nr);
     }
   };

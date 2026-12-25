@@ -985,3 +985,33 @@ describe('sacrifice: Advisor coming back with other pieces', () => {
     expect(checkPlacements(st, ok)).toBeNull();
   });
 });
+
+
+describe('author feedback, round 7', () => {
+  it('a soldier already on the move keeps its direction across the river (Rg4 from i7 is not possible)', () => {
+    const s = empty('green');
+    const r = place(s, 'T', 'green', 'i7', { ranger: true, revealed: true });
+    place(s, 'T', 'red', 'g4');
+    const to = dests(s, r);
+    expect(to).not.toContain('g4');
+    expect(to).toContain('h4'); // i6, over to h5, and straight on
+    expect(to).toContain('f4'); // or diagonally all the way
+    // Straight up to the river and across: no stepping aside, for a Troop or a Gun with a Band.
+    const s2 = empty();
+    const t = place(s2, 'T', 'red', 'e4', { ranger: true, revealed: true });
+    expect(dests(s2, t)).not.toContain('e6'); // e5, d6 and back to the side
+    expect(dests(s2, t)).toContain('d7');
+    const s3 = empty();
+    const g = place(s3, 'G', 'red', 'e4');
+    place(s3, 'B', 'red', 'd3');
+    expect(dests(s3, g).filter((x) => /[67]$/.test(x))).toEqual(['d6', 'd7', 'f6', 'f7']);
+  });
+
+  it('remembers when a piece died, and forgets it when the piece comes back', () => {
+    const s = empty();
+    place(s, 'C', 'red', 'a1');
+    const v = place(s, 'H', 'green', 'a4');
+    const m = movesForPiece(s, s.board[parseTile('a1')]!).find((x) => x.kills.length > 0)!;
+    expect(applyMove(s, m).state.pieces[v].diedAt).toBe(s.ply);
+  });
+});

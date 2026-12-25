@@ -35,8 +35,8 @@ export const FAQ: Faq[] = [
     keys: ['song', 'river', 'qua song', 'cross'],
     q: { vi: 'Luật Sông là gì?', en: 'What is the River Law?' },
     a: {
-      vi: 'Xe, Ngựa, Pháo và Lính qua sông tốn 2 bước. Nếu chỉ còn 1 bước ở bờ sông, quân vẫn qua được nếu ô bên kia trống (nhưng không ăn quân được). Lính và Pháo phải đi chéo khi qua sông.',
-      en: 'Chariots, Horses, Guns and Troops pay 2 steps to cross. With 1 step left at the bank they can still cross onto a vacant tile (without capturing). Troops and Guns must cross diagonally.',
+      vi: 'Xe, Ngựa, Pháo và Lính qua sông tốn 2 bước. Nếu chỉ còn 1 bước ở bờ sông, quân vẫn qua được nếu ô bên kia trống (nhưng không ăn quân được). Lính và Pháo phải đi chéo khi qua sông. Nếu nước đi bắt đầu ngay bằng bước chéo qua sông, các bước còn lại được đi thẳng hoặc rẽ ngang; còn nếu đã đi thẳng tới bờ sông trong cùng nước đó thì qua sông phải đi thẳng tiếp, không được đổi hướng.',
+      en: 'Chariots, Horses, Guns and Troops pay 2 steps to cross. With 1 step left at the bank they can still cross onto a vacant tile (without capturing). Troops and Guns must cross diagonally. If the move starts with that diagonal step, the remaining steps may go straight on or to the side; a piece that already moved up to the bank in the same move must go straight on after crossing.',
     },
   },
   {

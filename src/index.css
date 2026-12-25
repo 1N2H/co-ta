@@ -272,12 +272,15 @@ label.inline { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 8
 .replay-ctrl { display: flex; gap: 6px; }
 .replay-ctrl button { flex: 1; font-size: 1.1rem; padding: 8px 0; }
 .scrub { width: 100%; margin: 10px 0 4px; }
-.replay-list { display: flex; flex-wrap: wrap; gap: 2px; max-height: 50vh; }
-.replay-list li { display: block; padding: 0; background: none !important; }
-.replay-list .mv { font: inherit; font-size: 0.85rem; padding: 2px 6px; border-radius: 6px; border: none; background: transparent; }
+.replay-list { max-height: 50vh; }
+.replay-list li { align-items: center; }
+.replay-list .mv { font: inherit; font-size: 0.85rem; padding: 2px 6px; border-radius: 6px; border: none; background: transparent; text-align: left; justify-self: start; min-width: 0; overflow-wrap: anywhere; }
 .replay-list .mv.red { color: var(--red); }
 .replay-list .mv.green { color: var(--green); }
-.replay-list li.cur .mv { background: var(--accent); color: var(--ink); }
+.replay-list .mv.cur { background: var(--accent); color: var(--ink); }
+/* The graveyard goes under the name (on phones .game-body .grave would put it in a column of its own and squeeze the name out). */
+.replay .player { grid-template-columns: minmax(0, 1fr); align-content: start; }
+.replay .player .inline-grave { grid-area: auto / 1 / auto / -1; }
 .inline-grave { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 1px; }
 .inline-grave .grave-piece { width: 20px; height: 20px; }
 @media (max-width: 600px) {

@@ -30,7 +30,7 @@ import { useLocalController, type GameConfig } from './useLocalController';
 import { BoardZoom } from './BoardZoom';
 import { ScoresheetActions } from './Scoresheet';
 import type { CurrentGame } from './archive';
-import { lossesOf, walksIntoSurround } from './losses';
+import { graveOf, lossesOf, walksIntoSurround } from './losses';
 import { play, setSound, soundOn } from './sound';
 
 export type { GameConfig } from './useLocalController';
@@ -317,7 +317,7 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
   );
   const dais = (side: Side) => {
     const waiting = game.pieces.filter((p) => p.side === side && p.zone === 'dais');
-    const grave = game.pieces.filter((p) => p.zone === 'dead' && (p.diedAs ?? p.side) === other(side));
+    const grave = graveOf(game, side);
     return (
       <div className={`dais dais-${side}`}>
         <div className="dais-title dais-head">

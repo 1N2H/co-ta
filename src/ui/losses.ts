@@ -1,4 +1,4 @@
-import { applyMove, other, surroundLevel, tileAfter, tileName, type GameState, type Move, type Side } from '../engine';
+import { applyMove, other, surroundLevel, tileAfter, tileName, type GameState, type Move, type Piece, type Side } from '../engine';
 import { lookOf, type PieceLook } from './PieceSvg';
 
 /** A piece lost on the last move, other than the obvious one on the attacked tile. */
@@ -11,6 +11,13 @@ export interface Loss {
   captured: boolean;
   /** By a surround (captured or destroyed), not by the attack. */
   surround: boolean;
+}
+
+/** The graveyard on `side`'s dais: the enemy pieces that died, first to last. */
+export function graveOf(s: GameState, side: Side): Piece[] {
+  return s.pieces
+    .filter((p) => p.zone === 'dead' && (p.diedAs ?? p.side) === other(side))
+    .sort((a, b) => (a.diedAt ?? 0) - (b.diedAt ?? 0));
 }
 
 /** What the move from `prev` to `game` cost: pieces that left the board or changed side. */

@@ -30,6 +30,8 @@ export interface Piece {
   stunBy?: Side;
   /** Side whose army the piece belonged to when it died. */
   diedAs?: Side;
+  /** Ply on which it died (the graveyard is kept in this order). */
+  diedAt?: number;
 }
 
 export type MoveKind = 'step' | 'fire' | 'deploy' | 'swap' | 'pigeon' | 'skip' | 'sacrifice';

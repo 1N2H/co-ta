@@ -85,6 +85,7 @@ export function startSacrifice(prev: GameState, ids: number[]): GameState {
     p.pos = null;
     p.zone = 'dead';
     p.diedAs = p.side;
+    p.diedAt = s.ply;
   }
   const lives = ids.reduce((a, id) => a + livesOf(s.pieces[id].type), 0);
   s.pending = { side: s.turn, sacrificed: ids.slice(), lives, target: lives - 1, stage: 'opponent', mode: null, pieces: [], tiles: [], placed: [], goal: 0 };
@@ -221,6 +222,7 @@ function revive(s: GameState, piece: number, tile: number, side: Side) {
   p.veteran = false;
   if (p.ranger) p.revealed = true;
   delete p.diedAs;
+  delete p.diedAt;
   s.board[tile] = p.id;
 }
 
