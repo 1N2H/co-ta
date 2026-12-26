@@ -82,10 +82,18 @@ Bản thử nghiệm hiện tại đã cài toàn bộ luật trong sách luật
 
 - **Biệt kích i7 xung phong ×3 sang g4** (i7→i6→h5→g4): lỗi của app. Lính không được đổi hướng khi đã đi. → **Đã sửa:** quân đã đi thẳng tới bờ sông thì sau bước chéo qua sông phải đi thẳng tiếp (tới h4). Chỉ khi nước đi **bắt đầu** bằng bước qua sông thì bước còn lại mới được rẽ (Tb5×d6 vẫn đúng). Áp dụng cho cả Pháo đang được cổ vũ.
 - **Xem lại ván:** nghĩa địa xếp theo thứ tự quân chết (cả khi đang chơi); biên bản ghi mỗi lượt một dòng, Đỏ và Xanh hai cột; ván cũ hiện bằng ký hiệu mới nhất. → **Đã sửa**, chờ tác giả xem đã đúng ý chưa.
-- **Phần Hướng dẫn cần làm lại:** chờ tác giả chỉ trực tiếp.
+- **Phần Hướng dẫn cần làm lại.** → **Đã làm lại**, xem đợt 10.
 
 - **Đổi hướng, nguyên tắc chung (tác giả, 25/12/2026):** chỉ quân nào ghi rõ là phải đổi hướng (Ngựa, Gián điệp) mới được đổi. Quân không ghi thì không được. Bước chéo bắt buộc khi qua sông không tính là đổi hướng. Pháo được cổ vũ đi e4→e5→d6 còn 1 bước thì chỉ được đi thẳng tiếp. → **Đúng như app.**
 
+## Đợt 10 (26/12/2026): làm lại Hướng dẫn
+
+- **Hướng dẫn mới** đi theo đúng thứ tự sách luật (bỏ phần đồ trong hộp, ký hiệu ghi nước và điểm giải đấu). 21 ý chính là hình tròn to, mỗi ý chính có vài ý phụ là hình tròn nhỏ; mỗi bước một câu ngắn kèm hình động. Các trường hợp hiếm nằm ở Luật chơi tóm tắt.
+- **Bỏ** nút Đọc to và nút Xem lại. Hình động lặp như một đoạn video: hết thì cắt thẳng về đầu, quân không trượt lùi.
+- **Ô đi được và ô ăn được** hiện giống nhau: đỏ nhạt cho quân Đỏ, xanh nhạt cho quân Xanh, không còn vòng đỏ. Vẫn giữ màu cam (cần hô HURRAH) và màu vàng (phải lộ Biệt kích).
+- **Ngôn ngữ mặc định** là tiếng Anh; đổi sang tiếng Việt được ngay trên màn Hướng dẫn. Người đã chơi trước đây vẫn thấy ngôn ngữ cũ.
+- **HURRAH:** ngưỡng đổi từ −3 xuống **−10 dBFS**.
+
 ## Còn chờ xác nhận
 
-Hiện không còn câu hỏi nào về luật. Chờ tác giả xem màn Xem lại ván.
+Hiện không còn câu hỏi nào về luật. Chờ tác giả xem màn Xem lại ván và Hướng dẫn mới.

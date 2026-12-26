@@ -4,7 +4,8 @@ import type { Analysis } from '../engine/rules';
 import type { GameState, Side } from '../engine';
 import { PieceSvg, lookOf, type IconSets, type PieceLook } from './PieceSvg';
 
-export type TargetKind = 'move' | 'kill' | 'charge' | 'reveal' | 'deploy' | 'chosen';
+/** 'move' covers kills too: the author wants every tile a piece can go to shown the same way. */
+export type TargetKind = 'move' | 'charge' | 'reveal' | 'deploy' | 'chosen';
 
 interface Props {
   state: GameState;
@@ -13,6 +14,10 @@ interface Props {
   flipped: boolean;
   selectedTile: number | null;
   targets: Map<number, TargetKind>;
+  /** Side of the piece whose targets are shown (its colour, lighter); the side to move by default. */
+  targetSide?: Side;
+  /** Tutorial: step numbers on empty tiles, in the colour of `targetSide`. */
+  labels?: Map<number, string>;
   lastMove: { from: number | null; to: number; extra?: number } | null;
   secretSide: Side | null;
   setupPick?: Set<number>;
@@ -32,6 +37,12 @@ interface Props {
   spotlight?: number[];
   onTileClick: (tile: number) => void;
 }
+
+/** Possible moves: a lighter red or green, by the piece's own side. The outline keeps them visible on any piece. */
+const TARGET_COLOR: Record<Side, { fill: string; line: string }> = {
+  red: { fill: '#ff8f86', line: '#a3151b' },
+  green: { fill: '#7fe39a', line: '#11602a' },
+};
 
 const M = 0.62; // margin for coordinates
 const W = COLS + 2 * M;
@@ -139,7 +150,7 @@ const Tiles = memo(function Tiles({ flipped }: { flipped: boolean }) {
   return <>{tiles}</>;
 });
 
-export function Board({ state, analysis, sets, flipped, selectedTile, targets, lastMove, secretSide, setupPick, marked, ghosts, fallen, traps, ready, danger, spotlight, onTileClick }: Props) {
+export function Board({ state, analysis, sets, flipped, selectedTile, targets, targetSide = state.turn, labels, lastMove, secretSide, setupPick, marked, ghosts, fallen, traps, ready, danger, spotlight, onTileClick }: Props) {
   const xy = (t: number) => tileXY(t, flipped);
   const highlight = [];
   if (lastMove) {
@@ -172,19 +183,18 @@ export function Board({ state, analysis, sets, flipped, selectedTile, targets, l
     const [x, y] = xy(t);
     if (kind === 'chosen')
       return <rect key={`m${t}`} x={x - 0.4} y={y - 0.4} width={0.8} height={0.8} rx={0.12} fill="none" stroke="#ff9f0a" strokeWidth={0.08} className="mark" />;
-    if (kind === 'kill')
-      return <circle key={`m${t}`} cx={x} cy={y} r={0.44} fill="none" stroke="#ff3b30" strokeWidth={0.07} className="mark" />;
-    const fill = kind === 'charge' ? '#ff9f0a' : kind === 'reveal' ? '#f2e85a' : kind === 'deploy' ? '#5ad1ff' : '#34c759';
+    const own = TARGET_COLOR[targetSide];
+    const fill = kind === 'charge' ? '#ff9f0a' : kind === 'reveal' ? '#f2e85a' : kind === 'deploy' ? '#5ad1ff' : own.fill;
     return (
       <circle
         key={`m${t}`}
         cx={x}
         cy={y}
-        r={0.15}
+        // Over a tile the dot covers it; over an enemy it leaves the piece recognisable.
+        r={state.board[t] === null ? 0.21 : 0.15}
         fill={fill}
-        stroke="#00000066"
-        strokeWidth={0.02}
-        opacity={kind === 'charge' ? 0.7 : 0.95}
+        stroke={kind === 'move' ? own.line : '#00000066'}
+        strokeWidth={kind === 'move' ? 0.035 : 0.02}
         className="mark"
       />
     );
@@ -231,7 +241,7 @@ export function Board({ state, analysis, sets, flipped, selectedTile, targets, l
             <rect x={0} y={0} width={W} height={H} fill="#fff" />
             {spotlight.map((t) => {
               const [x, y] = xy(t);
-              return <rect key={t} x={x - 0.5} y={y - 0.5} width={1} height={1} rx={0.18} fill="#000" />;
+              return <rect key={t} x={x - 0.505} y={y - 0.505} width={1.01} height={1.01} fill="#000" />;
             })}
           </mask>
           <rect x={0} y={0} width={W} height={H} fill="#000" opacity={0.6} mask="url(#spot-mask)" />
@@ -250,6 +260,18 @@ export function Board({ state, analysis, sets, flipped, selectedTile, targets, l
         return <rect key={`r${t}`} x={x - 0.45} y={y - 0.45} width={0.9} height={0.9} rx={0.14} fill="none" stroke="#ff9f0a" strokeWidth={0.07} className="mark ready" />;
       })}
       {marks}
+      {labels && [...labels].map(([t, text]) => {
+        const [x, y] = xy(t);
+        const own = TARGET_COLOR[targetSide];
+        return (
+          <g key={`n${t}`} transform={`translate(${x} ${y})`} className="mark">
+            <circle r={0.24} fill={own.fill} stroke={own.line} strokeWidth={0.035} />
+            <text y={0.115} textAnchor="middle" fontSize={0.33} fontWeight={800} fill="#2b2118">
+              {text}
+            </text>
+          </g>
+        );
+      })}
       {traps && [...traps].map((t) => {
         const [x, y] = xy(t);
         return (

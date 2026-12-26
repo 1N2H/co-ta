@@ -85,7 +85,6 @@ export function PuzzlePage({ lang, iconSets, onExit }: { lang: Lang; iconSets: I
   const moves = useMemo(() => (selected === null ? [] : movesForPiece(state, selected, analysis).filter((m) => !m.charge)), [selected, state, analysis]);
   const targets = useMemo(() => {
     const m = new Map<number, TargetKind>();
-    // All reachable tiles look the same here: red capture rings would give the answer away.
     for (const mv of moves) m.set(mv.to, 'move');
     return m;
   }, [moves]);

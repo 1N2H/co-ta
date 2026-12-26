@@ -1,16 +1,15 @@
 /**
  * "HURRAH!!" detection from the microphone.
  *
- * Requirement (req doc, Regular tier): the shout must reach 0 dBFS. A signal
- * that clips sits just under full scale, so the check uses a small margin.
- * Higher tiers will lower the threshold (-10, -20, -30 dBFS) once accounts exist.
+ * The shout must peak at the threshold below. The first requirement was 0 dBFS (with
+ * -10, -20 and -30 for higher tiers); the author now wants -10 dBFS for everyone.
  *
  * Without a microphone (none present, or access refused) the shout counts as
  * -99 dBFS, so it fails and the charge is spent (author's ruling). The player is
  * warned before starting and may still cancel then.
  */
-// Was -1 dBFS; the author's phone (Xiaomi Note 14 Pro) peaks at -2.5 dBFS on a full shout, so -3.
-export const HURRAH_THRESHOLD_DBFS = -3;
+// Was -1, then -3 (the author's phone peaks at -2.5 dBFS on a full shout); -10 since 26/12/2026 (author).
+export const HURRAH_THRESHOLD_DBFS = -10;
 export const NO_MIC_DBFS = -99;
 /** Time allowed for one shout, and for three shouts (author: 7 seconds). */
 export const SINGLE_MS = 3500;

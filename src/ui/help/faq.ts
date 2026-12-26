@@ -26,8 +26,8 @@ export const FAQ: Faq[] = [
     keys: ['di', 'move', 'nuoc di', 'cach di', 'quan', 'piece', 'ngua', 'xe', 'phao', 'voi', 'dieu', 'horse', 'chariot', 'gun', 'kite', 'elephant'],
     q: { vi: 'Các quân đi thế nào?', en: 'How do the pieces move?' },
     a: {
-      vi: 'Mỗi quân có cách đi riêng. Cách nhanh nhất là xem phần Hướng dẫn chơi từng bước: mỗi quân đều có hoạt cảnh. Trong ván, bấm vào một quân để thấy các ô nó đi được (chấm xanh) và ô ăn được (vòng đỏ).',
-      en: 'Each piece moves differently. The step-by-step tutorial animates every piece. In a game, tap a piece to see where it can go (green dots) and what it can capture (red rings).',
+      vi: 'Mỗi quân có cách đi riêng. Cách nhanh nhất là xem phần Hướng dẫn chơi từng bước: mỗi quân đều có hoạt cảnh. Trong ván, bấm vào một quân để thấy các ô nó đi được và ăn được: chấm đỏ nhạt cho quân Đỏ, xanh nhạt cho quân Xanh.',
+      en: 'Each piece moves differently. The step-by-step tutorial animates every piece. In a game, tap a piece to see every tile it can move to or kill on: light red dots for Red, light green for Green.',
     },
   },
   {

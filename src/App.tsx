@@ -1,10 +1,11 @@
-import { Suspense, lazy, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { Game, type GameConfig } from './ui/Game';
 import { Rules } from './ui/Rules';
 import { reportsGames } from './ui/aiProfile';
 import { PlayedCounter } from './ui/PlayedCounter';
 import { InstallButton, OfflineNote, useAutoUpdate, usePwa } from './ui/Pwa';
 import { strings, type Lang } from './ui/i18n';
+import { storeLang, storedLang } from './ui/lang';
 import { IconMasks, PieceSvg, type IconSet, type IconSets } from './ui/PieceSvg';
 import { loadCurrent, type CurrentGame } from './ui/archive';
 import { localSheet } from './ui/useLocalController';
@@ -84,21 +85,20 @@ function Screens({ iconSets, setIconSets }: { iconSets: IconSets; setIconSets: (
   const [screen, setScreen] = useState<Screen>(() =>
     inviteId() ? { kind: 'online' } : puzzleLink() ? { kind: 'puzzle' } : firstRun() ? { kind: 'tutorial' } : { kind: 'menu' },
   );
-  const [lang, setLangState] = useState<Lang>(() => load('cota.lang', 'vi'));
+  const [lang, setLangState] = useState<Lang>(storedLang);
   const pwaState = usePwa();
   useAutoUpdate(screen.kind === 'menu');
   const [humanSide, setHumanSide] = useState<Side>('red');
   const [level, setLevel] = useState<BotLevel>(() => load<BotLevel>('cota.level', 'normal'));
   const [variant, setVariant] = useState<Variant>(() => load<Variant>('cota.variant', 'standard'));
   const t = strings(lang);
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
 
   const setLang = (l: Lang) => {
     setLangState(l);
-    try {
-      localStorage.setItem('cota.lang', JSON.stringify(l));
-    } catch {
-      /* storage unavailable */
-    }
+    storeLang(l);
   };
   const setIconSet = (side: Side, s: IconSet) => {
     const next = { ...iconSets, [side]: s };
@@ -160,7 +160,7 @@ function Screens({ iconSets, setIconSets }: { iconSets: IconSets; setIconSets: (
             }}
           />
         ) : screen.kind === 'tutorial' ? (
-          <Tutorial lang={lang} iconSets={iconSets} onExit={() => setScreen({ kind: 'menu' })} />
+          <Tutorial lang={lang} setLang={setLang} iconSets={iconSets} onExit={() => setScreen({ kind: 'menu' })} />
         ) : (
           <HelpPage
             lang={lang}

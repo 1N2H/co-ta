@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { isIos, pwa } from '../pwa';
+import { storedLang } from './lang';
 import type { Lang } from './i18n';
 
 export const usePwa = () => useSyncExternalStore(pwa.subscribe, pwa.get);
@@ -80,13 +81,7 @@ export function UpdateToast() {
   const st = usePwa();
   const [hidden, setHidden] = useState(false);
   if (!st.updateReady || hidden) return null;
-  let lang: Lang = 'vi';
-  try {
-    lang = JSON.parse(localStorage.getItem('cota.lang') || '"vi"') === 'en' ? 'en' : 'vi';
-  } catch {
-    /* keep vi */
-  }
-  const t = S[lang];
+  const t = S[storedLang()];
   return (
     <div className="update-toast" role="status">
       <span>{t.update}</span>

@@ -140,12 +140,11 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
   const targets = useMemo(() => {
     const map = new Map<number, TargetKind>();
     const rank = (m: Move): TargetKind => {
-      if (m.kind === 'deploy') return 'deploy';
       if (m.charge) return 'charge';
       if (m.reveal) return 'reveal';
-      return m.kills.length ? 'kill' : 'move';
+      return 'move';
     };
-    const order: TargetKind[] = ['kill', 'move', 'deploy', 'reveal', 'charge'];
+    const order: TargetKind[] = ['move', 'reveal', 'charge'];
     for (const m of selMoves) {
       if (charging && !m.charge) continue;
       const k = rank(m);
@@ -545,10 +544,8 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
             )}
             <div className="legend">
               <span>
-                <i className="dot move" /> {lang === 'vi' ? 'đi' : 'move'}
-              </span>
-              <span>
-                <i className="dot kill" /> {lang === 'vi' ? 'ăn' : 'kill'}
+                <i className="dot move red" />
+                <i className="dot move green" /> {lang === 'vi' ? 'ô đi được, ăn được' : 'move or kill'}
               </span>
               <span>
                 <i className="dot charge" /> HURRAH
