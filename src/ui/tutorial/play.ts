@@ -11,11 +11,12 @@ export function lessonState(pieces: Lesson['pieces']): GameState {
     const [code, where] = spec.split(' ');
     const side: Side = code[0] === 'r' ? 'red' : 'green';
     const type = code[1] as PieceType;
-    const ranger = code.endsWith('!');
+    const revealed = code.endsWith('!');
+    const ranger = revealed || code.endsWith('?');
     const zone = where === 'dais' || where === 'dead' ? where : 'board';
     const pos = zone === 'board' ? parseTile(where) : null;
     const id = s.pieces.length;
-    s.pieces.push({ id, type, side, zone, pos, ranger, revealed: ranger, veteran: false, stunUntil: 0, ...(zone === 'dead' ? { diedAs: side } : {}) });
+    s.pieces.push({ id, type, side, zone, pos, ranger, revealed, veteran: false, stunUntil: 0, ...(zone === 'dead' ? { diedAs: side } : {}) });
     if (pos !== null) s.board[pos] = id;
   }
   return s;
@@ -42,6 +43,7 @@ export function demoMove(s: GameState, d: DemoMove): { state: GameState; move: M
     .filter((m) => (d.express ? m.express?.to === parseTile(d.express) : !m.express))
     .filter((m) => (d.charge === undefined ? true : m.charge === d.charge))
     .filter((m) => !d.morph || m.canMorph)
+    .filter((m) => !d.reveal || m.reveal)
     .sort((a, b) => a.charge - b.charge)[0];
   if (!move) return null;
   const st: GameState = { ...s, turn: s.pieces[pieceId].side, result: null };

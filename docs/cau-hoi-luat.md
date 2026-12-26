@@ -94,6 +94,18 @@ Bản thử nghiệm hiện tại đã cài toàn bộ luật trong sách luật
 - **Ngôn ngữ mặc định** là tiếng Anh; đổi sang tiếng Việt được ngay trên màn Hướng dẫn. Người đã chơi trước đây vẫn thấy ngôn ngữ cũ.
 - **HURRAH:** ngưỡng đổi từ −3 xuống **−10 dBFS**. Phải là **tiếng hét thật**: có giọng người, to, kéo dài ít nhất 1/4 giây. Thì thầm, gõ hay thổi vào micro không được tính.
 
+## Đợt 11 (27/12/2026): Hướng dẫn theo đúng từng dòng sách luật
+
+- **Mỗi dòng của sách luật v2 là một trang**, đúng thứ tự, tiếng Anh giữ nguyên từng chữ (cả từ khoá màu xanh và chữ đậm); tiếng Việt dịch sát. Đoạn dài thì tách theo câu. Tổng cộng 128 trang của sách, cộng trang cuối "You are ready!". → **Đã làm.** Nguyên văn nằm ở `docs/rule-book.txt`, máy tự so từng chữ mỗi lần sửa.
+- **Đã đưa lại vào** phần ghi biên bản và điểm giải đấu. **Vẫn bỏ:** danh sách đồ trong hộp và dòng về giải thưởng chiếu năm.
+- **Bỏ** ba bài tập cũ vì sách không có.
+- **Sửa một chỗ sót** tác giả đã xác nhận: Quân nhạc thả ở hàng 1–4 (Đỏ), 7–10 (Xanh), không phải 1–7 và 4–10.
+
 ## Còn chờ xác nhận
 
-Hiện không còn câu hỏi nào về luật. Chờ tác giả xem màn Xem lại ván và Hướng dẫn mới.
+Hai chỗ chữ trong sách luật, app đang giữ nguyên văn:
+
+- "Moral effect" (Quân nhạc): có phải "Morale" không?
+- Ví dụ ghi Quân sư hoá thân "36…Ac2>H+": ô c2 nằm ngoài thành (thành là cột d–f), có phải d2 không?
+
+Chờ tác giả xem màn Xem lại ván và Hướng dẫn mới.

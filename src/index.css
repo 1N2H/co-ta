@@ -299,15 +299,19 @@ label.inline { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 8
 .lesson { background: var(--panel); color: var(--ink); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px; position: sticky; top: 8px; }
 .lesson h2 { margin: 0; font-size: 1.5rem; line-height: 1.15; }
 .narration { margin: 0; font-size: 1.05rem; line-height: 1.55; }
+.narration.under { color: var(--muted); }
+.range { white-space: nowrap; }
+.term { color: #0072a8; font-style: italic; }
 /* Big circles: topics. Small circles: the steps of the current topic. */
 .chapters { display: flex; flex-wrap: wrap; gap: 5px; }
 .chapters button { width: 38px; height: 38px; padding: 0; border-radius: 50%; background: #efe4c8; border: 2px solid #d9cdb0; display: grid; place-items: center; overflow: hidden; }
 .chapters button.done { background: #ecd9a8; border-color: #c9a35a; }
 .chapters button.on { background: #fffaf0; border-color: var(--red); box-shadow: 0 0 0 2px var(--red); }
 .chapter-line { display: flex; align-items: center; gap: 12px; min-height: 24px; color: var(--muted); }
-.parts { display: flex; gap: 2px; }
+.chapter-line b { flex: none; }
+.parts { display: flex; flex-wrap: wrap; }
 /* The circle is small, the area to tap is not. */
-.parts button { width: 24px; height: 24px; padding: 0; border: none; background: none !important; display: grid; place-items: center; }
+.parts button { width: 22px; height: 24px; padding: 0; border: none; background: none !important; display: grid; place-items: center; }
 .parts button::before { content: ''; width: 11px; height: 11px; border-radius: 50%; background: #d9cdb0; }
 .parts button.done::before { background: #c9a35a; }
 .parts button.on::before { background: var(--red); transform: scale(1.3); }
@@ -317,17 +321,15 @@ label.inline { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 8
 .lesson-text { display: flex; flex-direction: column; gap: 10px; min-height: 210px; }
 .lesson .fx-legend { font-size: 1rem; }
 .lesson .fxicon { height: 26px; width: auto; }
-.icon-row { display: flex; flex-wrap: wrap; gap: 4px 8px; }
-.icon-row span { display: flex; flex-direction: column; align-items: center; font-size: 0.75rem; min-width: 46px; }
+.icon-row { display: flex; flex-wrap: wrap; gap: 4px 5px; }
+.icon-row span { display: flex; flex-direction: column; align-items: center; font-size: 0.65rem; min-width: 38px; }
 .icon-group { display: flex; flex-direction: column; gap: 2px; }
 .trade { display: flex; align-items: center; gap: 12px; }
 .trade > span { font-size: 1.4rem; color: var(--muted); }
 .lesson-dais { display: flex; gap: 6px; }
-.lesson-nav { display: flex; gap: 8px; }
+/* Back and Next stay in reach however long the text is. */
+.lesson-nav { display: flex; gap: 8px; position: sticky; bottom: 0; background: var(--panel); margin: 0 -16px -16px; padding: 8px 16px 14px; border-radius: 0 0 16px 16px; box-shadow: 0 -14px 8px -8px var(--panel); }
 .lesson-nav button { flex: 1; padding: 12px; }
-.task { margin: 0; padding: 10px; border-radius: 10px; background: #fff3d6; font-weight: 600; }
-.task.ok { background: #d7f0dc; color: #1d6b33; }
-.task.no { background: #f6d6d3; color: #8f1f18; }
 .help h1 { margin: 6px 0 14px; }
 .chat-log { display: flex; flex-direction: column; gap: 6px; max-height: 420px; overflow: auto; padding: 4px; }
 .ask input { flex: 1; min-width: 0; }
@@ -342,8 +344,10 @@ label.inline { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 8
   .tutorial-body { grid-template-columns: minmax(0, 1fr); }
   .lesson { position: static; }
   .lesson-text { min-height: 0; }
-  /* Back and Next stay in reach however long the text is. */
-  .lesson-nav { position: sticky; bottom: 0; background: var(--panel); margin: 0 -16px -16px; padding: 8px 16px 14px; border-radius: 0 0 16px 16px; }
+}
+/* Upright tablets: leave room for the text under the board. */
+@media (min-width: 601px) and (max-width: 900px) and (orientation: portrait) {
+  .tutorial .board { width: min(100%, 52vh); }
 }
 /* Upright phones: board, topics (one row to swipe) and text fit on the screen together. */
 @media (max-width: 600px) and (orientation: portrait) {

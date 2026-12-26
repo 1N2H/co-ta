@@ -5,7 +5,7 @@ import { PIECE_NAMES, type Lang } from '../i18n';
 import { FxIcon, PieceSvg, type Glyph, type IconSets } from '../PieceSvg';
 import { lossesOf, walksIntoSurround } from '../losses';
 import { CHAPTERS, LESSONS, type Icon } from './lessons';
-import { demoMove, lessonFrames, lessonMoves, pieceAt, type Frame } from './play';
+import { lessonFrames, lessonMoves, pieceAt } from './play';
 import { ChapterIcon, PieceIcon } from './ChapterIcon';
 import { BoardZoom } from '../BoardZoom';
 
@@ -31,8 +31,8 @@ const store = {
 };
 
 const T = {
-  vi: { prev: '‹ Trước', next: 'Tiếp ›', finish: 'Bắt đầu chơi', skip: 'Bỏ qua hướng dẫn', wellDone: 'Chính xác! Giỏi lắm.', tryAgain: 'Chưa đúng, thử lại nhé.', topics: 'Các chủ đề', language: 'Ngôn ngữ' },
-  en: { prev: '‹ Back', next: 'Next ›', finish: 'Start playing', skip: 'Skip tutorial', wellDone: 'Correct! Well done.', tryAgain: 'Not quite, try again.', topics: 'Topics', language: 'Language' },
+  vi: { prev: '‹ Trước', next: 'Tiếp ›', finish: 'Bắt đầu chơi', skip: 'Bỏ qua hướng dẫn', page: 'Trang', topics: 'Các chủ đề', language: 'Ngôn ngữ' },
+  en: { prev: '‹ Back', next: 'Next ›', finish: 'Start playing', skip: 'Skip tutorial', page: 'Page', topics: 'Topics', language: 'Language' },
 };
 
 const FX_NAMES: Record<Lang, Record<Glyph, string>> = {
@@ -59,12 +59,8 @@ interface Show {
   id: string;
   loop: number;
   at: number;
-  /** Tasks: the picked piece, the solved position, and whether the last try was wrong. */
-  selected: number | null;
-  answer: Frame | null;
-  wrong: boolean;
 }
-const opening = (id: string): Show => ({ id, loop: 0, at: 0, selected: null, answer: null, wrong: false });
+const opening = (id: string): Show => ({ id, loop: 0, at: 0 });
 
 export function Tutorial({ lang, setLang, iconSets, at: asked, onExit }: Props) {
   const t = T[lang];
@@ -75,7 +71,7 @@ export function Tutorial({ lang, setLang, iconSets, at: asked, onExit }: Props) 
   // Another lesson starts from its first picture, already in this very render.
   const show = stored.id === lesson.id ? stored : opening(lesson.id);
   if (show !== stored) setShow(show);
-  const { loop, at, selected, answer, wrong } = show;
+  const { loop, at } = show;
   const frames = useMemo(() => lessonFrames(lesson), [lesson]);
 
   const topics = useRef<HTMLElement>(null);
@@ -96,14 +92,13 @@ export function Tutorial({ lang, setLang, iconSets, at: asked, onExit }: Props) 
     return () => clearTimeout(timer);
   }, [frames, loop, at]);
 
-  const { state, move } = answer ?? frames[at];
-  const before = answer ? frames[0].state : at > 0 ? frames[at - 1].state : null;
+  const { state, move } = frames[at];
+  const before = at > 0 ? frames[at - 1].state : null;
   const analysis = useMemo(() => analyze(state), [state]);
   const fallen = useMemo(() => (move ? lossesOf(before, state, null) : []), [before, state, move]);
 
-  // Where a piece can go: the lesson's piece before the film starts, or the one picked in a task.
-  const waiting = at === 0 && !answer;
-  const shown = lesson.task ? selected : lesson.showMoves && waiting ? pieceAt(state, lesson.showMoves) : null;
+  // Where the lesson's piece can go, before the film starts.
+  const shown = lesson.showMoves && at === 0 ? pieceAt(state, lesson.showMoves) : null;
   const moves = useMemo(() => (shown === null ? [] : lessonMoves(state, shown)), [state, shown]);
   const charging = !!lesson.demo?.some((d) => d.charge);
   const targets = useMemo(() => {
@@ -118,19 +113,6 @@ export function Tutorial({ lang, setLang, iconSets, at: asked, onExit }: Props) 
     const all = lesson.labels?.map((l) => l.split(':')).map(([tile, n]): [number, string] => [parseTile(tile), n]) ?? [];
     return new Map(all.filter(([tile]) => state.board[tile] === null));
   }, [lesson, state]);
-
-  const onTile = (tile: number) => {
-    const { task } = lesson;
-    if (!task || answer) return;
-    if (selected !== null && targets.has(tile)) {
-      const right = selected === pieceAt(state, task.from) && tile === parseTile(task.to);
-      setShow({ ...show, selected: null, wrong: !right, answer: right ? demoMove(state, task) : null });
-      return;
-    }
-    const id = state.board[tile];
-    const own = id !== null && state.pieces[id].side === 'red';
-    setShow({ ...show, selected: own ? id : null, wrong: !own && selected === null });
-  };
 
   const leave = () => {
     store.set(SEEN_KEY, '1');
@@ -177,7 +159,7 @@ export function Tutorial({ lang, setLang, iconSets, at: asked, onExit }: Props) 
             fallen={fallen}
             traps={traps}
             spotlight={lesson.spotlight?.map(parseTile)}
-            onTileClick={onTile}
+            onTileClick={() => {}}
           />
           <BoardZoom lang={lang} />
         </main>
@@ -193,13 +175,18 @@ export function Tutorial({ lang, setLang, iconSets, at: asked, onExit }: Props) 
             <b>{chapter.title[lang]}</b>
             <span className="parts">
               {chapter.lessons.map((l, k) => (
-                <button key={l.id} className={place(k, lesson.part)} onClick={() => setI(firstOf(lesson.chapter) + k)} aria-label={l.title[lang]} aria-current={k === lesson.part ? 'step' : undefined} title={l.title[lang]} />
+                <button key={l.id} className={place(k, lesson.part)} onClick={() => setI(firstOf(lesson.chapter) + k)} aria-label={`${t.page} ${k + 1}`} aria-current={k === lesson.part ? 'step' : undefined} />
               ))}
             </span>
           </div>
           <div className="lesson-text">
-            <h2>{lesson.title[lang]}</h2>
-            <p className="narration">{lesson.text[lang]}</p>
+            {lesson.title && <h2>{lesson.title[lang]}</h2>}
+            {lesson.under && <p className="narration under">{lesson.under[lang]}</p>}
+            {lesson.text[lang].split('\n').map((line, k) => (
+              <p key={k} className="narration">
+                <Marked text={line} />
+              </p>
+            ))}
             {dais.length > 0 && (
               <div className="lesson-dais">
                 {dais.map((p) => (
@@ -231,17 +218,12 @@ export function Tutorial({ lang, setLang, iconSets, at: asked, onExit }: Props) 
                 ))}
               </div>
             )}
-            {lesson.task && (
-              <p className={`task ${answer ? 'ok' : wrong ? 'no' : ''}`} aria-live="polite">
-                {answer ? t.wellDone : `${wrong ? `${t.tryAgain} ` : ''}${lesson.task.hint[lang]}`}
-              </p>
-            )}
           </div>
           <div className="lesson-nav">
             <button onClick={() => go(i - 1)} disabled={i === 0}>
               {t.prev}
             </button>
-            <button className="primary" onClick={() => go(i + 1)} disabled={!!lesson.task && !answer}>
+            <button className="primary" onClick={() => go(i + 1)}>
               {i === LESSONS.length - 1 ? t.finish : t.next}
             </button>
           </div>
@@ -249,6 +231,15 @@ export function Tutorial({ lang, setLang, iconSets, at: asked, onExit }: Props) 
       </div>
     </div>
   );
+}
+
+/** Key words in blue, as in the manual, and bold. A range like {1-7} stays on one line. */
+function Marked({ text }: { text: string }) {
+  return text.split(/(\*\*[^*]+\*\*|\*[^*]+\*|\{[^}]+\})/).map((s, k) => {
+    if (s.startsWith('**')) return <b key={k}>{s.slice(2, -2)}</b>;
+    if (s.startsWith('*')) return <b key={k} className="term">{s.slice(1, -1)}</b>;
+    return s.startsWith('{') ? <span key={k} className="range">{s}</span> : s;
+  });
 }
 
 const turnTo = (s: GameState, m: Move): GameState => ({ ...s, turn: s.pieces[m.piece].side, result: null });
