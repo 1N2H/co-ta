@@ -1,0 +1,19 @@
+# Temporary, read-only: which billing account pays for the project (last characters only).
+name: Check billing link
+on:
+  push:
+    branches: [claude/check-billing-link]
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          printf '%s' "$KEY" > "$RUNNER_TEMP/sa.json"
+          gcloud auth activate-service-account --key-file="$RUNNER_TEMP/sa.json" --quiet 2>/dev/null
+          gcloud billing projects describe co-ta-65320 --format='value(billingEnabled,billingAccountName)' > out.txt 2> err.txt || true
+          echo "RESULT enabled=$(cut -f1 out.txt) account-ends=$(cut -f2 out.txt | tail -c 7)"
+          head -c 400 err.txt
+          rm -f "$RUNNER_TEMP/sa.json"
