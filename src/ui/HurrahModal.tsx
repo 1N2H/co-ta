@@ -82,7 +82,7 @@ export function HurrahModal({ t, charge, extra, onSuccess, onFail, onCancel }: P
       {stage === 'quiet' && (
         <>
           <p className="warn">{t.hurrahQuiet}</p>
-          <p className="muted small">{t.hurrahPeak(best, HURRAH_THRESHOLD_DBFS)}</p>
+          <p className="muted small">{best >= HURRAH_THRESHOLD_DBFS ? t.hurrahShort : t.hurrahPeak(best, HURRAH_THRESHOLD_DBFS)}</p>
           <button className="primary" onClick={onFail}>
             {t.ok}
           </button>

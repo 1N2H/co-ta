@@ -49,6 +49,8 @@ interface Props {
   lang: Lang;
   setLang: (l: Lang) => void;
   iconSets: IconSets;
+  /** Open on this lesson (from the help assistant) instead of where the player stopped. */
+  at?: string;
   onExit: () => void;
 }
 
@@ -64,9 +66,9 @@ interface Show {
 }
 const opening = (id: string): Show => ({ id, loop: 0, at: 0, selected: null, answer: null, wrong: false });
 
-export function Tutorial({ lang, setLang, iconSets, onExit }: Props) {
+export function Tutorial({ lang, setLang, iconSets, at: asked, onExit }: Props) {
   const t = T[lang];
-  const [i, setI] = useState(() => Math.max(0, LESSONS.findIndex((l) => l.id === store.get(PROGRESS_KEY))));
+  const [i, setI] = useState(() => Math.max(0, LESSONS.findIndex((l) => l.id === (asked ?? store.get(PROGRESS_KEY)))));
   const lesson = LESSONS[i];
   const chapter = CHAPTERS[lesson.chapter];
   const [stored, setShow] = useState(() => opening(lesson.id));
@@ -78,13 +80,13 @@ export function Tutorial({ lang, setLang, iconSets, onExit }: Props) {
 
   const topics = useRef<HTMLElement>(null);
   useEffect(() => {
-    store.set(PROGRESS_KEY, lesson.id);
+    if (lesson.id !== asked) store.set(PROGRESS_KEY, lesson.id);
     window.scrollTo(0, 0); // on a phone the player may have scrolled down to a long text
     // On a phone the topics are one row to swipe: keep the current one in the middle.
     const row = topics.current;
     const here = row?.children[lesson.chapter] as HTMLElement | undefined;
     if (row && here) row.scrollTo({ left: here.offsetLeft - row.offsetLeft - (row.clientWidth - here.clientWidth) / 2, behavior: 'smooth' });
-  }, [lesson]);
+  }, [lesson, asked]);
 
   useEffect(() => {
     if (frames.length < 2) return;

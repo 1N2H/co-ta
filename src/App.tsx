@@ -14,8 +14,9 @@ import type { BotLevel, Side, Variant } from './engine';
 type Screen =
   | { kind: 'menu' }
   | { kind: 'rules' }
-  | { kind: 'help' }
-  | { kind: 'tutorial' }
+  | { kind: 'help'; resume?: boolean }
+  /** `at`: a lesson the help assistant pointed to; leaving it goes back to the conversation. */
+  | { kind: 'tutorial'; at?: string }
   | { kind: 'puzzle' }
   | { kind: 'online' }
   | { kind: 'archive' }
@@ -160,12 +161,13 @@ function Screens({ iconSets, setIconSets }: { iconSets: IconSets; setIconSets: (
             }}
           />
         ) : screen.kind === 'tutorial' ? (
-          <Tutorial lang={lang} setLang={setLang} iconSets={iconSets} onExit={() => setScreen({ kind: 'menu' })} />
+          <Tutorial lang={lang} setLang={setLang} iconSets={iconSets} at={screen.at} onExit={() => setScreen(screen.at ? { kind: 'help', resume: true } : { kind: 'menu' })} />
         ) : (
           <HelpPage
             lang={lang}
             onBack={() => setScreen({ kind: 'menu' })}
-            onTutorial={() => setScreen({ kind: 'tutorial' })}
+            resume={screen.resume}
+            onTutorial={(at) => setScreen({ kind: 'tutorial', at })}
             onRules={() => setScreen({ kind: 'rules' })}
           />
         )}

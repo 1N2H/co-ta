@@ -92,7 +92,7 @@ Bản thử nghiệm hiện tại đã cài toàn bộ luật trong sách luật
 - **Bỏ** nút Đọc to và nút Xem lại. Hình động lặp như một đoạn video: hết thì cắt thẳng về đầu, quân không trượt lùi.
 - **Ô đi được và ô ăn được** hiện giống nhau: đỏ nhạt cho quân Đỏ, xanh nhạt cho quân Xanh, không còn vòng đỏ. Vẫn giữ màu cam (cần hô HURRAH) và màu vàng (phải lộ Biệt kích).
 - **Ngôn ngữ mặc định** là tiếng Anh; đổi sang tiếng Việt được ngay trên màn Hướng dẫn. Người đã chơi trước đây vẫn thấy ngôn ngữ cũ.
-- **HURRAH:** ngưỡng đổi từ −3 xuống **−10 dBFS**.
+- **HURRAH:** ngưỡng đổi từ −3 xuống **−10 dBFS**. Phải là **tiếng hét thật**: có giọng người, to, kéo dài ít nhất 1/4 giây. Thì thầm, gõ hay thổi vào micro không được tính.
 
 ## Còn chờ xác nhận
 

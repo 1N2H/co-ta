@@ -329,7 +329,8 @@ label.inline { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 8
 .task.ok { background: #d7f0dc; color: #1d6b33; }
 .task.no { background: #f6d6d3; color: #8f1f18; }
 .help h1 { margin: 6px 0 14px; }
-.chat-log { display: flex; flex-direction: column; gap: 6px; max-height: 320px; overflow: auto; padding: 4px; }
+.chat-log { display: flex; flex-direction: column; gap: 6px; max-height: 420px; overflow: auto; padding: 4px; }
+.ask input { flex: 1; min-width: 0; }
 .bubble { max-width: 85%; padding: 8px 12px; border-radius: 14px; line-height: 1.45; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .bubble.bot { background: #efe4c8; align-self: flex-start; border-bottom-left-radius: 4px; }
 .bubble.me { background: var(--accent); align-self: flex-end; border-bottom-right-radius: 4px; }

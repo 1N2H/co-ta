@@ -1,8 +1,8 @@
-import { useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import type { Lang } from '../i18n';
 import { MicTest } from './MicTest';
 import { AiCard } from './AiCard';
-import { FAQ, answer, type Faq } from './faq';
+import { SUGGESTED, answer, faqById, related, type Faq } from './faq';
 
 const T = {
   vi: {
@@ -14,11 +14,11 @@ const T = {
     rules: 'Luật chơi tóm tắt',
     open: 'Mở',
     assistant: 'Trợ lý hỏi đáp',
-    assistantHint: 'Hỏi về luật, cách chơi online, tài khoản…',
-    placeholder: 'Nhập câu hỏi…',
+    assistantHint: 'Hỏi bằng tiếng Việt (có dấu hay không đều được) hoặc tiếng Anh.',
+    placeholder: 'Ví dụ: Ngựa đi thế nào?',
     ask: 'Hỏi',
-    hello: 'Xin chào! Bạn cần hỏi gì về Cờ Ta?',
-    unknown: 'Mình chưa trả lời được câu này. Bạn có muốn gửi câu hỏi cho đội ngũ Cờ Ta không?',
+    hello: 'Xin chào! Bấm một câu hoặc tự gõ câu hỏi nhé.',
+    unknown: 'Mình chưa có câu trả lời. Bạn thử hỏi cách khác, hoặc gửi câu này cho đội ngũ Cờ Ta.',
     sendIt: 'Gửi câu hỏi này',
     contact: 'Gửi câu hỏi cho đội ngũ',
     contactHint: 'Câu hỏi chưa có lời giải đáp sẽ được ghi lại và trả lời sớm.',
@@ -27,7 +27,8 @@ const T = {
     send: 'Gửi',
     sent: 'Đã gửi! Cảm ơn bạn.',
     error: 'Chưa gửi được, thử lại sau.',
-    suggestions: 'Câu hỏi thường gặp',
+    next: 'Hỏi tiếp:',
+    show: 'Xem trên bàn cờ',
   },
   en: {
     title: 'Help',
@@ -38,11 +39,11 @@ const T = {
     rules: 'Rules summary',
     open: 'Open',
     assistant: 'Ask the assistant',
-    assistantHint: 'Rules, online play, your account…',
-    placeholder: 'Type a question…',
+    assistantHint: 'Ask in your own words, in English or Vietnamese.',
+    placeholder: 'e.g. How does the Horse move?',
     ask: 'Ask',
-    hello: 'Hi! What would you like to know about Cota?',
-    unknown: 'I can’t answer that yet. Would you like to send it to the Cota team?',
+    hello: 'Hi! Tap a question or type your own.',
+    unknown: 'I don’t have an answer to that. Try other words, or send it to the Cota team.',
     sendIt: 'Send this question',
     contact: 'Ask the team',
     contactHint: 'Unanswered questions are collected and answered soon.',
@@ -51,28 +52,65 @@ const T = {
     send: 'Send',
     sent: 'Sent! Thank you.',
     error: 'Could not send, try again later.',
-    suggestions: 'Common questions',
+    next: 'Ask next:',
+    show: 'See it on the board',
   },
 };
 
-type Msg = { from: 'bot' | 'me'; text: string; unknown?: boolean };
+/** A question, its answer (null: none found) and what to offer next. */
+interface Msg {
+  question: string;
+  faq: Faq | null;
+  next: Faq[];
+}
 
-export function HelpPage({ lang, onBack, onTutorial, onRules }: { lang: Lang; onBack: () => void; onTutorial: () => void; onRules: () => void }) {
+/** The conversation, kept while a lesson the assistant pointed to is open. */
+let kept: Msg[] = [];
+
+interface Props {
+  lang: Lang;
+  /** Back from such a lesson. */
+  resume?: boolean;
+  onBack: () => void;
+  onTutorial: (lesson?: string) => void;
+  onRules: () => void;
+}
+
+export function HelpPage({ lang, resume, onBack, onTutorial, onRules }: Props) {
   const t = T[lang];
-  const [msgs, setMsgs] = useState<Msg[]>([{ from: 'bot', text: t.hello }]);
+  const [msgs, setMsgs] = useState<Msg[]>(() => (resume ? kept : []));
   const [q, setQ] = useState('');
   const [text, setText] = useState('');
   const [email, setEmail] = useState('');
   const [state, setState] = useState<'idle' | 'busy' | 'sent' | 'error'>('idle');
   const form = useRef<HTMLDivElement>(null);
+  const chat = useRef<HTMLDivElement>(null);
   const log = useRef<HTMLDivElement>(null);
 
-  const ask = (question: string, f?: Faq) => {
-    const hit = f ?? answer(question);
-    setMsgs((m) => [...m, { from: 'me', text: question }, hit ? { from: 'bot', text: hit.a[lang] } : { from: 'bot', text: t.unknown, unknown: true }]);
+  useEffect(() => {
+    kept = msgs;
+    // Show the newest question at the top of the conversation, with its answer below.
+    const asked = log.current?.querySelectorAll<HTMLElement>('.bubble.me');
+    const last = asked?.[asked.length - 1];
+    if (last) log.current?.scrollTo({ top: last.offsetTop - log.current.offsetTop - 4, behavior: 'smooth' });
+  }, [msgs]);
+  useEffect(() => {
+    if (resume) chat.current?.scrollIntoView();
+  }, [resume]);
+
+  const ask = (m: Msg) => {
+    setMsgs((all) => [...all, m]);
     setQ('');
-    requestAnimationFrame(() => log.current?.scrollTo({ top: log.current.scrollHeight, behavior: 'smooth' }));
   };
+  const chips = (list: Faq[]) => (
+    <div className="chips">
+      {list.map((f) => (
+        <button key={f.id} className="chip" onClick={() => ask({ question: f.q[lang], faq: f, next: related(f) })}>
+          {f.q[lang]}
+        </button>
+      ))}
+    </div>
+  );
 
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -96,7 +134,7 @@ export function HelpPage({ lang, onBack, onTutorial, onRules }: { lang: Lang; on
       <div className="card">
         <h3>{t.tutorial}</h3>
         <p className="muted">{t.tutorialHint}</p>
-        <button className="primary" onClick={onTutorial}>
+        <button className="primary" onClick={() => onTutorial()}>
           {t.start}
         </button>
       </div>
@@ -104,50 +142,62 @@ export function HelpPage({ lang, onBack, onTutorial, onRules }: { lang: Lang; on
         <h3>{t.rules}</h3>
         <button onClick={onRules}>{t.open}</button>
       </div>
-      <AiCard lang={lang} />
-      <MicTest lang={lang} />
-      <div className="card">
+      <div className="card" ref={chat}>
         <h3>{t.assistant}</h3>
         <p className="muted small">{t.assistantHint}</p>
         <div className="chat-log" ref={log} aria-live="polite">
+          <div className="bubble bot">
+            {t.hello}
+            {SUGGESTED.map((s) => (
+              <div key={s.title.en}>
+                <div className="muted small">{s.title[lang]}</div>
+                {chips(s.ids.flatMap((id) => faqById(id) ?? []))}
+              </div>
+            ))}
+          </div>
           {msgs.map((m, i) => (
-            <div key={i} className={`bubble ${m.from}`}>
-              {m.text}
-              {m.unknown && (
-                <button
-                  className="small"
-                  onClick={() => {
-                    const lastQ = [...msgs.slice(0, i)].reverse().find((x) => x.from === 'me')?.text ?? '';
-                    setText(lastQ);
-                    form.current?.scrollIntoView({ behavior: 'smooth' });
-                  }}
-                >
-                  {t.sendIt}
-                </button>
-              )}
-            </div>
+            <Fragment key={i}>
+              <div className="bubble me">{m.question}</div>
+              <div className="bubble bot">
+                {m.faq ? m.faq.a[lang] : t.unknown}
+                {m.faq?.lesson && (
+                  <button className="small" onClick={() => onTutorial(m.faq?.lesson)}>
+                    ▶ {t.show}
+                  </button>
+                )}
+                {!m.faq && (
+                  <button
+                    className="small"
+                    onClick={() => {
+                      setText(m.question);
+                      form.current?.scrollIntoView({ behavior: 'smooth' });
+                    }}
+                  >
+                    {t.sendIt}
+                  </button>
+                )}
+                {i === msgs.length - 1 && m.next.length > 0 && (
+                  <>
+                    <div className="muted small">{t.next}</div>
+                    {chips(m.next)}
+                  </>
+                )}
+              </div>
+            </Fragment>
           ))}
         </div>
         <form
-          className="row"
+          className="row ask"
           onSubmit={(e) => {
             e.preventDefault();
-            if (q.trim()) ask(q.trim());
+            if (q.trim()) ask({ question: q.trim(), ...answer(q) });
           }}
         >
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t.placeholder} />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t.placeholder} aria-label={t.placeholder} maxLength={300} enterKeyHint="send" />
           <button className="primary" type="submit">
             {t.ask}
           </button>
         </form>
-        <div className="muted small">{t.suggestions}</div>
-        <div className="chips">
-          {FAQ.slice(0, 8).map((f) => (
-            <button key={f.id} className="chip" onClick={() => ask(f.q[lang], f)}>
-              {f.q[lang]}
-            </button>
-          ))}
-        </div>
       </div>
       <div className="card" ref={form}>
         <h3>{t.contact}</h3>
@@ -168,6 +218,8 @@ export function HelpPage({ lang, onBack, onTutorial, onRules }: { lang: Lang; on
           {state === 'error' && <p className="warn">{t.error}</p>}
         </form>
       </div>
+      <MicTest lang={lang} />
+      <AiCard lang={lang} />
     </div>
   );
 }

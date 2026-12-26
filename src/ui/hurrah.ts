@@ -1,8 +1,11 @@
+import { ShoutCounter, isVoice, peakDb } from './shout';
+
 /**
  * "HURRAH!!" detection from the microphone.
  *
- * The shout must peak at the threshold below. The first requirement was 0 dBFS (with
- * -10, -20 and -30 for higher tiers); the author now wants -10 dBFS for everyone.
+ * The shout must be a voice that peaks at the threshold below and lasts a moment (see
+ * shout.ts): whispering, tapping or blowing does not count. The first requirement was 0 dBFS
+ * (with -10, -20 and -30 for higher tiers); the author now wants -10 dBFS for everyone.
  *
  * Without a microphone (none present, or access refused) the shout counts as
  * -99 dBFS, so it fails and the charge is spent (author's ruling). The player is
@@ -30,29 +33,22 @@ export async function hasMicrophone(): Promise<boolean | null> {
 
 export type HurrahResult = 'ok' | 'quiet' | 'no-mic' | 'cancelled';
 
+/** Called for every block of sound: level in dBFS, shouts so far, and how much of the current one is done (0 to 1). */
+type OnLevel = (db: number, counted: number, progress: number) => void;
+
 export interface HurrahOptions {
   /** Number of distinct shouts needed: 1 for a single charge, 3 for a triple. */
   shouts: number;
-  thresholdDb?: number;
   timeoutMs?: number;
-  /** Live level in dBFS and shouts counted so far, for the meter. */
-  onLevel?: (db: number, counted: number) => void;
+  onLevel?: OnLevel;
   signal?: AbortSignal;
 }
 
-/** Peak level (dBFS) of one block of samples. */
-function peakDb(buf: Float32Array): number {
-  let peak = 0;
-  for (const v of buf) peak = Math.max(peak, Math.abs(v));
-  return peak > 0 ? 20 * Math.log10(peak) : -100;
-}
-
 /**
- * Microphone test: reports the live level and the loudest peak until stopped, so a
- * player can see whether their device can reach the HURRAH threshold. Resolves with
- * the loudest peak, or null without a usable microphone.
+ * Listens until `done` says so or the signal is aborted. Resolves with false when aborted
+ * and null without a usable microphone.
  */
-export async function micTest(onLevel: (db: number, max: number) => void, signal: AbortSignal): Promise<number | null> {
+async function listen(onLevel: OnLevel, done: (counted: number, elapsed: number) => boolean, signal?: AbortSignal): Promise<boolean | null> {
   let stream: MediaStream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({
@@ -66,93 +62,54 @@ export async function micTest(onLevel: (db: number, max: number) => void, signal
   const analyser = ctx.createAnalyser();
   analyser.fftSize = 2048;
   ctx.createMediaStreamSource(stream).connect(analyser);
+  // Some browsers create the context suspended; the clock starts once audio flows,
+  // i.e. after the player has pressed "Allow" on a first-time permission prompt.
   if (ctx.state === 'suspended') await ctx.resume().catch(() => {});
   const buf = new Float32Array(analyser.fftSize);
-  let max = -100;
+  const shouts = new ShoutCounter(HURRAH_THRESHOLD_DBFS);
+  const start = performance.now();
   return new Promise((resolve) => {
+    const end = (finished: boolean) => {
+      stream.getTracks().forEach((t) => t.stop());
+      void ctx.close();
+      resolve(finished);
+    };
     const tick = () => {
-      if (signal.aborted) {
-        stream.getTracks().forEach((t) => t.stop());
-        void ctx.close();
-        resolve(max);
-        return;
-      }
+      if (signal?.aborted) return end(false);
       analyser.getFloatTimeDomainData(buf);
+      const now = performance.now();
       const db = peakDb(buf);
-      max = Math.max(max, db);
-      onLevel(db, max);
-      requestAnimationFrame(tick);
+      shouts.feed(db, isVoice(buf, ctx.sampleRate), now);
+      onLevel(db, shouts.count, shouts.progress);
+      if (done(shouts.count, now - start)) end(true);
+      else requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
   });
 }
 
+/**
+ * Microphone test: reports the live level and the shouts that would count until stopped,
+ * so a player can see whether their device can do it. Resolves with false without a
+ * usable microphone.
+ */
+export const micTest = async (onLevel: OnLevel, signal: AbortSignal): Promise<boolean> => (await listen(onLevel, () => false, signal)) !== null;
+
 export async function listenForHurrah(o: HurrahOptions): Promise<HurrahResult> {
-  const threshold = o.thresholdDb ?? HURRAH_THRESHOLD_DBFS;
   const timeout = o.timeoutMs ?? (o.shouts > 1 ? TRIPLE_MS : SINGLE_MS);
-  let stream: MediaStream;
-  try {
-    stream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-    });
-  } catch {
-    o.onLevel?.(NO_MIC_DBFS, 0);
+  let heard = 0;
+  const finished = await listen(
+    (db, counted, progress) => {
+      heard = counted;
+      o.onLevel?.(db, counted, progress);
+    },
+    (counted, elapsed) => counted >= o.shouts || elapsed > timeout,
+    o.signal,
+  );
+  if (finished === null) {
+    o.onLevel?.(NO_MIC_DBFS, 0, 0);
     return 'no-mic';
   }
-  if (o.signal?.aborted) {
-    stream.getTracks().forEach((t) => t.stop());
-    return 'cancelled';
-  }
-  const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-  const ctx = new Ctx();
-  const src = ctx.createMediaStreamSource(stream);
-  const analyser = ctx.createAnalyser();
-  analyser.fftSize = 2048;
-  src.connect(analyser);
-  const buf = new Float32Array(analyser.fftSize);
-  // Some browsers create the context suspended; the clock starts once audio flows,
-  // i.e. after the player has pressed "Allow" on a first-time permission prompt.
-  if (ctx.state === 'suspended') await ctx.resume().catch(() => {});
-
-  const stop = () => {
-    stream.getTracks().forEach((t) => t.stop());
-    void ctx.close();
-  };
-
-  return new Promise<HurrahResult>((resolve) => {
-    let counted = 0;
-    let armed = true; // the voice must drop for a moment between two shouts
-    let lastLoud = 0;
-    const start = performance.now();
-    const tick = () => {
-      if (o.signal?.aborted) {
-        stop();
-        resolve('cancelled');
-        return;
-      }
-      analyser.getFloatTimeDomainData(buf);
-      const db = peakDb(buf);
-      const now = performance.now();
-      if (db >= threshold) {
-        if (armed) {
-          counted++;
-          armed = false;
-        }
-        lastLoud = now;
-      } else if (db >= threshold - 12) {
-        lastLoud = now;
-      } else if (!armed && now - lastLoud > 250) {
-        armed = true;
-      }
-      o.onLevel?.(db, counted);
-      if (counted >= o.shouts) {
-        stop();
-        resolve('ok');
-      } else if (now - start > timeout) {
-        stop();
-        resolve('quiet');
-      } else requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
-  });
+  if (!finished) return 'cancelled';
+  return heard >= o.shouts ? 'ok' : 'quiet';
 }
