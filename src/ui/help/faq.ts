@@ -301,6 +301,15 @@ const TOPICS: Faq[] = [
     related: ['computer'],
   },
   {
+    id: 'review',
+    keys: ['máy chấm', 'chấm ván', 'phân tích', 'nước hớ', 'sai', 'sai ở đâu', 'sai chỗ nào', 'sai lầm', 'độ chính xác', 'đánh hay hơn', 'giỏi hơn', 'tiến bộ', 'review', 'analysis', 'analyse', 'analyze', 'mistake', 'blunder', 'accuracy', 'improve'],
+    q: { vi: 'Làm sao biết tôi sai ở đâu?', en: 'How do I find my mistakes?' },
+    a: {
+      vi: 'Hết ván, bấm “Máy chấm ván này”. Máy xem từng nước, đánh dấu ? (hớ) và ?? (sai lầm lớn), chỉ nước tốt hơn. Bạn có thể thử lại nước đó với máy. Ván cũ: mở ở “Ván đã chơi”.',
+      en: 'After a game, press “Review this game”. The computer goes over every move, marks mistakes (?) and blunders (??) and shows what was better. Old games: “Played games”.',
+    },
+  },
+  {
     id: 'record',
     keys: ['biên bản', 'ghi lại', 'lưu', 'lưu ván', 'in biên bản', 'in ra', 'ván đã chơi', 'xem lại', 'record', 'recorded', 'score sheet', 'notation', 'print', 'save', 'saved games', 'replay', 'ký hiệu'],
     q: { vi: 'Xem lại và in biên bản ở đâu?', en: 'Where can I replay and print my games?' },

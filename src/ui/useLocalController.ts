@@ -32,7 +32,7 @@ export interface GameConfig {
   variant?: Variant;
 }
 
-const LEVEL_NAMES: Record<Lang, Record<BotLevel, string>> = {
+export const LEVEL_NAMES: Record<Lang, Record<BotLevel, string>> = {
   vi: { easy: 'Dễ', normal: 'Thường', hard: 'Khó', expert: 'Cao thủ' },
   en: { easy: 'Easy', normal: 'Normal', hard: 'Hard', expert: 'Expert' },
 };
@@ -66,7 +66,7 @@ function earlier(s: GameState): GameState[] {
 }
 
 /** A game played on this device: two people sharing it, or one person against the computer. */
-export function useLocalController(config: GameConfig, thinkingLabel: string, lang: Lang = 'vi', resume: CurrentGame | null = null): Controller {
+export function useLocalController(config: GameConfig, thinkingLabel: string, lang: Lang = 'vi', resume: CurrentGame | null = null): Controller & { id: string } {
   const botSide = config.mode === 'bot' ? other(config.humanSide) : null;
   const [rangers, setRangers] = useState<Record<Side, number[]>>({ red: [], green: [] });
   const beginner = config.variant === 'beginner';
@@ -133,6 +133,7 @@ export function useLocalController(config: GameConfig, thinkingLabel: string, la
   const actor: Side = game.pending ? (game.pending.stage === 'opponent' ? other(game.pending.side) : game.pending.side) : game.turn;
 
   return {
+    id: gameId,
     sheet,
     game,
     phase,

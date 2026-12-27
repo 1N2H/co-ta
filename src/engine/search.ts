@@ -425,3 +425,42 @@ export function scoreMoves(s: GameState, depth: number, qdepth = 4): { move: Mov
     .map((m) => ({ move: m, score: -negamax(play(s, m), depth - 1, -Infinity, Infinity, 1, ctx, qdepth) }))
     .sort((a, b) => b.score - a.score);
 }
+
+/**
+ * The move that was played against the best one there was, both searched to the same depth.
+ * `better` is missing when nothing beats the move played. At least two plies deep, however slow the device.
+ */
+export function judge(s: GameState, played: Move, after: GameState, timeMs: number, weights?: Weights): { played: number; best: number; better?: Move } | null {
+  const cfg = { maxDepth: 4, minDepth: 2, qdepth: 4 };
+  const start = performance.now();
+  const ctx = newCtx(Infinity, weights);
+  const mine = moveId(played);
+  let order = ordered(s, legalMoves(s)).filter((m) => moveId(m) !== mine);
+  let out: { played: number; best: number; better?: Move } | null = null;
+  for (let depth = 1; depth <= cfg.maxDepth; depth++) {
+    if (depth > cfg.minDepth) ctx.deadline = start + timeMs;
+    try {
+      const own = -negamax(after, depth - 1, -Infinity, Infinity, 1, ctx, cfg.qdepth);
+      let best = own;
+      let better: Move | undefined;
+      const beaten: Move[] = [];
+      for (const m of order) {
+        const next = play(s, m);
+        let v = -negamax(next, depth - 1, -best - WINDOW, -best, 1, ctx, cfg.qdepth);
+        if (v > best) v = -negamax(next, depth - 1, -Infinity, -best, 1, ctx, cfg.qdepth);
+        if (v > best) {
+          best = v;
+          better = m;
+          beaten.unshift(m);
+        }
+      }
+      out = { played: own, best, better };
+      if (beaten.length) order = [...beaten, ...order.filter((m) => !beaten.includes(m))];
+      if (isWin(own)) break; // decided whatever is played
+    } catch (e) {
+      if (!(e instanceof Timeout)) throw e;
+      break;
+    }
+  }
+  return out;
+}

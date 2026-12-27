@@ -48,6 +48,10 @@ export interface Controller {
   hint?(): Promise<Move>;
   /** Start another game with the same settings (on this device). */
   newGame?(): void;
+  /** Against the computer: another go at a level that suits the player better. */
+  otherLevel?: { name: string; harder: boolean; play(): void };
+  /** After the game: go over it with the computer. */
+  review?(): void;
   /** Online: draw offers. */
   draw?: { offeredBy: Side | null; canOffer: boolean; offer(): void; answer(accept: boolean): void };
   /** Online, after the game: ask for another one. */

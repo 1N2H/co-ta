@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { deleteGame, listGames, rebuild, type SavedGame } from './archive';
+import type { GameState, Side } from '../engine';
 import type { Lang } from './i18n';
 import type { IconSets } from './PieceSvg';
 import { ReplayView } from './ReplayView';
@@ -30,10 +31,22 @@ const S = {
   },
 };
 
-export function ArchivePage({ lang, iconSets, onBack }: { lang: Lang; iconSets: IconSets; onBack: () => void }) {
+/** The side of the person against the computer; two people sharing a device are both "somebody". */
+const mySide = (g: SavedGame): Side | undefined => (['Bạn', 'You'].includes(g.meta[g.view]) ? g.view : undefined);
+
+interface Props {
+  lang: Lang;
+  iconSets: IconSets;
+  onBack: () => void;
+  /** Open this game at once and let the computer review it (just played). */
+  id?: string;
+  onPlayFrom: (s: GameState, side: Side) => void;
+}
+
+export function ArchivePage({ lang, iconSets, onBack, id, onPlayFrom }: Props) {
   const s = S[lang];
   const [games, setGames] = useState<SavedGame[]>(listGames);
-  const [open, setOpen] = useState<SavedGame | null>(null);
+  const [open, setOpen] = useState<SavedGame | null>(() => games.find((g) => g.id === id) ?? null);
   const final = useMemo(() => {
     if (!open) return null;
     try {
@@ -54,6 +67,9 @@ export function ArchivePage({ lang, iconSets, onBack }: { lang: Lang; iconSets: 
         initialFlip={open.view === 'green'}
         backLabel={s.list}
         onBack={() => setOpen(null)}
+        mine={mySide(open)}
+        review={open.id === id}
+        onPlayFrom={onPlayFrom}
       />
     );
 

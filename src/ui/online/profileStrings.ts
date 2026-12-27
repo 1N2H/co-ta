@@ -61,6 +61,8 @@ const vi = {
   play: 'Tự chạy',
   pause: 'Dừng',
   plyOf: (i: number, n: number) => `Nước ${i}/${n}`,
+  playFrom: 'Đánh tiếp từ đây với máy',
+  retry: 'Thử lại nước này với máy',
   back: '← Quay lại',
   viewProfile: 'Xem hồ sơ',
   errors: {
@@ -125,6 +127,8 @@ const en: ProfileStrings = {
   play: 'Play',
   pause: 'Pause',
   plyOf: (i, n) => `Ply ${i}/${n}`,
+  playFrom: 'Play on from here (computer)',
+  retry: 'Try this move again (computer)',
   back: '← Back',
   viewProfile: 'View profile',
   errors: {

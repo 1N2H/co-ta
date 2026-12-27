@@ -3,6 +3,7 @@ import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import { doc, onSnapshot, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { call, errorCode, fb } from '../../firebase/client';
 import type { UserProfile } from '../../online/protocol';
+import type { GameState, Side } from '../../engine';
 import type { Lang } from '../i18n';
 import type { IconSets } from '../PieceSvg';
 import { EXPIRY_KEY, SignIn, UsernameForm } from './Account';
@@ -20,19 +21,21 @@ import { communityStrings } from './communityStrings';
 import { useBlocked, useChallenges, useChats, useRequests } from './useCommunity';
 import { useYourMoves } from './data';
 
-type View = { kind: 'lobby' } | { kind: 'profile'; uid: string } | { kind: 'history' } | { kind: 'search' } | { kind: 'community' } | { kind: 'replay'; id: string };
+type View = { kind: 'lobby' } | { kind: 'profile'; uid: string } | { kind: 'history' } | { kind: 'search' } | { kind: 'community' } | { kind: 'replay'; id: string; review?: boolean };
 
 interface Props {
   lang: Lang;
   iconSets: IconSets;
   onExit: () => void;
+  /** Go on against the computer from a position of a finished game. */
+  onPlayFrom: (s: GameState, side: Side) => void;
   /** Game id from an invite link (?game=…). */
   joinId: string | null;
   onJoined: () => void;
 }
 
 /** Online section: sign-in, username, lobby and online games. Loaded on demand. */
-export default function Online({ lang, iconSets, onExit, joinId, onJoined }: Props) {
+export default function Online({ lang, iconSets, onExit, onPlayFrom, joinId, onJoined }: Props) {
   const s = onlineStrings(lang);
   const [view, setView] = useState<View>({ kind: 'lobby' });
   const [user, setUser] = useState<User | null | undefined>(undefined);
@@ -179,6 +182,7 @@ export default function Online({ lang, iconSets, onExit, joinId, onJoined }: Pro
         joinErr={joinErr}
         onJoined={onJoined}
         onExit={onExit}
+        onPlayFrom={onPlayFrom}
         out={out}
         signUp={() => setSignUp(true)}
         open={open}
@@ -213,12 +217,14 @@ interface SignedInProps {
   joinErr: string | null;
   onJoined: () => void;
   onExit: () => void;
+  /** Go on against the computer from a position of a finished game. */
+  onPlayFrom: (s: GameState, side: Side) => void;
   out: () => void;
   signUp: () => void;
   open: (id: string) => void;
 }
 
-function SignedIn({ lang, iconSets, uid, profile, gameId, setGameId, view, setView, joinId, join, joinErr, onJoined, onExit, out, signUp, open }: SignedInProps) {
+function SignedIn({ lang, iconSets, uid, profile, gameId, setGameId, view, setView, joinId, join, joinErr, onJoined, onExit, onPlayFrom, out, signUp, open }: SignedInProps) {
   const s = onlineStrings(lang);
   const p = profileStrings(lang);
   const c = communityStrings(lang);
@@ -272,11 +278,14 @@ function SignedIn({ lang, iconSets, uid, profile, gameId, setGameId, view, setVi
     setView({ kind: 'community' });
   };
 
-  if (gameId) return <OnlineGame key={gameId} onOpen={open} gameId={gameId} uid={user.uid} lang={lang} iconSets={iconSets} onExit={() => setGameId(null)} />;
+  if (gameId) return <OnlineGame key={gameId} onOpen={open} gameId={gameId} uid={user.uid} lang={lang} iconSets={iconSets} onExit={() => setGameId(null)} onReview={() => {
+          setView({ kind: 'replay', id: gameId, review: true });
+          setGameId(null);
+        }} />;
   const toProfile = (uid: string) => setView({ kind: 'profile', uid });
   const toReplay = (id: string) => setView({ kind: 'replay', id });
   if (view.kind === 'replay')
-    return <ReplayPage gameId={view.id} me={user.uid} lang={lang} iconSets={iconSets} p={p} onBack={() => setView({ kind: 'history' })} onProfile={toProfile} />;
+    return <ReplayPage gameId={view.id} me={user.uid} lang={lang} iconSets={iconSets} p={p} onBack={() => setView({ kind: 'history' })} onProfile={toProfile} review={view.review} onPlayFrom={onPlayFrom} />;
   if (joinId)
     return (
       <div className="online-page">
@@ -314,7 +323,7 @@ function SignedIn({ lang, iconSets, uid, profile, gameId, setGameId, view, setVi
         </button>
       </div>
       <nav className="tabs online-tabs">{(profile.guest ? (['lobby', 'profile', 'history'] as const) : (['lobby', 'profile', 'history', 'community', 'search'] as const)).map(tab)}</nav>
-      {view.kind === 'lobby' && <Lobby s={s} uid={user.uid} profile={profile} onOpen={open} onSignOut={out} onSignUp={signUp} />}
+      {view.kind === 'lobby' && <Lobby s={s} iconSets={iconSets} uid={user.uid} profile={profile} onOpen={open} onSignOut={out} onSignUp={signUp} />}
       {view.kind === 'profile' && <ProfilePage key={view.uid} uid={view.uid} me={user.uid} guest={!!profile.guest} lang={lang} p={p} s={s} onReplay={toReplay} onProfile={toProfile} onMessage={toMessage} />}
       {view.kind === 'history' && <HistoryPage uid={user.uid} lang={lang} p={p} s={s} onReplay={toReplay} onProfile={toProfile} />}
       {view.kind === 'search' && <SearchPlayers p={p} onProfile={toProfile} />}

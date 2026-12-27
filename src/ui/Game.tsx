@@ -13,6 +13,7 @@ import {
   placementAllowed,
   sacrificeEligible,
   tileName,
+  type BotLevel,
   type GameState,
   type Move,
   type Piece,
@@ -26,7 +27,7 @@ import { Board, type TargetKind } from './Board';
 import { FxIcon, PieceSvg, lookOf, type IconSets } from './PieceSvg';
 import { PIECE_NAMES, strings, type Lang } from './i18n';
 import { randomRangerCols, type Controller } from './controller';
-import { useLocalController, type GameConfig } from './useLocalController';
+import { LEVEL_NAMES, useLocalController, type GameConfig } from './useLocalController';
 import { BoardZoom } from './BoardZoom';
 import { ScoresheetActions } from './Scoresheet';
 import type { CurrentGame } from './archive';
@@ -72,9 +73,55 @@ interface ViewProps {
 }
 
 /** A local game: two players on one device, or one player against the computer. */
-export function Game({ config, resume, lang, iconSets, onExit, onNew }: { config: GameConfig; resume?: CurrentGame; lang: Lang; iconSets: IconSets; onExit: () => void; onNew: () => void }) {
+interface GameProps {
+  config: GameConfig;
+  resume?: CurrentGame;
+  lang: Lang;
+  iconSets: IconSets;
+  onExit: () => void;
+  onNew: (level?: BotLevel) => void;
+  onReview?: (id: string) => void;
+  top?: ReactNode;
+}
+
+const LEVEL_ORDER: BotLevel[] = ['easy', 'normal', 'hard', 'expert'];
+
+export function Game({ config, resume, lang, iconSets, onExit, onNew, onReview, top }: GameProps) {
   const c = useLocalController(config, strings(lang).thinking, lang, resume);
-  return <GameView c={{ ...c, newGame: onNew }} lang={lang} iconSets={iconSets} onExit={onExit} />;
+  // Won: try a stronger computer. Lost twice in a row: a weaker one.
+  const [losses, setLosses] = useState(0);
+  const { result } = c.game;
+  const won = result?.winner === config.humanSide;
+  useEffect(() => {
+    if (config.mode === 'bot' && result?.winner) setLosses(countLosses(won));
+  }, [result]); // eslint-disable-line react-hooks/exhaustive-deps
+  const step = config.mode !== 'bot' || !result?.winner ? 0 : won ? 1 : losses >= 2 ? -1 : 0;
+  const level = step ? LEVEL_ORDER[LEVEL_ORDER.indexOf(config.level) + step] : undefined;
+  return (
+    <GameView
+      c={{
+        ...c,
+        newGame: () => onNew(),
+        otherLevel: level && { name: LEVEL_NAMES[lang][level], harder: step > 0, play: () => onNew(level) },
+        review: onReview && c.game.history.length >= 4 ? () => onReview(c.id) : undefined,
+      }}
+      lang={lang}
+      iconSets={iconSets}
+      onExit={onExit}
+      top={top}
+    />
+  );
+}
+
+/** Games lost in a row against the computer, on this device. */
+function countLosses(won: boolean): number {
+  try {
+    const n = won ? 0 : Number(localStorage.getItem('cota.lossRun') || 0) + 1;
+    localStorage.setItem('cota.lossRun', String(n));
+    return n;
+  } catch {
+    return 0;
+  }
 }
 
 export function GameView({ c, lang, iconSets, onExit, top, seat }: ViewProps) {
@@ -611,6 +658,8 @@ export function GameView({ c, lang, iconSets, onExit, top, seat }: ViewProps) {
                       {c.rematch.asked ? t.rematchWait : c.rematch.opponentAsked ? t.rematchAccept : t.rematch}
                     </button>
                   )}
+                  {c.otherLevel && <button onClick={c.otherLevel.play}>{t.tryLevel(c.otherLevel.name, c.otherLevel.harder)}</button>}
+                  {c.review && <button onClick={c.review}>{t.reviewGame}</button>}
                   <button onClick={onExit}>{t.menu}</button>
                 </div>
               </section>

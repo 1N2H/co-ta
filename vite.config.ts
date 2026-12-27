@@ -62,7 +62,23 @@ function serviceWorker(): Plugin {
   }
 }
 
+/** The start page asks for the fonts of its first words at once, instead of after the style sheet: no jump from another font. */
+function preloadFonts(): Plugin {
+  const wanted = /(phudu-latin-(500|800)|be-vietnam-pro-latin-(400|700))-normal.*\.woff2$/
+  return {
+    name: 'cota-preload-fonts',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler: (_html, ctx) =>
+        Object.keys(ctx.bundle ?? {})
+          .filter((f) => wanted.test(f))
+          .map((f) => ({ tag: 'link', attrs: { rel: 'preload', as: 'font', type: 'font/woff2', crossorigin: '', href: `./${f}` }, injectTo: 'head' as const })),
+    },
+  }
+}
+
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), serviceWorker()],
+  plugins: [react(), preloadFonts(), serviceWorker()],
 })

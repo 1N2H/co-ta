@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { doc, getDoc } from 'firebase/firestore';
-import type { Side } from '../../engine';
+import type { GameState, Side } from '../../engine';
 import { decodeState, type PublicGame } from '../../online/protocol';
 import { fb } from '../../firebase/client';
 import type { Lang } from '../i18n';
@@ -17,9 +17,12 @@ interface Props {
   p: ProfileStrings;
   onBack: () => void;
   onProfile: (uid: string) => void;
+  /** The game has just ended: let the computer review it. */
+  review?: boolean;
+  onPlayFrom: (s: GameState, side: Side) => void;
 }
 
-export function ReplayPage({ gameId, me, lang, iconSets, p, onBack, onProfile }: Props) {
+export function ReplayPage({ gameId, me, lang, iconSets, p, onBack, onProfile, review, onPlayFrom }: Props) {
   const [pub, setPub] = useState<PublicGame | null | undefined>(undefined);
 
   useEffect(() => {
@@ -67,6 +70,10 @@ export function ReplayPage({ gameId, me, lang, iconSets, p, onBack, onProfile }:
       backLabel={p.back}
       onBack={onBack}
       playerName={playerName}
+      mine={pub.players.red?.uid === me ? 'red' : pub.players.green?.uid === me ? 'green' : undefined}
+      live={pub.status !== 'finished'}
+      review={review}
+      onPlayFrom={onPlayFrom}
     />
   );
 }

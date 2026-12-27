@@ -30,3 +30,5 @@ export {
 } from './sacrifice';
 export { rangersOf, replayEntry, replayStates } from './replay';
 export { DEFAULT_WEIGHTS, LEVELS, PIECE_VALUE, evaluate, fairView, scoreMoves, search } from './search';
+export { accuracy, reviewPly, verdict, winChance } from './review';
+export type { PlyReview, Verdict } from './review';

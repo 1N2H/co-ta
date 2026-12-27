@@ -14,6 +14,8 @@ describe('counting games played on a device', () => {
   it('accepts only what the app sends', () => {
     expect(newIds([id(1), id(1), id(2)])).toEqual([id(1), id(2)]);
     for (const bad of [null, 'x', [], [5], ['a/b'], ['../games/x-y'], [id(1), {}], Array.from({ length: MAX_IDS + 1 }, (_, i) => id(i))]) expect(newIds(bad)).toBeNull();
+    // Games played on from a position of another game are not games of their own.
+    expect(newIds([`from-${Date.now().toString(36)}`])).toBeNull();
     // The ids made for local games fit the pattern.
     for (let i = 0; i < 200; i++) expect(newIds([`${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`])).not.toBeNull();
   });

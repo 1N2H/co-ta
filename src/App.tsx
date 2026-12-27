@@ -10,9 +10,9 @@ import { strings, type Lang } from './ui/i18n';
 import { storeLang, storedLang } from './ui/lang';
 import { rotates, setRotates } from './ui/rotate';
 import { IconMasks, PieceSvg, type IconSet, type IconSets } from './ui/PieceSvg';
-import { loadCurrent, type CurrentGame } from './ui/archive';
+import { listGames, loadCurrent, type CurrentGame } from './ui/archive';
 import { localSheet } from './ui/useLocalController';
-import type { BotLevel, Side, Variant } from './engine';
+import type { BotLevel, GameState, Side, Variant } from './engine';
 
 type Screen =
   | { kind: 'menu' }
@@ -22,7 +22,8 @@ type Screen =
   | { kind: 'tutorial'; at?: string }
   | { kind: 'puzzle' }
   | { kind: 'online' }
-  | { kind: 'archive' }
+  /** `id`: a game that just ended, for the computer to review. */
+  | { kind: 'archive'; id?: string }
   | { kind: 'game'; config: GameConfig; key: number; resume?: CurrentGame };
 
 const Tutorial = lazy(() => import('./ui/tutorial/Tutorial').then((m) => ({ default: m.Tutorial })));
@@ -54,7 +55,8 @@ const firstRun = () => {
   }
 };
 
-const Online = lazy(() => import('./ui/online/Online'));
+const loadOnline = () => import('./ui/online/Online');
+const Online = lazy(loadOnline);
 
 /** Online play is shown only in builds whose backend is deployed (CI sets VITE_ONLINE). */
 const ONLINE = import.meta.env.VITE_ONLINE === '1' || import.meta.env.VITE_EMULATORS === '1';
@@ -79,6 +81,8 @@ const save = (k: string, v: unknown) => {
   }
 };
 
+const someSide = (): Side => (Math.random() < 0.5 ? 'red' : 'green');
+
 export default function App() {
   const [iconSets, setIconSets] = useState<IconSets>(() => {
     const old = load<IconSet>('cota.icons', 'vn');
@@ -100,7 +104,7 @@ function Screens({ iconSets, setIconSets }: { iconSets: IconSets; setIconSets: (
   const [lang, setLangState] = useState<Lang>(storedLang);
   const pwaState = usePwa();
   useAutoUpdate(screen.kind === 'menu');
-  const [humanSide, setHumanSide] = useState<Side>('red');
+  const [humanSide, setHumanSide] = useState<Side | 'random'>(() => load<Side | 'random'>('cota.side', 'red'));
   const [level, setLevel] = useState<BotLevel>(() => load<BotLevel>('cota.level', 'normal'));
   const [variant, setVariant] = useState<Variant>(() => load<Variant>('cota.variant', 'standard'));
   const [rotate, setRotate] = useState(rotates);
@@ -120,6 +124,21 @@ function Screens({ iconSets, setIconSets }: { iconSets: IconSets; setIconSets: (
     save('cota.iconSets', next);
   };
 
+  const start = (config: GameConfig) => {
+    setDialog(null);
+    setScreen({ kind: 'game', config, key: Date.now() });
+  };
+  const pickLevel = (v: BotLevel) => {
+    setLevel(v);
+    save('cota.level', v);
+  };
+  /** Go on from a position of an old game. */
+  const playFrom = (state: GameState, side: Side) => {
+    const config: GameConfig = { mode: 'bot', humanSide: side, level, variant: state.variant ?? 'standard' };
+    // An id of this shape is never sent to the server: the game it started from has been counted.
+    setScreen({ kind: 'game', config, key: Date.now(), resume: { id: `from-${Date.now().toString(36)}`, startedAt: Date.now(), config, state } });
+  };
+
   if (screen.kind === 'game')
     return (
       <Game
@@ -129,7 +148,11 @@ function Screens({ iconSets, setIconSets }: { iconSets: IconSets; setIconSets: (
         lang={lang}
         iconSets={iconSets}
         onExit={() => setScreen({ kind: 'menu' })}
-        onNew={() => setScreen({ kind: 'game', config: screen.config, key: Date.now() })}
+        onNew={(lv) => {
+          if (lv) pickLevel(lv);
+          setScreen({ kind: 'game', config: { ...screen.config, humanSide: screen.config.mode === 'bot' && humanSide === 'random' ? someSide() : screen.config.humanSide, level: lv ?? screen.config.level }, key: Date.now() });
+        }}
+        onReview={(id) => setScreen({ kind: 'archive', id })}
       />
     );
   if (screen.kind === 'online')
@@ -143,6 +166,7 @@ function Screens({ iconSets, setIconSets }: { iconSets: IconSets; setIconSets: (
             setJoinId(null);
             history.replaceState(null, '', location.pathname);
           }}
+          onPlayFrom={playFrom}
           onExit={() => {
             setJoinId(null);
             history.replaceState(null, '', location.pathname);
@@ -154,7 +178,7 @@ function Screens({ iconSets, setIconSets }: { iconSets: IconSets; setIconSets: (
   if (screen.kind === 'archive')
     return (
       <Suspense fallback={<div className="online-page loading">…</div>}>
-        <ArchivePage lang={lang} iconSets={iconSets} onBack={() => setScreen({ kind: 'menu' })} />
+        <ArchivePage lang={lang} iconSets={iconSets} id={screen.id} onPlayFrom={playFrom} onBack={() => setScreen({ kind: 'menu' })} />
       </Suspense>
     );
   if (screen.kind === 'tutorial' || screen.kind === 'help' || screen.kind === 'puzzle')
@@ -170,7 +194,7 @@ function Screens({ iconSets, setIconSets }: { iconSets: IconSets; setIconSets: (
             }}
           />
         ) : screen.kind === 'tutorial' ? (
-          <Tutorial lang={lang} setLang={setLang} iconSets={iconSets} at={screen.at} onExit={() => setScreen(screen.at ? { kind: 'help', resume: true } : { kind: 'menu' })} />
+          <Tutorial lang={lang} setLang={setLang} iconSets={iconSets} at={screen.at} onExit={(finished) => (screen.at ? setScreen({ kind: 'help', resume: true }) : finished && listGames().length === 0 ? start({ mode: 'bot', humanSide: 'red', level: 'easy', variant: 'standard' }) : setScreen({ kind: 'menu' }))} />
         ) : (
           <HelpPage
             lang={lang}
@@ -184,10 +208,6 @@ function Screens({ iconSets, setIconSets }: { iconSets: IconSets; setIconSets: (
     );
   if (screen.kind === 'rules') return <Rules lang={lang} iconSet={iconSets.red} onBack={() => setScreen({ kind: 'menu' })} />;
 
-  const start = (config: GameConfig) => {
-    setDialog(null);
-    setScreen({ kind: 'game', config, key: Date.now() });
-  };
   const pz = puzzleBadge();
   const current = loadCurrent();
   const { online } = pwaState;
@@ -219,7 +239,7 @@ function Screens({ iconSets, setIconSets }: { iconSets: IconSets; setIconSets: (
     </>
   );
   const go = (
-    <button className="primary big" onClick={() => start({ mode: dialog === 'bot' ? 'bot' : 'pvp', humanSide: dialog === 'bot' ? humanSide : 'red', level, variant })}>
+    <button className="primary big" onClick={() => start({ mode: dialog === 'bot' ? 'bot' : 'pvp', humanSide: dialog !== 'bot' ? 'red' : humanSide === 'random' ? someSide() : humanSide, level, variant })}>
       {vi ? 'Vào trận' : 'To battle'}
     </button>
   );
@@ -256,7 +276,7 @@ function Screens({ iconSets, setIconSets }: { iconSets: IconSets; setIconSets: (
           </button>
         )}
         {ONLINE && (
-          <button className={`big online-btn ${current ? '' : 'primary'}`} disabled={!online} onClick={() => setScreen({ kind: 'online' })}>
+          <button className={`big online-btn ${current ? '' : 'primary'}`} disabled={!online} onPointerEnter={() => void loadOnline().catch(() => {})} onClick={() => setScreen({ kind: 'online' })}>
             {vi ? 'Chơi online' : 'Play online'}
           </button>
         )}
@@ -308,20 +328,22 @@ function Screens({ iconSets, setIconSets }: { iconSets: IconSets; setIconSets: (
               <>
                 <label>
                   {t.youPlay}
-                  <select value={humanSide} onChange={(e) => setHumanSide(e.target.value as Side)}>
+                  <select value={humanSide} onChange={(e) => {
+                      const v = e.target.value as Side | 'random';
+                      setHumanSide(v);
+                      save('cota.side', v);
+                    }}
+                  >
                     <option value="red">{t.red}</option>
                     <option value="green">{t.green}</option>
+                    <option value="random">{t.random}</option>
                   </select>
                 </label>
                 <label>
                   {t.level}
                   <select
                     value={level}
-                    onChange={(e) => {
-                      const v = e.target.value as BotLevel;
-                      setLevel(v);
-                      save('cota.level', v);
-                    }}
+                    onChange={(e) => pickLevel(e.target.value as BotLevel)}
                   >
                     <option value="easy">{t.easy}</option>
                     <option value="normal">{t.normal}</option>

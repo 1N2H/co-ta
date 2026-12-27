@@ -1,13 +1,19 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { collection, doc, limit, onSnapshot, orderBy, query, where } from 'firebase/firestore';
 import { call, errorCode, fb } from '../../firebase/client';
 import { CLOCK_PRESETS, decodeState, presetById, type PublicGame, type UserProfile } from '../../online/protocol';
 import { actorOf } from './useOnlineController';
 import { errorText, type OnlineStrings } from './strings';
 import { ErrorsCard } from './ErrorsCard';
+import { Game, type GameConfig } from '../Game';
+import { loadCurrent, type CurrentGame } from '../archive';
+import type { IconSets } from '../PieceSvg';
+import { play } from '../sound';
+import type { BotLevel } from '../../engine';
 
 interface Props {
   s: OnlineStrings;
+  iconSets: IconSets;
   uid: string;
   profile: UserProfile;
   onOpen: (gameId: string) => void;
@@ -16,7 +22,26 @@ interface Props {
   onSignUp: () => void;
 }
 
-export function Lobby({ s, uid, profile, onOpen, onSignOut, onSignUp }: Props) {
+interface Pastime {
+  config: GameConfig;
+  resume?: CurrentGame;
+  key: number;
+}
+
+/** A game against the computer to pass the time: the unfinished one, or a new one at the usual level. */
+function pastime(): Pastime {
+  const kept = loadCurrent();
+  if (kept?.config.mode === 'bot') return { config: kept.config, resume: kept, key: 0 };
+  let level: BotLevel = 'normal';
+  try {
+    level = (JSON.parse(localStorage.getItem('cota.level') || 'null') as BotLevel | null) ?? level;
+  } catch {
+    /* storage unavailable */
+  }
+  return { config: { mode: 'bot', humanSide: 'red', level }, key: 0 };
+}
+
+export function Lobby({ s, iconSets, uid, profile, onOpen: open, onSignOut, onSignUp }: Props) {
   const [preset, setPreset] = useState('m10');
   const [invitePreset, setInvitePreset] = useState('m10');
   const [rated, setRated] = useState(false);
@@ -25,7 +50,24 @@ export function Lobby({ s, uid, profile, onOpen, onSignOut, onSignUp }: Props) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [games, setGames] = useState<{ id: string; g: PublicGame }[]>([]);
+  const [meanwhile, setMeanwhile] = useState<Pastime | null>(null);
   const poll = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const onOpen = useCallback(
+    (id: string) => {
+      setMeanwhile(null);
+      open(id);
+    },
+    [open],
+  );
+  /** An opponent has turned up: say so, the player may be looking elsewhere. */
+  const found = useCallback(
+    (id: string) => {
+      play('notice');
+      onOpen(id);
+    },
+    [onOpen],
+  );
 
   // Your games
   useEffect(() => {
@@ -46,10 +88,10 @@ export function Lobby({ s, uid, profile, onOpen, onSignOut, onSignUp }: Props) {
       const gameId = snap.data()?.gameId as string | undefined;
       if (gameId) {
         setSearching(false);
-        onOpen(gameId);
+        found(gameId);
       }
     });
-  }, [searching, uid, onOpen]);
+  }, [searching, uid, found]);
 
   const stopPolling = () => {
     if (poll.current) clearInterval(poll.current);
@@ -66,7 +108,7 @@ export function Lobby({ s, uid, profile, onOpen, onSignOut, onSignUp }: Props) {
         if (r.gameId) {
           stopPolling();
           setSearching(false);
-          onOpen(r.gameId);
+          found(r.gameId);
         }
       } catch (e) {
         stopPolling();
@@ -121,6 +163,32 @@ export function Lobby({ s, uid, profile, onOpen, onSignOut, onSignUp }: Props) {
     </select>
   );
 
+  if (meanwhile)
+    return (
+      <div className="meanwhile">
+        <Game
+          key={meanwhile.key}
+          config={meanwhile.config}
+          resume={meanwhile.resume}
+          lang={s.lang}
+          iconSets={iconSets}
+          onExit={() => setMeanwhile(null)}
+          onNew={(level) => setMeanwhile({ config: { ...meanwhile.config, level: level ?? meanwhile.config.level }, resume: undefined, key: meanwhile.key + 1 })}
+          top={
+            <div className="online-top">
+              {searching ? (
+                <div className="waiting-note" role="status">
+                  <span className="spinner" /> {s.meanwhileNote}
+                </div>
+              ) : (
+                err && <p className="warn">{err}</p>
+              )}
+            </div>
+          }
+        />
+      </div>
+    );
+
   return (
     <div className="lobby">
       <div className="card profile">
@@ -152,10 +220,15 @@ export function Lobby({ s, uid, profile, onOpen, onSignOut, onSignUp }: Props) {
           {s.timeControl} {presetSelect(preset, setPreset)}
         </label>
         {searching ? (
-          <div className="searching">
-            <span className="spinner" /> {s.searching}
-            <button onClick={cancel}>{s.cancel}</button>
-          </div>
+          <>
+            <div className="searching">
+              <span className="spinner" /> {s.searching}
+              <button onClick={cancel}>{s.cancel}</button>
+            </div>
+            <button className="primary" onClick={() => setMeanwhile(pastime())}>
+              {s.meanwhile}
+            </button>
+          </>
         ) : (
           <button className="primary big" onClick={find}>
             {guest ? s.findCasual : s.findMatch}

@@ -2,7 +2,7 @@
  * Short game sounds, synthesised on the spot (no audio files to download), plus a light
  * vibration on phones. The player's choice to mute is kept on the device.
  */
-export type Sound = 'move' | 'kill' | 'check' | 'win' | 'lose' | 'draw' | 'notice';
+export type Sound = 'move' | 'kill' | 'check' | 'win' | 'lose' | 'draw' | 'notice' | 'hurry';
 
 const KEY = 'cota.sound';
 let on = (() => {
@@ -62,11 +62,12 @@ const SOUNDS: Record<Sound, Note[]> = {
   kill: [[220, 0, 0.14, 0.35, 'sawtooth', 60], [620, 0, 0.05, 0.12, 'square', 200]],
   check: [[660, 0, 0.12, 0.2], [660, 0.16, 0.16, 0.22]],
   notice: [[520, 0, 0.1, 0.16], [780, 0.1, 0.16, 0.16]],
+  hurry: [[880, 0, 0.07, 0.2, 'square'], [880, 0.14, 0.07, 0.2, 'square'], [880, 0.28, 0.07, 0.2, 'square']],
   win: [[523, 0, 0.16, 0.2], [659, 0.14, 0.16, 0.2], [784, 0.28, 0.16, 0.2], [1047, 0.42, 0.36, 0.22]],
   lose: [[392, 0, 0.22, 0.18], [330, 0.2, 0.22, 0.18], [262, 0.4, 0.42, 0.18]],
   draw: [[440, 0, 0.2, 0.16], [440, 0.24, 0.3, 0.16]],
 };
-const BUZZ: Partial<Record<Sound, number[]>> = { kill: [30], check: [40, 60, 40], win: [60, 50, 60], lose: [120] };
+const BUZZ: Partial<Record<Sound, number[]>> = { kill: [30], check: [40, 60, 40], hurry: [40, 40, 40], win: [60, 50, 60], lose: [120] };
 
 export function play(s: Sound) {
   if (!on || typeof window === 'undefined') return;

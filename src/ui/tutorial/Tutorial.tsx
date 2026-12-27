@@ -51,7 +51,8 @@ interface Props {
   iconSets: IconSets;
   /** Open on this lesson (from the help assistant) instead of where the player stopped. */
   at?: string;
-  onExit: () => void;
+  /** `finished`: the last page was reached (and not skipped). */
+  onExit: (finished?: boolean) => void;
 }
 
 /** What is going on in a lesson. The demo is a film: picture `at` of showing number `loop`. */
@@ -114,14 +115,14 @@ export function Tutorial({ lang, setLang, iconSets, at: asked, onExit }: Props) 
     return new Map(all.filter(([tile]) => state.board[tile] === null));
   }, [lesson, state]);
 
-  const leave = () => {
+  const leave = (finished = false) => {
     store.set(SEEN_KEY, '1');
-    onExit();
+    onExit(finished);
   };
   const go = (n: number) => {
     if (n < LESSONS.length) return setI(Math.max(0, n));
     store.set(PROGRESS_KEY, LESSONS[0].id);
-    leave();
+    leave(true);
   };
   const firstOf = (c: number) => LESSONS.findIndex((l) => l.chapter === c);
   const place = (k: number, here: number) => (k === here ? 'on' : k < here ? 'done' : '');
@@ -130,7 +131,7 @@ export function Tutorial({ lang, setLang, iconSets, at: asked, onExit }: Props) 
   return (
     <div className="game tutorial">
       <header className="game-head">
-        <button className="ghost" onClick={leave}>
+        <button className="ghost" onClick={() => leave()}>
           ✕ {t.skip}
         </button>
         <div className="lang-switch" role="group" aria-label={t.language}>

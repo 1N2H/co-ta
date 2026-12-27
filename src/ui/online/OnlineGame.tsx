@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { PendingSacrifice, Side } from '../../engine';
 import { moveLimitMs, type PublicGame } from '../../online/protocol';
 import { GameView } from '../Game';
 import type { Lang } from '../i18n';
 import type { IconSets } from '../PieceSvg';
+import { play } from '../sound';
 import { serverNow } from '../../firebase/client';
 import { onlineStrings, type OnlineStrings } from './strings';
 import { useOnlineController, type OnlineCtrl } from './useOnlineController';
@@ -16,6 +17,8 @@ interface Props {
   onExit: () => void;
   /** Go to another game (a rematch that has just been agreed). */
   onOpen: (gameId: string) => void;
+  /** After the game: go over it with the computer. */
+  onReview: () => void;
 }
 
 /** mm:ss for short clocks; days and hours for correspondence games. */
@@ -81,6 +84,13 @@ function Seat({ side, c, lang, s }: { side: Side; c: OnlineCtrl; lang: Lang; s: 
     c.claimTimeout();
   }, [pub, left, actor, side, c, now]);
 
+  // The last seconds are heard as well as seen, once per turn.
+  const warnAt = pub?.clock.config.kind === 'turn' ? 5000 : 10_000;
+  const hurry = side === c.mySide && side === actor && pub?.status === 'active' && !pub.result && pub.clock.config.kind !== 'corr' && left[side] < warnAt && left[side] > 0;
+  useEffect(() => {
+    if (hurry) play('hurry');
+  }, [hurry]);
+
   const p = pub?.players[side];
   const active = pub?.status === 'active' && !pub.result && actor === side;
   const delta = pub?.ratingDelta?.[side];
@@ -104,11 +114,27 @@ function Seat({ side, c, lang, s }: { side: Side; c: OnlineCtrl; lang: Lang; s: 
   );
 }
 
-export function OnlineGame({ gameId, uid, lang, iconSets, onExit, onOpen }: Props) {
+/** Whether the device has a connection. */
+function useOnline(): boolean {
+  return useSyncExternalStore(
+    (f: () => void) => {
+      window.addEventListener('online', f);
+      window.addEventListener('offline', f);
+      return () => {
+        window.removeEventListener('online', f);
+        window.removeEventListener('offline', f);
+      };
+    },
+    () => navigator.onLine,
+  );
+}
+
+export function OnlineGame({ gameId, uid, lang, iconSets, onExit, onOpen, onReview }: Props) {
   const s = onlineStrings(lang);
   const c = useOnlineController(gameId, uid, s, s.oppThinking);
   const [copied, setCopied] = useState(false);
   const pub = c.pub;
+  const online = useOnline();
 
   // A rematch agreed while we are here (not one found in an old game that was opened again).
   const known = useRef<string | null | undefined>(undefined);
@@ -172,5 +198,10 @@ export function OnlineGame({ gameId, uid, lang, iconSets, onExit, onOpen }: Prop
         </div>
       </div>
     );
-  return <GameView c={c} lang={lang} iconSets={iconSets} onExit={onExit} top={top} seat={(side) => <Seat side={side} c={c} lang={lang} s={s} />} />;
+  const shown = {
+    ...c,
+    error: online || pub?.status === 'finished' ? c.error : s.offline,
+    review: pub?.status === 'finished' && c.game.history.length >= 4 ? onReview : undefined,
+  };
+  return <GameView c={shown} lang={lang} iconSets={iconSets} onExit={onExit} top={top} seat={(side) => <Seat side={side} c={c} lang={lang} s={s} />} />;
 }

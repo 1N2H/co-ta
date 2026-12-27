@@ -30,6 +30,13 @@ Phần dành cho người chơi thường (Regular), không tính các gói tr�
 
 **Giao diện:** tranh khắc gỗ, cả màn hình là bản đồ Trịnh – Nguyễn với con sông chạy ngang. Hình vẽ tạo bằng `scripts/art/make.cjs`; biểu tượng app và ảnh chia sẻ link tạo bằng `scripts/art/share.cjs`.
 
+**Học theo chess.com và lichess (27/12/2026):**
+
+- Máy chấm ván: `src/engine/review.ts` so nước đã đi với nước tốt nhất máy tìm được ở cùng độ sâu, đổi ra cơ hội thắng. Mất 10 điểm phần trăm là "?", 20 là "??". Hệ số đổi điểm ra cơ hội thắng (0,1) khớp từ các ván máy tự đấu. Ván online chỉ chấm được khi đã kết thúc.
+- Đánh tiếp với máy từ một thế trong ván cũ; những ván này không tính vào bộ đếm (mã ván bắt đầu bằng `from-`).
+- Đánh với máy trong lúc chờ tìm trận; tiếng báo khi có đối thủ và khi sắp hết giờ; báo mất mạng.
+- Hết ván với máy: gợi ý đổi mức (thắng thì lên, thua 2 ván liền thì xuống). Người mới học xong hướng dẫn vào thẳng ván đầu với mức Dễ.
+
 **Chưa có:**
 
 - Đăng nhập bằng Facebook và Apple.
