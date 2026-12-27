@@ -793,3 +793,7 @@ body:has(.game:not(.replay)) .update-toast { display: none; }
 /* Against the computer while the lobby looks for an opponent. */
 .meanwhile { position: fixed; inset: 0; z-index: 5; overflow-y: auto; overscroll-behavior: contain; }
 .waiting-note { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 0.9rem; font-weight: 700; }
+
+/* ---------- notifications ---------- */
+.notify { display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; }
+.notify p { margin: 0; }

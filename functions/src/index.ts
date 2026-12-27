@@ -21,12 +21,15 @@ import { GameError, act, askRematch, canCancel, joinGame as joinDocs, newGame, r
 import { decodeState } from '../../src/online/protocol';
 import { AVATARS, COUNTRIES, DEFAULT_AVATAR, checkBio } from '../../src/online/profile';
 import { CHALLENGE_MULTIPLIER, dayKey } from '../../src/online/community';
+import { HURRY_MS, noticesAfter, reminder, type Notice } from '../../src/online/push';
+import { notify } from './push';
 import { db, games, guard, idOf, info, isAnonymous, loadGame, member, privRef, profile, queue, saveGame, secretRef, uidOf, usernames, users } from './common';
 
 export * from './community';
 export * from './ai';
 export { countGames } from './played';
 export * from './errors';
+export { savePush } from './push';
 
 // ---------------------------------------------------------------------------
 // Accounts
@@ -176,14 +179,17 @@ export const joinGame = onCall(async (req) =>
   guard(async () => {
     const uid = uidOf(req);
     const gameId = idOf(req.data?.gameId);
-    await db.runTransaction(async (tx) => {
+    const host = await db.runTransaction(async (tx): Promise<Notice | null> => {
       const d = await loadGame(tx, gameId);
-      if (d.pub.uids.includes(uid)) return; // already in it
+      if (d.pub.uids.includes(uid)) return null; // already in it
+      const [owner] = d.pub.uids;
       const me = await profile(tx, uid);
       // A friend invited to a rated game may come without an account: it is then played unrated.
       if (me.guest) d.pub.rated = false;
       saveGame(tx, gameId, joinDocs(d, info(uid, me), Date.now()));
+      return { uid: owner, kind: 'joined', who: me.username, gameId };
     });
+    if (host) await notify([host]);
     return { gameId };
   }),
 );
@@ -215,7 +221,7 @@ export const findMatch = onCall(async (req) =>
     const presetId = String(req.data?.preset);
     const preset = presetById(presetId);
     if (!preset) throw new GameError('bad-preset');
-    return db.runTransaction(async (tx) => {
+    const { waited, ...found } = await db.runTransaction(async (tx): Promise<{ gameId?: string; queued?: true; waited?: Notice }> => {
       const now = Date.now();
       const me = await profile(tx, uid);
       const mineSnap = await tx.get(queue.doc(uid));
@@ -244,8 +250,11 @@ export const findMatch = onCall(async (req) =>
       saveGame(tx, ref.id, d);
       tx.set(queue.doc(pick.uid), { ...pick, gameId: ref.id });
       if (mine) tx.delete(queue.doc(uid));
-      return { gameId: ref.id };
+      // In a fast game the other player is looking at the screen.
+      return { gameId: ref.id, waited: preset.clock.kind === 'corr' ? { uid: pick.uid, kind: 'found', who: me.username, gameId: ref.id } : undefined };
     });
+    if (waited) await notify([waited]);
+    return found;
   }),
 );
 
@@ -269,22 +278,26 @@ export const chooseRangers = onCall(async (req) =>
     const uid = uidOf(req);
     const gameId = idOf(req.data?.gameId);
     const cols = Array.isArray(req.data?.cols) ? req.data.cols.map(Number) : [];
-    await db.runTransaction(async (tx) => {
+    const notices = await db.runTransaction(async (tx) => {
       const d = await loadGame(tx, gameId);
+      const before = { ...d.pub };
       const r = setRangers(d, uid, cols, Date.now());
       saveGame(tx, gameId, r);
       tx.set(secretRef(gameId, uid), r.secret);
+      return noticesAfter(gameId, before, r.pub, uid);
     });
+    await notify(notices);
     return { ok: true, at: Date.now() };
   }),
 );
 
 /**
  * Apply one action inside a transaction: validate it with the game service,
- * then update statistics and ratings when the game ends.
+ * then update statistics and ratings when the game ends. Returns whom to notify once it is saved.
  */
-async function applyAction(tx: Transaction, gameId: string, uid: string, action: Action, version: number | null) {
+async function applyAction(tx: Transaction, gameId: string, uid: string, action: Action, version: number | null, by: string | null = uid): Promise<Notice[]> {
   const d = await loadGame(tx, gameId);
+  const before = { ...d.pub };
   if (d.pub.status !== 'active') throw new GameError('not-active');
   if (version !== null && version !== d.pub.version) throw new GameError('stale');
   // Read both profiles first: a transaction must do all reads before writes.
@@ -331,6 +344,7 @@ async function applyAction(tx: Transaction, gameId: string, uid: string, action:
   const secrets = secretsOf(decodeState(r.priv.state));
   tx.set(secretRef(gameId, red), { side: 'red', rangerIds: secrets.red });
   tx.set(secretRef(gameId, green), { side: 'green', rangerIds: secrets.green });
+  return noticesAfter(gameId, before, r.pub, by);
 }
 
 export const play = onCall(async (req) =>
@@ -339,7 +353,7 @@ export const play = onCall(async (req) =>
     const gameId = idOf(req.data?.gameId);
     const version = Number(req.data?.version);
     const action = readAction(req.data?.action);
-    await db.runTransaction((tx) => applyAction(tx, gameId, uid, action, ANYTIME.includes(action.type) ? null : version));
+    await notify(await db.runTransaction((tx) => applyAction(tx, gameId, uid, action, ANYTIME.includes(action.type) ? null : version)));
     return { ok: true, at: Date.now() };
   }),
 );
@@ -372,15 +386,19 @@ export const rematch = onCall(async (req) =>
   guard(async () => {
     const uid = uidOf(req);
     const ref = games.doc(idOf(req.data?.gameId));
-    return db.runTransaction(async (tx) => {
+    const { told, ...answer } = await db.runTransaction(async (tx): Promise<{ gameId: string | null; told?: Notice }> => {
       const snap = await tx.get(ref);
       if (!snap.exists) throw new GameError('no-game');
       const pub = snap.data() as PublicGame;
       if (pub.nextGame && pub.uids.includes(uid)) return { gameId: pub.nextGame };
       const r = askRematch(pub, uid, Date.now());
+      // In a slow game the other player has long left the board.
+      const them = pub.uids.find((x) => x !== uid);
+      const tell = (kind: 'rematch' | 'accepted', gameId: string): Notice | undefined =>
+        them && pub.clock.config.kind === 'corr' ? { uid: them, kind, who: Object.values(pub.players).find((p) => p.uid === uid)?.name, gameId } : undefined;
       if (!r.game) {
         tx.update(ref, { rematch: r.rematch });
-        return { gameId: null };
+        return { gameId: null, told: pub.rematch?.length === r.rematch.length ? undefined : tell('rematch', ref.id) };
       }
       // Names and ratings as they are now.
       const { red, green } = r.game.pub.players;
@@ -389,8 +407,10 @@ export const rematch = onCall(async (req) =>
       const next = games.doc();
       saveGame(tx, next.id, r.game);
       tx.update(ref, { rematch: r.rematch, nextGame: next.id });
-      return { gameId: next.id };
+      return { gameId: next.id, told: tell('accepted', next.id) };
     });
+    if (told) await notify([told]);
+    return answer;
   }),
 );
 
@@ -398,6 +418,20 @@ export const rematch = onCall(async (req) =>
 // Every hour, rule on the games whose player to move ran out of time while nobody was
 // there to claim it: correspondence games, and faster ones that both players walked away from.
 // ---------------------------------------------------------------------------
+
+/** Slow games in their last hours: one reminder for each move. */
+async function remind(now: number) {
+  const soon = await games.where('status', '==', 'active').where('deadline', '>', now).where('deadline', '<=', now + HURRY_MS).limit(200).get();
+  for (const g of soon.docs) {
+    const notice = await db.runTransaction(async (tx) => {
+      const pub = (await tx.get(g.ref)).data() as PublicGame | undefined;
+      const r = pub && reminder(g.id, pub, now);
+      if (r) tx.update(g.ref, { reminded: pub.deadline });
+      return r;
+    });
+    if (notice) await notify([notice]);
+  }
+}
 
 async function sweepExpired(now: number): Promise<number> {
   const due = await games.where('status', '==', 'active').where('deadline', '<=', now).limit(200).get();
@@ -408,12 +442,14 @@ async function sweepExpired(now: number): Promise<number> {
     if (pub.clock.config.kind !== 'corr' && pub.deadline! > now - 60_000) continue;
     const claimant = pub.players.red!.uid; // any participant may claim; the service checks the clock
     try {
-      await db.runTransaction((tx) => applyAction(tx, g.id, claimant, { type: 'claimTimeout' }, null));
+      // Nobody was there: both sides are told.
+      await notify(await db.runTransaction((tx) => applyAction(tx, g.id, claimant, { type: 'claimTimeout' }, null, null)));
       n++;
     } catch (e) {
       if (!(e instanceof GameError)) throw e;
     }
   }
+  await remind(now);
   // Invitations and setups that led nowhere.
   for (const status of ['waiting', 'setup']) {
     const old = await games.where('status', '==', status).where('deadline', '<=', now).limit(200).get();

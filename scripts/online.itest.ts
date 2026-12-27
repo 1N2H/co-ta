@@ -345,4 +345,49 @@ describe('online play through the emulators', () => {
     await alice.call('clearError', { id: (await list()).find((e) => e.build === 'a.js')!.id });
     expect((await list()).map((e) => e.build)).toEqual(['b.js']);
   });
+
+  it('tells players on their devices when a slow game waits for them', async () => {
+    const [a, b] = [alice, bob].map((c) => c.auth.currentUser!.uid);
+    /** Everything sent so far, oldest first (kept by the functions instead of being sent). */
+    const log = async () => {
+      const res = await fetch('http://127.0.0.1:8080/v1/projects/demo-cota/databases/(default)/documents/pushLog?pageSize=300', { headers: { Authorization: 'Bearer owner' } });
+      const { documents = [] } = (await res.json()) as { documents?: { fields: Record<string, { stringValue?: string; integerValue?: string }> }[] };
+      return documents
+        .map(({ fields: f }) => ({ uid: f.uid.stringValue, kind: f.kind.stringValue, open: f.open.stringValue, body: f.body.stringValue, at: Number(f.at.integerValue) }))
+        .sort((x, y) => x.at - y.at);
+    };
+    const tokenA = `alice-device-${stamp}-0123456789`;
+    const tokenB = `bob-device-${stamp}-0123456789`;
+    expect(await alice.call('savePush', { token: tokenA, lang: 'vi', on: true, first: true })).toEqual({ ok: true, sent: true });
+    await bob.call('savePush', { token: tokenB, lang: 'en', on: true });
+    await expect(bob.call('savePush', { token: 'no spaces allowed in here', on: true })).rejects.toThrow(/bad-token/);
+    await expect(getDocs(collection(alice.fs, 'pushDevices'))).rejects.toThrow(/permission|false for 'list'|No matching allow/i);
+
+    const { gameId: id } = await alice.call<{ gameId: string }>('createGame', { preset: 'c1', rated: false });
+    await bob.call('joinGame', { gameId: id });
+    const g = await game(alice, id);
+    const aliceRed = g.players.red!.uid === a;
+    const [red, green] = aliceRed ? [alice, bob] : [bob, alice];
+    await red.call('chooseRangers', { gameId: id, cols: [0, 4] });
+    await green.call('chooseRangers', { gameId: id, cols: [0, 4, 8] });
+    const s = decodeState((await game(red, id)).state);
+    const m = movesForPiece(s, s.board[parseTile('a1')]!).find((x) => tileName(x.to) === 'a3')!;
+    await red.call('play', { gameId: id, version: (await game(red, id)).version, action: { type: 'move', key: moveKey(m) } });
+    // Five hours left: one reminder, however often the sweep comes by.
+    await alice.call('sweepNow', { aheadMs: 19 * 3600_000 });
+    await alice.call('sweepNow', { aheadMs: 19 * 3600_000 });
+    // Bob wants no more of it.
+    await bob.call('savePush', { token: tokenB, on: false });
+    await alice.call('play', { gameId: id, version: (await game(alice, id)).version, action: { type: 'resign' } });
+
+    const [redUid, greenUid] = aliceRed ? [a, b] : [b, a];
+    const sent = (await log()).filter((x) => x.open === id);
+    expect(sent.map((x) => [x.uid, x.kind])).toEqual([
+      [a, 'joined'],
+      [redUid, 'turn'],
+      [greenUid, 'turn'],
+      [greenUid, 'hurry'],
+    ]);
+    expect(sent.find((x) => x.uid === b)!.body).toMatch(/turn|left/);
+  });
 });

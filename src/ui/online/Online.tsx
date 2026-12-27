@@ -20,6 +20,7 @@ import { CommunityPage, type CommunityTab } from './CommunityPage';
 import { communityStrings } from './communityStrings';
 import { useBlocked, useChallenges, useChats, useRequests } from './useCommunity';
 import { useYourMoves } from './data';
+import { pushOff, pushRefresh } from './notifications';
 
 type View = { kind: 'lobby' } | { kind: 'profile'; uid: string } | { kind: 'history' } | { kind: 'search' } | { kind: 'community' } | { kind: 'replay'; id: string; review?: boolean };
 
@@ -32,10 +33,13 @@ interface Props {
   /** Game id from an invite link (?game=…). */
   joinId: string | null;
   onJoined: () => void;
+  /** Game to open, from a notification ("lobby": just the lobby). */
+  openId: string | null;
+  onOpened: () => void;
 }
 
 /** Online section: sign-in, username, lobby and online games. Loaded on demand. */
-export default function Online({ lang, iconSets, onExit, onPlayFrom, joinId, onJoined }: Props) {
+export default function Online({ lang, iconSets, onExit, onPlayFrom, joinId, onJoined, openId, onOpened }: Props) {
   const s = onlineStrings(lang);
   const [view, setView] = useState<View>({ kind: 'lobby' });
   const [user, setUser] = useState<User | null | undefined>(undefined);
@@ -94,6 +98,19 @@ export default function Online({ lang, iconSets, onExit, onPlayFrom, joinId, onJ
   const open = useCallback((id: string) => setGameId(id), []);
   const hasProfile = !!profile;
 
+  // Tapped a notification.
+  useEffect(() => {
+    if (!openId || !hasProfile) return;
+    setGameId(openId === 'lobby' ? null : openId);
+    setView({ kind: 'lobby' });
+    onOpened();
+  }, [openId, hasProfile, onOpened]);
+
+  const uid = user?.uid;
+  useEffect(() => {
+    if (uid && hasProfile) void pushRefresh(uid, lang);
+  }, [uid, hasProfile, lang]);
+
   // Presence (online / idle / offline): stamp lastSeen every minute while visible.
   useEffect(() => {
     if (!user || !hasProfile) return;
@@ -135,7 +152,8 @@ export default function Online({ lang, iconSets, onExit, onPlayFrom, joinId, onJ
   }, [hasProfile]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const out = () => {
-    void signOut(fb().auth);
+    // While still signed in: this device gets no more of this player's notifications.
+    void Promise.race([pushOff(), new Promise((r) => setTimeout(r, 2000))]).then(() => signOut(fb().auth));
     setGameId(null);
     setSignUp(false);
   };

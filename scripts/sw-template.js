@@ -27,6 +27,46 @@ self.addEventListener('message', (event) => {
   if (event.data && event.data.has) event.ports[0].postMessage(event.data.has.every((f) => FILES.some((x) => new URL(x, scope).href === f)));
 });
 
+// A notification from the server (functions/src/push.ts).
+self.addEventListener('push', (event) => {
+  let data = {};
+  try {
+    data = event.data.json().data || {};
+  } catch {
+    /* not ours */
+  }
+  if (!data.title) return;
+  // Safari takes the permission away from apps that keep a message to themselves: there it always shows.
+  const safari = /safari/i.test(navigator.userAgent) && !/chrome|chromium|android/i.test(navigator.userAgent);
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window' }).then((all) => {
+      if (!safari && all.some((c) => c.visibilityState === 'visible' && c.focused)) return; // the app shows it already
+      return self.registration.showNotification(data.title, {
+        body: data.body,
+        tag: data.tag,
+        renotify: !!data.tag,
+        icon: new URL('icons/icon-192.png', scope).href,
+        badge: new URL('icons/badge-96.png', scope).href,
+        data: { open: data.open || '' },
+      });
+    }),
+  );
+});
+
+// Tapped: go to the game, in the app that is open or in a new one.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const { open = '' } = event.notification.data || {};
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window' }).then((all) => {
+      const page = all.find((c) => c.url.startsWith(scope));
+      if (!page) return self.clients.openWindow(new URL('?open=' + encodeURIComponent(open || 'lobby'), scope).href);
+      page.postMessage({ open: open || 'lobby' });
+      return page.focus();
+    }),
+  );
+});
+
 /** This version's copy first, then any other. */
 const cached = (req) =>
   caches

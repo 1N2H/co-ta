@@ -37,13 +37,15 @@ Phần dành cho người chơi thường (Regular), không tính các gói tr�
 - Đánh với máy trong lúc chờ tìm trận; tiếng báo khi có đối thủ và khi sắp hết giờ; báo mất mạng.
 - Hết ván với máy: gợi ý đổi mức (thắng thì lên, thua 2 ván liền thì xuống). Người mới học xong hướng dẫn vào thẳng ván đầu với mức Dễ.
 
+**Thông báo trên thiết bị (27/12/2026):** người chơi tự bật ở Chơi online → "Ván của bạn". Máy chủ (`functions/src/push.ts`, nội dung ở `src/online/push.ts`) gửi qua Firebase Cloud Messaging (miễn phí), service worker hiện lên. Chỉ báo khi có người chờ: tới lượt / có đối thủ / kết thúc / xin đấu lại trong ván đánh chậm, còn dưới 6 giờ (nhắc một lần mỗi nước), có người vào phòng, thách đấu và nhận lời thách đấu. Trên iPhone/iPad phải cài app vào Màn hình chính (iOS 16.4 trở lên).
+
 **Chưa có:**
 
 - Đăng nhập bằng Facebook và Apple.
 - Bộ biểu tượng thứ ba (kiểu Mỹ): cần hình từ tác giả.
 - Chơi từ thế cờ tự xếp; đồng hồ khi chơi với máy.
 - Nghe tiếng HURRAH của đối thủ; nhạc nền.
-- Thông báo nước đi (đã hoãn), câu lạc bộ, blog, biến thể do người chơi góp.
+- Câu lạc bộ, blog, biến thể do người chơi góp.
 - Gói Silver/Pearl/Gold, cửa hàng, quyền ghi đè giao diện.
 
 **Khác bản yêu cầu, cần tác giả chọn:** bản yêu cầu ghi quân của người chơi thường nằm **phía trên** bàn; app đang để ở phía dưới như cờ vua.

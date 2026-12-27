@@ -9,6 +9,7 @@ import { freshAi, infoOf, reserve, study, type AiInfo, type AiState } from '../.
 import { decodeState, type PublicGame, type UserProfile } from '../../src/online/protocol';
 import { GameError } from '../../src/online/server';
 import { db, games, guard, uidOf, users } from './common';
+import { canPush } from './push';
 import { countKept, countLocal, someLocalGames } from './played';
 
 const ref = db.collection('ai').doc('state');
@@ -79,5 +80,5 @@ export const aiInfo = onRequest({ cors: true, maxInstances: 2 }, async (_req, re
     const [snap, online, kept, local] = await Promise.all([ref.get(), countOnline(), countKept(), countLocal()]);
     cached = { at: Date.now(), info: infoOf(read(snap), online + kept, online + local) };
   }
-  res.set('Cache-Control', 'public, max-age=60').json(cached.info);
+  res.set('Cache-Control', 'public, max-age=60').json({ ...cached.info, push: await canPush() });
 });

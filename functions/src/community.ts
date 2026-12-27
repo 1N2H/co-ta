@@ -22,6 +22,8 @@ import {
 } from '../../src/online/community';
 import { presetById, type UserProfile } from '../../src/online/protocol';
 import { GameError, joinGame, newGame } from '../../src/online/server';
+import { notify } from './push';
+import type { Notice } from '../../src/online/push';
 import { db, guard, idOf, info, member, profile, saveGame, games, uidOf, users } from './common';
 
 type Profile = UserProfile & { role?: string; tier?: string };
@@ -252,14 +254,16 @@ export const challenge = onCall(async (req) =>
     const presetId = str(req.data?.preset);
     if (!presetById(presetId)) throw new GameError('bad-preset');
     const ref = challenges.doc(`${me}_${to}`);
-    await db.runTransaction(async (tx) => {
+    const who = await db.runTransaction(async (tx) => {
       const mine = await member(tx, me);
       const them = await other(tx, me, to);
       await assertNotBlocked(tx, me, to);
       const prev = await tx.get(ref);
       if (prev.exists && prev.data()!.status === 'pending') throw new GameError('already-challenged');
       tx.set(ref, { from: me, fromName: mine.username, fromRating: Math.round(mine.rating), to, toName: them.username, preset: presetId, status: 'pending', createdAt: Date.now() });
+      return mine.username;
     });
+    await notify([{ uid: to, kind: 'challenge', who }]);
     return { id: ref.id };
   }),
 );
@@ -269,7 +273,7 @@ export const answerChallenge = onCall(async (req) =>
     const me = uidOf(req);
     const id = idOf(req.data?.id);
     const accept = !!req.data?.accept;
-    return db.runTransaction(async (tx) => {
+    const { told, ...answer } = await db.runTransaction(async (tx): Promise<{ ok?: true; gameId?: string; told?: Notice }> => {
       const snap = await tx.get(challenges.doc(id));
       const c = snap.data();
       if (!snap.exists || !c || c.status !== 'pending') throw new GameError('no-challenge');
@@ -290,8 +294,10 @@ export const answerChallenge = onCall(async (req) =>
       const ref = games.doc();
       saveGame(tx, ref.id, joinGame(g, info(me, guest), now));
       tx.update(snap.ref, { status: 'accepted', gameId: ref.id });
-      return { gameId: ref.id };
+      return { gameId: ref.id, told: { uid: c.from, kind: 'accepted', who: guest.username, gameId: ref.id } };
     });
+    if (told) await notify([told]);
+    return answer;
   }),
 );
 

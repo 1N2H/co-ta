@@ -37,6 +37,7 @@ describe('help assistant', () => {
     ['làm sao cài app lên điện thoại', 'install'],
     ['app có lưu biên bản nước đi không, in ở đâu', 'record'],
     ['hết ván làm sao biết mình đánh sai chỗ nào, có phân tích không', 'review'],
+    ['app có gửi thông báo khi tới lượt tôi không', 'notify'],
     ['how can I see my mistakes after a game', 'review'],
     ['chơi online có cần tài khoản không', 'guest'],
     ['làm sao mời bạn bè vào phòng', 'online'],

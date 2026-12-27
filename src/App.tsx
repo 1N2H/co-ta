@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import boatGreen from './art/boat-green.svg';
 import boatRed from './art/boat-red.svg';
 import { Game, type GameConfig } from './ui/Game';
@@ -64,6 +64,13 @@ const ONLINE = import.meta.env.VITE_ONLINE === '1' || import.meta.env.VITE_EMULA
 /** Invite links look like https://…/?game=<id> */
 const inviteId = () => (ONLINE ? new URLSearchParams(location.search).get('game') : null);
 
+/** Tapped notifications open https://…/?open=<game id> (or "lobby"). */
+const isOpenId = (v: unknown): v is string => typeof v === 'string' && /^[A-Za-z0-9]{1,40}$/.test(v);
+const openedId = () => {
+  const v = ONLINE ? new URLSearchParams(location.search).get('open') : null;
+  return isOpenId(v) ? v : null;
+};
+
 const load = <T,>(k: string, d: T): T => {
   try {
     const v = localStorage.getItem(k);
@@ -98,11 +105,28 @@ export default function App() {
 
 function Screens({ iconSets, setIconSets }: { iconSets: IconSets; setIconSets: (s: IconSets) => void }) {
   const [joinId, setJoinId] = useState<string | null>(inviteId);
+  const [openId, setOpenId] = useState<string | null>(openedId);
   const [screen, setScreen] = useState<Screen>(() =>
-    inviteId() ? { kind: 'online' } : puzzleLink() ? { kind: 'puzzle' } : firstRun() ? { kind: 'tutorial' } : { kind: 'menu' },
+    inviteId() || openedId() ? { kind: 'online' } : puzzleLink() ? { kind: 'puzzle' } : firstRun() ? { kind: 'tutorial' } : { kind: 'menu' },
   );
   const [lang, setLangState] = useState<Lang>(storedLang);
   const pwaState = usePwa();
+  // A notification tapped while the app is open: the service worker passes it on.
+  useEffect(() => {
+    if (!ONLINE || !('serviceWorker' in navigator)) return;
+    const onMessage = (e: MessageEvent<{ open?: unknown } | null>) => {
+      const id = e.data?.open;
+      if (!isOpenId(id)) return;
+      setOpenId(id);
+      setScreen({ kind: 'online' });
+    };
+    navigator.serviceWorker.addEventListener('message', onMessage);
+    return () => navigator.serviceWorker.removeEventListener('message', onMessage);
+  }, []);
+  const onOpened = useCallback(() => {
+    setOpenId(null);
+    history.replaceState(null, '', location.pathname);
+  }, []);
   useAutoUpdate(screen.kind === 'menu');
   const [humanSide, setHumanSide] = useState<Side | 'random'>(() => load<Side | 'random'>('cota.side', 'red'));
   const [level, setLevel] = useState<BotLevel>(() => load<BotLevel>('cota.level', 'normal'));
@@ -162,6 +186,8 @@ function Screens({ iconSets, setIconSets }: { iconSets: IconSets; setIconSets: (
           lang={lang}
           iconSets={iconSets}
           joinId={joinId}
+          openId={openId}
+          onOpened={onOpened}
           onJoined={() => {
             setJoinId(null);
             history.replaceState(null, '', location.pathname);

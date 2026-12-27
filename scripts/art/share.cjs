@@ -15,6 +15,12 @@ const pub = path.join(__dirname, '../../public');
     await p.screenshot({ path: path.join(pub, `icons/${name}.png`), omitBackground: !inset });
     await p.close();
   }
+  // The small sign beside a notification: phones show only its shape, in white.
+  const crown = fs.readFileSync(path.join(pub, 'pieces/vn/L.png')).toString('base64');
+  const g = await b.newPage({ viewport: { width: 96, height: 96 } });
+  await g.setContent(`<body style="margin:0"><div style="width:96px;height:96px;background:#fff;-webkit-mask:url(data:image/png;base64,${crown}) center/92px no-repeat"></div>`);
+  await g.screenshot({ path: path.join(pub, 'icons/badge-96.png'), omitBackground: true });
+  await g.close();
 
   const p = await b.newPage({ viewport: { width: 1200, height: 630 } });
   await p.addInitScript(() => { localStorage.setItem('cota.lang', '"vi"'); localStorage.setItem('cota.tutorialSeen', '1'); });

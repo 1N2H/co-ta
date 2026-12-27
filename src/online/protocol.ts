@@ -156,6 +156,8 @@ export interface PublicGame {
   result: GameResult | null;
   /** When the player to decide runs out of time, or an unstarted game lapses (server ms). Used by the hourly sweep. */
   deadline?: number | null;
+  /** The deadline the player was reminded of (slow games). */
+  reminded?: number;
   /** A draw offer waiting for an answer; it lapses when the other side moves instead. */
   drawOffer?: Side | null;
   /** Ply at which each side last offered a draw. */

@@ -340,6 +340,16 @@ const TOPICS: Faq[] = [
     related: ['online', 'password'],
   },
   {
+    id: 'notify',
+    keys: ['thông báo', 'nhắc', 'báo khi tới lượt', 'tới lượt', 'notification', 'notifications', 'notify', 'reminder', 'remind', 'my move', 'tell me'],
+    q: { vi: 'App có báo khi tới lượt tôi không?', en: 'Can the app tell me when it is my move?' },
+    a: {
+      vi: 'Có, với ván đánh chậm. Vào Chơi online → mục “Ván của bạn” → bật “Báo cho tôi khi tới lượt”. Trên iPhone/iPad phải cài app vào Màn hình chính trước.',
+      en: 'Yes, in slow games. Go to Play online → “Your games” → switch on “Tell me when it is my move”. On iPhone/iPad, add the app to the Home Screen first.',
+    },
+    related: ['slow'],
+  },
+  {
     id: 'slow',
     keys: ['đánh chậm', 'slow', 'correspondence', '1 ngày', '3 ngày', 'per day', 'days per move'],
     q: { vi: 'Đánh chậm là gì?', en: 'What are slow games?' },

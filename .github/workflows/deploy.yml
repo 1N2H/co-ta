@@ -55,6 +55,8 @@ jobs:
           # APIs the Firebase CLI needs but does not enable by itself (no-op once enabled).
           gcloud auth activate-service-account --key-file="$RUNNER_TEMP/sa.json" --quiet
           gcloud services enable cloudbilling.googleapis.com --project co-ta-65320 --quiet
+          # Notifications.
+          gcloud services enable fcm.googleapis.com fcmregistrations.googleapis.com firebaseinstallations.googleapis.com --project co-ta-65320 --quiet || echo "::warning::Could not enable the messaging APIs"
           deploy() { npx --yes firebase-tools@14 deploy --only firestore,functions --project co-ta-65320 --non-interactive --force; }
           # Newly enabled APIs can take a few minutes to propagate: retry once.
           deploy || { echo "Retrying in 90 s…"; sleep 90; deploy; }

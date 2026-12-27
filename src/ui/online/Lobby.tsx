@@ -7,6 +7,7 @@ import { errorText, type OnlineStrings } from './strings';
 import { ErrorsCard } from './ErrorsCard';
 import { Game, type GameConfig } from '../Game';
 import { loadCurrent, type CurrentGame } from '../archive';
+import { NotifyRow } from './NotifyRow';
 import type { IconSets } from '../PieceSvg';
 import { play } from '../sound';
 import type { BotLevel } from '../../engine';
@@ -257,6 +258,7 @@ export function Lobby({ s, iconSets, uid, profile, onOpen: open, onSignOut, onSi
 
       <div className="card">
         <h3>{s.myGames}</h3>
+        <NotifyRow s={s} uid={uid} />
         {games.length === 0 && <p className="muted">{s.noGames}</p>}
         <ul className="game-list">
           {sortedGames.map(({ id, g, mine }) => {
