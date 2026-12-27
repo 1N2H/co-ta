@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   RANGER_COUNT,
   analyze,
@@ -32,17 +32,30 @@ import { ScoresheetActions } from './Scoresheet';
 import type { CurrentGame } from './archive';
 import { graveOf, lossesOf, walksIntoSurround } from './losses';
 import { play, setSound, soundOn } from './sound';
+import { useDrag } from './drag';
+import { MoveList } from './MoveList';
+import { rotates } from './rotate';
 
 export type { GameConfig } from './useLocalController';
 
 type Modal =
-  | { kind: 'express'; base: Move; options: Move[] }
+  /** The same express is possible from more than one Pigeon landing. */
+  | { kind: 'express'; options: Move[] }
   | { kind: 'morph'; move: Move }
   | { kind: 'charge'; move: Move }
   | { kind: 'reveal'; move: Move }
   | { kind: 'resign' }
   | { kind: 'over' }
   | null;
+
+/** The Pigeon has landed: which ally does it express, and where to? Chosen on the board. */
+interface Express {
+  base: Move;
+  options: Move[];
+  piece: number | null;
+  /** The Pigeon was sent there by clicking (not dragged): let it fly. */
+  slide: boolean;
+}
 
 const MORPHS: PieceType[] = ['M', 'C', 'E', 'K', 'H', 'G', 'S', 'B', 'P', 'T'];
 
@@ -76,6 +89,9 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
   const [sac, setSac] = useState<SacUi>(emptySacUi);
   /** HURRAH pressed: show who can charge, and only the charges of the Troop chosen. */
   const [charging, setCharging] = useState(false);
+  const [express, setExpress] = useState<Express | null>(null);
+  /** The piece dropped last: it lies where it was let go, and does not slide there again. */
+  const [dropped, setDropped] = useState<{ piece: number; tile: number; game: GameState; error: string | null } | null>(null);
 
   const [hint, setHint] = useState<Move | 'thinking' | null>(null);
   const [sound, setSoundOn] = useState(soundOn);
@@ -85,6 +101,7 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
     setHint(null);
     setCharging(false);
     setSelected(null);
+    setExpress(null);
     setModal((m) => (m?.kind === 'over' && game.result ? m : null));
     setSac(emptySacUi());
   }, [game]);
@@ -126,6 +143,14 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
   // ---- moves ---------------------------------------------------------------------------
   const selMoves = useMemo(() => (selected === null || !humanTurn ? [] : movesForPiece(game, selected, analysis)), [selected, game, analysis, humanTurn]);
 
+  // The other way to express (requirement doc): move the ally itself, and the Pigeon flies first.
+  const viaPigeon = useMemo(() => {
+    if (selected === null || !humanTurn || charging) return [];
+    return game.pieces
+      .filter((p) => p.type === 'P' && p.side === game.turn && p.zone === 'board')
+      .flatMap((p) => movesForPiece(game, p.id, analysis).filter((m) => m.express?.piece === selected));
+  }, [selected, game, analysis, humanTurn, charging]);
+
   // Own Troops that may charge now (piece ids).
   const chargers = useMemo(
     () => new Set(humanTurn && game.charges[game.turn] > 0 ? legalMoves(game).filter((m) => m.charge > 0).map((m) => m.piece) : []),
@@ -139,6 +164,10 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
 
   const targets = useMemo(() => {
     const map = new Map<number, TargetKind>();
+    if (express) {
+      for (const m of express.options) if (m.express!.piece === express.piece) map.set(m.express!.to, 'move');
+      return map;
+    }
     const rank = (m: Move): TargetKind => {
       if (m.charge) return 'charge';
       if (m.reveal) return 'reveal';
@@ -151,10 +180,12 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
       const cur = map.get(m.to);
       if (!cur || order.indexOf(k) < order.indexOf(cur)) map.set(m.to, k);
     }
+    for (const m of viaPigeon) if (!map.has(m.express!.to)) map.set(m.express!.to, 'express');
     return map;
-  }, [selMoves, charging]);
+  }, [selMoves, viaPigeon, charging, express]);
   // Tiles where the piece would walk into a surround (the rule book's "obvious trap").
   const traps = useMemo(() => {
+    if (express) return new Set(express.options.filter((m) => m.express!.piece === express.piece && walksIntoSurround(game, m)).map((m) => m.express!.to));
     const first = new Map<number, Move>();
     for (const m of selMoves) {
       if (charging && !m.charge) continue;
@@ -162,10 +193,11 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
       if (!cur || m.charge < cur.charge || (m.charge === cur.charge && !m.reveal && cur.reveal)) first.set(m.to, m);
     }
     return new Set([...first.values()].filter((m) => walksIntoSurround(game, m)).map((m) => m.to));
-  }, [selMoves, game, charging]);
+  }, [selMoves, game, charging, express]);
 
   const hinted = hint && hint !== 'thinking' ? hint : null;
   const shownTargets = useMemo(() => (hinted ? new Map<number, TargetKind>([[hinted.express?.to ?? hinted.to, 'chosen']]) : targets), [hinted, targets]);
+  const hintSan = useMemo(() => (hinted ? applyMove(game, hinted).state.history.at(-1)!.san : ''), [game, hinted]);
   const askHint = () => {
     setHint('thinking');
     setCharging(false);
@@ -179,10 +211,20 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
   const commit = (m: Move, morph?: PieceType) => {
     setModal(null);
     setSelected(null);
+    // `express` stays until the new position arrives: online, the Pigeon must not jump back meanwhile.
     c.move(m, morph);
   };
 
   // ---- sacrifice -------------------------------------------------------------------------
+  const maySacrifice = humanTurn && !sac.offer && !express && sacrificeEligible(game, game.turn);
+  /** Opens the sacrifice, with a Kite or Pigeon already on it when it was moved to a graveyard. */
+  const startOffer = (id?: number) => {
+    setSelected(null);
+    setCharging(false);
+    setSac({ ...emptySacUi(), offer: new Set(id === undefined ? [] : [id]) });
+  };
+  const offerable = (id: number | null) => id !== null && maySacrifice && ['K', 'P'].includes(game.pieces[id].type) && game.pieces[id].side === game.turn;
+
   const toggleOffer = (id: number) => {
     const p = game.pieces[id];
     if (!sac.offer || p.side !== game.turn || p.type === 'L' || p.zone === 'dead') return;
@@ -233,27 +275,53 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
     prevGame.current = game;
   }, [game]);
 
-  const ghosts = game.pending
-    ? sac.placements.map(({ piece, tile }: Placement) => ({ tile, look: { ...lookOf(game.pieces[piece], true, false), side: game.pending!.side } }))
-    : undefined;
+  const ghosts = useMemo(
+    () =>
+      game.pending
+        ? sac.placements.map(({ piece, tile }: Placement) => ({ tile, look: { ...lookOf(game.pieces[piece], true, false), side: game.pending!.side } }))
+        : undefined,
+    [game, sac.placements],
+  );
 
-  const chooseMove = (tile: number) => {
+  /** Plays the move to this tile, or asks what is still open. True when it has been played. */
+  const chooseMove = (tile: number, dragged = false): boolean => {
+    if (express) {
+      const m = express.options.find((x) => x.express!.piece === express.piece && x.express!.to === tile);
+      if (m) commit(m);
+      return !!m;
+    }
     const vs = selMoves.filter((m) => m.to === tile && (!charging || m.charge > 0));
-    if (vs.length === 0) return;
+    if (vs.length === 0) {
+      const via = viaPigeon.filter((m) => m.express!.to === tile);
+      if (via.length === 1) commit(via[0]);
+      else if (via.length > 1) setModal({ kind: 'express', options: via });
+      return via.length === 1;
+    }
     if (vs[0].kind === 'pigeon') {
       const base = vs.find((m) => !m.express)!;
       const options = vs.filter((m) => m.express);
-      if (options.length === 0) commit(base);
-      else setModal({ kind: 'express', base, options });
-      return;
+      if (options.length === 0) {
+        commit(base);
+        return true;
+      }
+      const able = new Set(options.map((m) => m.express!.piece));
+      setExpress({ base, options, piece: able.size === 1 ? [...able][0] : null, slide: !dragged });
+      setSelected(null);
+      return false;
     }
     vs.sort((a, b) => a.charge - b.charge || Number(a.reveal) - Number(b.reveal));
     const m = vs[0];
     if (m.charge) setModal({ kind: 'charge', move: m });
     else if (m.reveal) setModal({ kind: 'reveal', move: m });
     else if (m.canMorph) setModal({ kind: 'morph', move: m });
-    else commit(m);
+    else {
+      commit(m);
+      return true;
+    }
+    return false;
   };
+
+  const expressable = useMemo(() => new Set(express?.options.map((m) => m.express!.piece)), [express]);
 
   const onTileClick = (tile: number) => {
     if (phase.kind === 'setup') {
@@ -282,13 +350,18 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
       chooseMove(tile);
       return;
     }
+    if (express) {
+      const id = game.board[tile];
+      if (id !== null && expressable.has(id)) setExpress({ ...express, piece: id });
+      return;
+    }
     const id = game.board[tile];
     if (id !== null && game.pieces[id].side === game.turn) setSelected(id === selected ? null : id);
     else setSelected(null);
   };
 
   const onDaisClick = (p: Piece) => {
-    if (!humanTurn || p.side !== game.turn || p.zone !== 'dais') return;
+    if (!humanTurn || express || p.side !== game.turn || p.zone !== 'dais') return;
     if (sac.offer) {
       toggleOffer(p.id);
       return;
@@ -298,14 +371,61 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
 
   // ---- rendering -----------------------------------------------------------------------
   const last = game.history.at(-1)?.move;
-  const lastMove = last && last.kind !== 'skip' ? { from: last.from, to: last.to, extra: c.lastExtra } : null;
+  const lastMove = useMemo(() => (last && last.kind !== 'skip' ? { from: last.from, to: last.to, extra: c.lastExtra } : null), [last, c.lastExtra]);
 
-  const turns: { n: number; red?: string; green?: string }[] = [];
-  for (const h of game.history) {
-    const n = Math.floor(h.ply / 2) + 1;
-    if (!turns[n - 1]) turns[n - 1] = { n };
-    turns[n - 1][h.side] = h.san;
-  }
+  // The board gets the same function every time, so that it is not drawn again for nothing.
+  const clickNow = useRef(onTileClick);
+  useLayoutEffect(() => {
+    clickNow.current = onTileClick;
+  });
+  const boardClick = useCallback((tile: number) => clickNow.current(tile), []);
+
+  const drag = useDrag({
+    flipped,
+    pieceAt: (tile) => game.board[tile],
+    canDrag: (id) => {
+      const p = game.pieces[id];
+      if (!humanTurn || sac.offer || modal) return false;
+      return express ? expressable.has(id) : p.side === game.turn && p.zone !== 'dead';
+    },
+    isTarget: (tile) => targets.has(tile),
+    start: (id) => {
+      setHint(null);
+      if (express) setExpress({ ...express, piece: id });
+      else setSelected(id);
+    },
+    drop: (id, tile, onDais) => {
+      if (onDais && offerable(id)) startOffer(id);
+      else if (tile !== null && targets.has(tile) && chooseMove(tile, true)) setDropped({ piece: id, tile, game, error: c.error });
+    },
+  });
+  // A new position ends a drag that is still going on (the clock ran out, for instance).
+  const { cancel: cancelDrag } = drag;
+  useEffect(() => cancelDrag(), [game, cancelDrag]);
+
+  const held = useMemo(() => {
+    if (express && express.base.piece !== dropped?.piece) return { piece: express.base.piece, tile: express.base.to, slide: express.slide };
+    // Online the answer takes a moment: the piece waits where it was dropped, unless the move failed.
+    if (dropped && ((dropped.game === game && dropped.error === c.error) || game.pieces[dropped.piece].pos === dropped.tile)) return dropped;
+    return null;
+  }, [express, dropped, game, c.error]);
+  const readyTiles = useMemo(() => {
+    const ids = express ? expressable : charging ? chargers : null;
+    const shown = express ? express.piece : selected;
+    return ids ? new Set([...ids].filter((id) => id !== shown).map((id) => game.pieces[id].pos!)) : undefined;
+  }, [express, expressable, charging, chargers, selected, game]);
+
+  // Two players, one screen: turn the board to whoever decides next, once the move has been seen.
+  const facing = phase.kind === 'setup' ? phase.side : actor;
+  const turning = c.shared && rotates();
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!turning || game.result) return;
+    const wait = !opened.current || game.history.length === 0 ? 0 : fallen.length ? 1400 : 800;
+    opened.current = true;
+    const timer = setTimeout(() => setFlipped(facing === 'green'), wait);
+    return () => clearTimeout(timer);
+  }, [turning, facing, game.result, phase.kind]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const pips = (side: Side) => (
     <span className="pips" role="img" aria-label={`${t.charges}: ${game.charges[side]}/3`}>
@@ -332,6 +452,7 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
           {waiting.map((p) => (
             <button
               key={p.id}
+              data-piece={p.id}
               className={`dais-piece ${selected === p.id || hinted?.piece === p.id || sac.offer?.has(p.id) ? 'sel' : ''}`}
               onClick={() => onDaisClick(p)}
               title={names[p.type]}
@@ -343,7 +464,13 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
             </button>
           ))}
         </div>
-        <div className="dais-title small">{t.graveyard}</div>
+        {offerable(selected) || offerable(drag.piece) ? (
+          <button className="to-sacrifice" onClick={() => startOffer(selected!)}>
+            {t.sacHere}
+          </button>
+        ) : (
+          <div className="dais-title small">{t.graveyard}</div>
+        )}
         <div className="grave">
           {grave.map((p) => (
             <svg key={p.id} viewBox="-0.5 -0.5 1 1" className="grave-piece" aria-label={names[p.type]}>
@@ -355,6 +482,7 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
     );
   };
 
+  const shownPiece = express ? express.piece : selected;
   const topSide: Side = flipped ? 'red' : 'green';
   const bottomSide: Side = other(topSide);
   const statusText = game.result
@@ -374,7 +502,7 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
             : `${sideName(game.turn)} ${t.toMove}${threats.length ? ` · ${t.lordDanger}` : ''}`;
 
   return (
-    <div className="game">
+    <div className={`game ${drag.piece !== null ? 'dragging' : ''}`} ref={drag.root}>
       <header className="game-head">
         <button className="ghost" onClick={onExit}>
           ← {t.menu}
@@ -411,7 +539,9 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
             analysis={analysis}
             sets={iconSets}
             flipped={flipped}
-            selectedTile={hinted ? hinted.from : selected !== null ? game.pieces[selected].pos : null}
+            selectedTile={hinted ? hinted.from : shownPiece !== null ? game.pieces[shownPiece].pos : null}
+            lifted={drag.piece}
+            held={held}
             targets={game.pending ? sacTargets : shownTargets}
             danger={threats}
             lastMove={lastMove}
@@ -421,8 +551,8 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
             ghosts={ghosts}
             fallen={fallen}
             traps={hinted ? undefined : traps}
-            ready={charging ? new Set([...chargers].filter((id) => id !== selected).map((id) => game.pieces[id].pos!)) : undefined}
-            onTileClick={onTileClick}
+            ready={readyTiles}
+            onTileClick={boardClick}
           />
         </main>
 
@@ -473,6 +603,18 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
                 </div>
               </section>
             )}
+            {express && humanTurn && (
+              <section className="over-card express-card" role="status">
+                <b>{t.expressTitle}</b>
+                <p>{express.piece === null ? t.expressPick : t.expressTo(names[game.pieces[express.piece].type])}</p>
+                <div className="over-btns">
+                  <button className="primary" onClick={() => commit(express.base)}>
+                    {t.noExpress}
+                  </button>
+                  <button onClick={() => setExpress(null)}>{t.cancel}</button>
+                </div>
+              </section>
+            )}
             <div className="actions">
               {!c.draw && (
                 <button onClick={c.undo} disabled={!c.canUndo}>
@@ -480,22 +622,18 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
                 </button>
               )}
               {c.hint && (
-                <button onClick={askHint} disabled={!humanTurn || !!sac.offer || hint === 'thinking'}>
+                <button onClick={askHint} disabled={!humanTurn || !!sac.offer || !!express || hint === 'thinking'}>
                   <span className="nowrap">{hint === 'thinking' ? '…' : t.hint}</span>
                 </button>
               )}
-              <button className={`hurrah-btn ${charging ? 'on' : ''}`} onClick={toggleCharging} disabled={!humanTurn || !!sac.offer || chargers.size === 0} aria-pressed={charging} title={t.chargeHowTo}>
+              <button className={`hurrah-btn ${charging ? 'on' : ''}`} onClick={toggleCharging} disabled={!humanTurn || !!sac.offer || !!express || chargers.size === 0} aria-pressed={charging} title={t.chargeHowTo}>
                 HURRAH!
               </button>
             </div>
             <div className="actions minor">
               <button
-                onClick={() => {
-                  setSelected(null);
-                  setCharging(false);
-                  setSac({ ...emptySacUi(), offer: new Set() });
-                }}
-                disabled={!humanTurn || !!sac.offer || !sacrificeEligible(game, game.turn)}
+                onClick={() => startOffer()}
+                disabled={!maySacrifice}
               >
                 {t.sacrifice}
               </button>
@@ -524,7 +662,7 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
             </div>
             {hinted && (
               <p className="hint-line">
-                💡 {t.hintIs} <b>{applyMove(game, hinted).state.history.at(-1)!.san}</b> — {hinted.piece >= 0 ? names[game.pieces[hinted.piece].type] : t.skip}
+                💡 {t.hintIs} <b>{hintSan}</b> — {hinted.piece >= 0 ? names[game.pieces[hinted.piece].type] : t.skip}
                 {hinted.piece >= 0 && ` → ${tileName(hinted.to)}`}
               </p>
             )}
@@ -553,6 +691,11 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
               <span>
                 <i className="dot reveal" /> {names.R}
               </span>
+              {game.variant !== 'beginner' && (
+                <span>
+                  <i className="dot express" /> {t.viaPigeon}
+                </span>
+              )}
               <span>
                 <i className="dot trap">!</i> {lang === 'vi' ? 'đi vào sẽ bị vây' : 'walks into a surround'}
               </span>
@@ -573,15 +716,7 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
               <span className="muted">{lang === 'vi' ? 'màu = phe gây ra' : 'colour = side that caused it'}</span>
             </div>
             <h3>{t.moves}</h3>
-            <ol className="movelist">
-              {turns.map((r) => (
-                <li key={r.n}>
-                  <span className="n">{r.n}.</span>
-                  <span className="red">{r.red ?? ''}</span>
-                  <span className="green">{r.green ?? ''}</span>
-                </li>
-              ))}
-            </ol>
+            <MoveList history={game.history} />
             {c.sheet && game.history.length > 0 && <ScoresheetActions meta={c.sheet} history={game.history} result={game.result} lang={lang} />}
             {selected !== null && (
               <p className="hint">
@@ -612,6 +747,15 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
             {t.done}
           </button>
         </div>
+      )}
+
+      {drag.piece !== null && (
+        <>
+          <div className="drag-over" ref={drag.over} />
+          <svg className="drag-piece" viewBox="-0.5 -0.5 1 1" ref={drag.ghost} aria-hidden="true">
+            <PieceSvg look={lookOf(game.pieces[drag.piece], c.secretSide === game.pieces[drag.piece].side, false)} set={iconSets[game.pieces[drag.piece].side]} />
+          </svg>
+        </>
       )}
 
       {drawAsked && (
@@ -646,18 +790,14 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
             )}
             {modal.kind === 'express' && (
               <>
-                <h3>{t.expressTitle}</h3>
-                {modal.options.map((m, i) => {
-                  const q = game.pieces[m.express!.piece];
-                  return (
-                    <button key={i} onClick={() => commit(m)}>
-                      {names[q.type]} {tileName(m.express!.from)} → {tileName(m.express!.to)}
-                      {m.express!.kills.length ? ' ⚔' : ''}
-                    </button>
-                  );
-                })}
-                <button className="ghost" onClick={() => commit(modal.base)}>
-                  {t.noExpress}
+                <h3>{t.expressLanding}</h3>
+                {modal.options.map((m) => (
+                  <button key={`${m.piece}-${m.to}`} onClick={() => commit(m)}>
+                    {names.P} {tileName(m.from!)} → {tileName(m.to)}
+                  </button>
+                ))}
+                <button className="ghost" onClick={() => setModal(null)}>
+                  {t.cancel}
                 </button>
               </>
             )}

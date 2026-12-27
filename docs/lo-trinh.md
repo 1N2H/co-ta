@@ -6,7 +6,7 @@ Tài liệu yêu cầu (req) rất lớn, gần bằng một nền tảng như c
 |---|---|---|
 | **1. Bàn cờ & luật** ✅ | Bộ luật đầy đủ, chơi 2 người cùng máy, chơi với máy (AI đơn giản), xoay bàn, đi lại, biên bản ván cờ, 2 bộ icon, tiếng Việt/Anh. | Hosting |
 | 1b. Hoàn thiện luật ✅ | Hiến tế, HURRAH bằng micro, hiệu ứng và âm thanh, sửa theo câu trả lời của tác giả. | Hosting |
-| **2. Tài khoản & online** ✅ | Đăng ký/đăng nhập (Email, Google, Facebook, Apple), tên người dùng, ghép trận tự động, thách đấu, đồng hồ (Bullet…Deliberate, theo lượt), xếp hạng Glicko, server kiểm tra nước đi. | Auth, Firestore, Cloud Functions (gói Blaze) |
+| **2. Tài khoản & online** ✅ | Đăng ký/đăng nhập (Email, Google; Facebook và Apple chưa có), tên người dùng, ghép trận tự động, thách đấu, đồng hồ (Bullet…Deliberate, theo lượt), xếp hạng Glicko, server kiểm tra nước đi. | Auth, Firestore, Cloud Functions (gói Blaze) |
 | 3. Hồ sơ & lịch sử ✅ | Hồ sơ, xem lại ván, thống kê, biểu đồ rating, khai cuộc. | Firestore, Storage |
 | 4. Hướng dẫn ✅ | Tutorial có hoạt cảnh, chatbot trả lời câu hỏi đơn giản, form gửi câu hỏi. | |
 | 5. Gói trả phí | Silver/Pearl/Gold, cửa hàng vật phẩm, ghi đè giao diện trong trận ("overrule"). Web dùng Stripe; app iOS/Android bắt buộc dùng thanh toán của Apple/Google. | Stripe extension |
@@ -21,3 +21,20 @@ Quy mô trong tài liệu (1000+ người dùng, 100+ người online, 10+ trậ
 - Cột phải từ trên xuống: Đi lại, Gợi ý, **HURRAH!** → Hiến tế, Bỏ lượt, Đầu hàng (nút nhỏ) → chú giải → Biên bản → dòng hướng dẫn.
 - Nút HURRAH!: viền cam các Lính xung phong được; chọn một Lính thì chỉ hiện ô xung phong.
 - Bảng kết quả và lời xin hoà không được che bàn cờ.
+
+## Đối chiếu bản yêu cầu v0.1 với app (27/12/2026)
+
+Phần dành cho người chơi thường (Regular), không tính các gói trả phí.
+
+**Đã có thêm trong đợt này:** đi quân bằng kéo thả hoặc bấm (cả thả quân từ hậu cứ); bàn cờ xoay 180° sau mỗi nước khi hai người chơi chung máy; hai cách Bồ câu chuyển quân (đưa Bồ câu trước, hoặc đưa thẳng quân được chuyển); Hiến tế bằng cách đưa Diều hoặc Bồ câu vào nghĩa địa.
+
+**Chưa có:**
+
+- Đăng nhập bằng Facebook và Apple.
+- Bộ biểu tượng thứ ba (kiểu Mỹ): cần hình từ tác giả.
+- Chơi từ thế cờ tự xếp; đồng hồ khi chơi với máy.
+- Nghe tiếng HURRAH của đối thủ; nhạc nền.
+- Thông báo nước đi (đã hoãn), câu lạc bộ, blog, biến thể do người chơi góp.
+- Gói Silver/Pearl/Gold, cửa hàng, quyền ghi đè giao diện.
+
+**Khác bản yêu cầu, cần tác giả chọn:** bản yêu cầu ghi quân của người chơi thường nằm **phía trên** bàn; app đang để ở phía dưới như cờ vua.

@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useEffect, useState } from 'react';
+import { createPortal, flushSync } from 'react-dom';
 import type { GameResult, HistoryEntry } from '../engine';
 import { strings, type Lang } from './i18n';
 import { resultText, sheetFileName, sheetRows, sheetText, type SheetMeta } from './scoresheet';
@@ -20,6 +20,14 @@ interface Props {
 export function ScoresheetActions({ meta, history, result, lang }: Props) {
   const s = S[lang];
   const [copied, setCopied] = useState(false);
+  // The printed page is made only when someone prints (this button or the browser's own menu):
+  // keeping it up to date after every move was the slowest part of a move.
+  const [printed, setPrinted] = useState(false);
+  useEffect(() => {
+    const make = () => flushSync(() => setPrinted(true));
+    window.addEventListener('beforeprint', make);
+    return () => window.removeEventListener('beforeprint', make);
+  }, []);
   const text = () => sheetText(meta, history, result, lang);
 
   const copy = async () => {
@@ -57,10 +65,13 @@ export function ScoresheetActions({ meta, history, result, lang }: Props) {
       <button onClick={download} disabled={history.length === 0}>
         {s.download}
       </button>
-      <button onClick={() => window.print()} disabled={history.length === 0}>
+      <button onClick={() => {
+          flushSync(() => setPrinted(true));
+          window.print();
+        }} disabled={history.length === 0}>
         {s.print}
       </button>
-      {createPortal(<PrintSheet meta={meta} history={history} result={result} lang={lang} />, document.body)}
+      {printed && createPortal(<PrintSheet meta={meta} history={history} result={result} lang={lang} />, document.body)}
     </div>
   );
 }

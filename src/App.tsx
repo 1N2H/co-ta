@@ -6,6 +6,7 @@ import { PlayedCounter } from './ui/PlayedCounter';
 import { InstallButton, OfflineNote, useAutoUpdate, usePwa } from './ui/Pwa';
 import { strings, type Lang } from './ui/i18n';
 import { storeLang, storedLang } from './ui/lang';
+import { rotates, setRotates } from './ui/rotate';
 import { IconMasks, PieceSvg, type IconSet, type IconSets } from './ui/PieceSvg';
 import { loadCurrent, type CurrentGame } from './ui/archive';
 import { localSheet } from './ui/useLocalController';
@@ -92,6 +93,7 @@ function Screens({ iconSets, setIconSets }: { iconSets: IconSets; setIconSets: (
   const [humanSide, setHumanSide] = useState<Side>('red');
   const [level, setLevel] = useState<BotLevel>(() => load<BotLevel>('cota.level', 'normal'));
   const [variant, setVariant] = useState<Variant>(() => load<Variant>('cota.variant', 'standard'));
+  const [rotate, setRotate] = useState(rotates);
   const t = strings(lang);
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -212,9 +214,26 @@ function Screens({ iconSets, setIconSets }: { iconSets: IconSets; setIconSets: (
           {pz.solved ? ' ✓' : ''}
           {pz.streak > 0 ? ` · 🔥${pz.streak}` : ''}
         </button>
-        <button className="primary big" onClick={() => start({ mode: 'pvp', humanSide: 'red', level, variant })}>
-          {t.passPlay}
-        </button>
+        <div className="bot-row">
+          <button className="primary big" onClick={() => start({ mode: 'pvp', humanSide: 'red', level, variant })}>
+            {t.passPlay}
+          </button>
+          <div className="opts">
+            <label>
+              {t.rotate}
+              <select
+                value={rotate ? 'on' : 'off'}
+                onChange={(e) => {
+                  setRotate(e.target.value === 'on');
+                  setRotates(e.target.value === 'on');
+                }}
+              >
+                <option value="off">{t.rotateOff}</option>
+                <option value="on">{t.rotateOn}</option>
+              </select>
+            </label>
+          </div>
+        </div>
         <div className="bot-row">
           <button className="primary big" onClick={() => start({ mode: 'bot', humanSide, level, variant })}>
             {t.vsBot}

@@ -39,14 +39,24 @@ const TOPICS: Faq[] = [
     related: ['surround', 'draw'],
   },
   {
+    id: 'two-players',
+    keys: ['cùng máy', 'một máy', 'hai người cùng máy', 'pass and play', 'same device', 'one device', 'xoay bàn', 'xoay bàn cờ', 'rotate', 'turn the board', 'flip'],
+    q: { vi: 'Hai người chơi trên một máy thế nào?', en: 'How do two people play on one device?' },
+    a: {
+      vi: 'Ở menu, bấm “Hai người (cùng máy)”. Mục Bàn cờ cho chọn: đứng yên, hoặc xoay 180° sau mỗi nước để người sắp đi luôn thấy quân mình ở phía dưới. Trong ván, nút ⟲ xoay bàn bất cứ lúc nào.',
+      en: 'In the menu, press “Two players (one device)”. Under Board, choose whether it stays still or turns 180° after each move, so that whoever moves next has their own pieces below. During a game, ⟲ turns it at any time.',
+    },
+    related: ['online', 'computer'],
+  },
+  {
     id: 'moves',
     general: true,
     lesson: 'ranks',
     keys: ['các quân', 'quân cờ', 'pieces', 'cách đi', 'how to move', 'đi thế nào', 'đi như thế nào', 'luật chơi', 'cách chơi', 'rules', 'how to play'],
     q: { vi: 'Các quân đi thế nào?', en: 'How do the pieces move?' },
     a: {
-      vi: 'Mỗi quân có cách đi riêng: bạn hỏi tên từng quân, ví dụ “Ngựa đi thế nào”. Trong ván, bấm vào một quân để thấy mọi ô nó tới được: chấm đỏ nhạt cho quân Đỏ, xanh nhạt cho quân Xanh.',
-      en: 'Each piece has its own move: ask me about one, like “How does the Horse move?” In a game, tap a piece to see every tile it can reach: light red dots for Red, light green for Green.',
+      vi: 'Mỗi quân có cách đi riêng: bạn hỏi tên từng quân, ví dụ “Ngựa đi thế nào”. Trong ván, bấm vào một quân để thấy mọi ô nó tới được: chấm đỏ nhạt cho quân Đỏ, xanh nhạt cho quân Xanh. Đi quân bằng cách kéo thả, hoặc bấm quân rồi bấm ô.',
+      en: 'Each piece has its own move: ask me about one, like “How does the Horse move?” In a game, tap a piece to see every tile it can reach: light red dots for Red, light green for Green. Drag the piece, or tap it and then the tile.',
     },
     related: ['piece-H', 'piece-G', 'piece-K'],
   },
@@ -244,7 +254,7 @@ const TOPICS: Faq[] = [
     keys: ['hiến tế', 'hiến', 'sacrifice', 'hồi sinh', 'resurrect', 'revive', 'bring back', 'sống lại', 'số mạng', 'mấy mạng', 'lives'],
     q: { vi: 'Hiến tế dùng thế nào?', en: 'How does Sacrifice work?' },
     a: {
-      vi: 'Khi còn Diều hoặc Bồ câu và tổng số quân còn sống dưới 10, nút Hiến tế sáng lên. Lính 1 mạng, sĩ quan 2, chỉ huy 3; số mạng nhận lại = số mạng hiến − 1. Đối phương chọn trước: quân nào trở lại, hoặc đặt ở ô nào.',
+      vi: 'Khi còn Diều hoặc Bồ câu và tổng số quân còn sống dưới 10, nút Hiến tế sáng lên; kéo Diều hoặc Bồ câu vào nghĩa địa cũng được. Lính 1 mạng, sĩ quan 2, chỉ huy 3; số mạng nhận lại = số mạng hiến − 1. Đối phương chọn trước: quân nào trở lại, hoặc đặt ở ô nào.',
       en: 'With a Kite or a Pigeon and fewer than 10 pieces alive in all, the Sacrifice button lights up. Soldier 1 life, officer 2, commander 3; lives back = lives given − 1. The opponent chooses first: which pieces return, or on which tiles.',
     },
     related: ['piece-K', 'piece-P'],

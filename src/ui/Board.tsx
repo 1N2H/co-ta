@@ -1,11 +1,11 @@
-import { memo, type CSSProperties } from 'react';
+import { memo, type CSSProperties, type MouseEvent } from 'react';
 import { COLS, FILES, ROWS, colOf, idx, isWhiteTile, rowOf } from '../engine';
 import type { Analysis } from '../engine/rules';
 import type { GameState, Side } from '../engine';
 import { PieceSvg, lookOf, type IconSets, type PieceLook } from './PieceSvg';
 
 /** 'move' covers kills too: the author wants every tile a piece can go to shown the same way. */
-export type TargetKind = 'move' | 'charge' | 'reveal' | 'deploy' | 'chosen';
+export type TargetKind = 'move' | 'charge' | 'reveal' | 'deploy' | 'chosen' | 'express';
 
 interface Props {
   state: GameState;
@@ -35,7 +35,11 @@ interface Props {
   danger?: number[];
   /** Tutorial: darken everything except these tiles. */
   spotlight?: number[];
-  onTileClick: (tile: number) => void;
+  /** Piece being dragged: only a faint copy stays on its tile. */
+  lifted?: number | null;
+  /** Piece just dropped, or a Pigeon that has landed but not yet expressed: drawn on this tile, at once unless `slide`. */
+  held?: { piece: number; tile: number; slide?: boolean } | null;
+  onTileClick?: (tile: number) => void;
 }
 
 /** Possible moves: a lighter red or green, by the piece's own side. The outline keeps them visible on any piece. */
@@ -55,6 +59,18 @@ export function tileXY(t: number, flipped: boolean): [number, number] {
   const y = flipped ? r : ROWS - 1 - r;
   return [M + x + 0.5, M + y + 0.5];
 }
+
+/** The tile under a point of the screen, or null outside the tiles. */
+export function tileAt(svg: Element, clientX: number, clientY: number, flipped: boolean): number | null {
+  const box = svg.getBoundingClientRect();
+  const x = Math.floor(((clientX - box.left) / box.width) * W - M);
+  const y = Math.floor(((clientY - box.top) / box.height) * H - M);
+  if (!(x >= 0 && x < COLS && y >= 0 && y < ROWS)) return null;
+  return idx(flipped ? COLS - 1 - x : x, flipped ? y : ROWS - 1 - y);
+}
+
+/** Width of a tile as a share of the board's width. */
+export const TILE = 1 / W;
 
 /** Wood, river, lines, castles and coordinates: only change when the board is turned. */
 const Ground = memo(function Ground({ flipped }: { flipped: boolean }) {
@@ -150,8 +166,13 @@ const Tiles = memo(function Tiles({ flipped }: { flipped: boolean }) {
   return <>{tiles}</>;
 });
 
-export function Board({ state, analysis, sets, flipped, selectedTile, targets, targetSide = state.turn, labels, lastMove, secretSide, setupPick, marked, ghosts, fallen, traps, ready, danger, spotlight, onTileClick }: Props) {
+/** Drawn again only when something on it changes: callers keep their maps, sets and lists stable. */
+export const Board = memo(function Board({ state, analysis, sets, flipped, selectedTile, targets, targetSide = state.turn, labels, lastMove, secretSide, setupPick, marked, ghosts, fallen, traps, ready, danger, spotlight, lifted, held, onTileClick }: Props) {
   const xy = (t: number) => tileXY(t, flipped);
+  const click = (e: MouseEvent<SVGRectElement>) => {
+    const t = tileAt(e.currentTarget.ownerSVGElement!, e.clientX, e.clientY, flipped);
+    if (t !== null) onTileClick?.(t);
+  };
   const highlight = [];
   if (lastMove) {
     for (const t of [lastMove.from, lastMove.to, lastMove.extra]) {
@@ -168,11 +189,12 @@ export function Board({ state, analysis, sets, flipped, selectedTile, targets, t
   const pieces = state.pieces
     .filter((p) => p.zone === 'board' && p.pos !== null)
     .map((p) => {
-      const [x, y] = xy(p.pos!);
+      const placed = held?.piece === p.id;
+      const [x, y] = xy(placed ? held.tile : p.pos!);
       const look = lookOf(p, secretSide === p.side, analysis.stunned[p.id], analysis.fx[p.id]);
       const picked = setupPick?.has(p.id);
       return (
-        <g key={p.id} className="piece" style={{ transform: `translate(${x}px, ${y}px)` }}>
+        <g key={p.id} className={`piece ${placed && !held.slide ? 'placed' : ''} ${lifted === p.id ? 'lifted' : ''}`} style={{ transform: `translate(${x}px, ${y}px)` }}>
           {marked?.has(p.id) && <rect x={-0.48} y={-0.48} width={0.96} height={0.96} rx={0.14} fill="#ff3b30" opacity={0.55} />}
           <PieceSvg look={{ ...look, secretRanger: look.secretRanger || picked }} set={sets[p.side]} />
         </g>
@@ -184,7 +206,7 @@ export function Board({ state, analysis, sets, flipped, selectedTile, targets, t
     if (kind === 'chosen')
       return <rect key={`m${t}`} x={x - 0.4} y={y - 0.4} width={0.8} height={0.8} rx={0.12} fill="none" stroke="#ff9f0a" strokeWidth={0.08} className="mark" />;
     const own = TARGET_COLOR[targetSide];
-    const fill = kind === 'charge' ? '#ff9f0a' : kind === 'reveal' ? '#f2e85a' : kind === 'deploy' ? '#5ad1ff' : own.fill;
+    const fill = kind === 'charge' ? '#ff9f0a' : kind === 'reveal' ? '#f2e85a' : kind === 'deploy' || kind === 'express' ? '#5ad1ff' : own.fill;
     return (
       <circle
         key={`m${t}`}
@@ -205,7 +227,10 @@ export function Board({ state, analysis, sets, flipped, selectedTile, targets, t
       <Ground flipped={flipped} />
       {highlight}
       <Tiles flipped={flipped} />
-      {pieces}
+      {/* Turning the board is a cut (with a short fade), not 39 pieces sliding across each other. */}
+      <g key={flipped ? 'green' : 'red'} className="pieces">
+        {pieces}
+      </g>
       {fallen?.map((f) => {
         const [x, y] = xy(f.tile);
         // It died by its own move: it first slides there, like any other piece.
@@ -281,22 +306,7 @@ export function Board({ state, analysis, sets, flipped, selectedTile, targets, t
           </g>
         );
       })}
-      {/* Click layer */}
-      {Array.from({ length: COLS * ROWS }, (_, t) => {
-        const [x, y] = xy(t);
-        return (
-          <rect
-            key={`c${t}`}
-            x={x - 0.5}
-            y={y - 0.5}
-            width={1}
-            height={1}
-            fill="transparent"
-            onClick={() => onTileClick(t)}
-            style={{ cursor: 'pointer' }}
-          />
-        );
-      })}
+      {onTileClick && <rect className="clicks" x={M} y={M} width={COLS} height={ROWS} fill="transparent" onClick={click} />}
     </svg>
   );
-}
+});

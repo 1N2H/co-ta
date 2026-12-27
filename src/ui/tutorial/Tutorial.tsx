@@ -159,7 +159,6 @@ export function Tutorial({ lang, setLang, iconSets, at: asked, onExit }: Props) 
             fallen={fallen}
             traps={traps}
             spotlight={lesson.spotlight?.map(parseTile)}
-            onTileClick={() => {}}
           />
           <BoardZoom lang={lang} />
         </main>

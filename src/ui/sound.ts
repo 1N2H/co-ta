@@ -14,6 +14,21 @@ let on = (() => {
 })();
 let ctx: AudioContext | null = null;
 
+// Starting the audio takes a moment on phones: do it right after the first tap, not during the first move.
+if (typeof window !== 'undefined')
+  window.addEventListener(
+    'pointerup',
+    () =>
+      setTimeout(() => {
+        try {
+          if (on) ctx ??= new AudioContext();
+        } catch {
+          /* no audio on this device */
+        }
+      }, 50),
+    { once: true },
+  );
+
 export const soundOn = () => on;
 export function setSound(v: boolean) {
   on = v;

@@ -128,7 +128,6 @@ export function ReplayView({ final: last, result, meta, lang, iconSets, initialF
             lastMove={lastMove}
             fallen={lossesOf(states[i - 1], state, null)}
             secretSide={null}
-            onTileClick={() => {}}
           />
           <BoardZoom lang={lang} />
         </main>
@@ -141,7 +140,13 @@ export function ReplayView({ final: last, result, meta, lang, iconSets, initialF
               <button onClick={() => setI(Math.max(0, i - 1))} aria-label={p.prev} title={p.prev}>
                 ‹
               </button>
-              <button onClick={() => setPlaying((x) => !x)} className="primary play" title={playing ? p.pause : p.play}>
+              <button
+                onClick={() => {
+                  // From the last move, Play starts the game over.
+                  if (!playing && i >= n) setI(0);
+                  setPlaying(!playing);
+                }}
+                className="primary play" title={playing ? p.pause : p.play}>
                 {playing ? `⏸ ${p.pause}` : `▶ ${p.play}`}
               </button>
               <button onClick={() => setI(Math.min(n, i + 1))} aria-label={p.next} title={p.next}>

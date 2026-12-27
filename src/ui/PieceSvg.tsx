@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import type { Piece, PieceType, Side } from '../engine';
 import type { PieceFx } from '../engine/rules';
 
@@ -66,7 +67,17 @@ export function lookOf(p: Piece, showSecret: boolean, stunned: boolean, fx?: Pie
   };
 }
 
-export function PieceSvg({ look, set }: { look: PieceLook; set: IconSet }) {
+/** Same picture? Looks are made anew on every render, so they are compared by what they say. */
+const sameLook = (a: PieceLook, b: PieceLook) =>
+  a.type === b.type &&
+  a.side === b.side &&
+  !a.ranger === !b.ranger &&
+  !a.secretRanger === !b.secretRanger &&
+  !a.stunned === !b.stunned &&
+  !a.dim === !b.dim &&
+  FX_ORDER.every((g) => a.fx?.[g] === b.fx?.[g]);
+
+export const PieceSvg = memo(function PieceSvg({ look, set }: { look: PieceLook; set: IconSet }) {
   const icon = look.ranger ? 'R' : look.type;
   const commander = look.type === 'L' || look.type === 'A' || look.type === 'M';
   const soldier = look.type === 'T';
@@ -87,7 +98,7 @@ export function PieceSvg({ look, set }: { look: PieceLook; set: IconSet }) {
       {look.fx && <FxBadges fx={look.fx} />}
     </g>
   );
-}
+}, (a, b) => a.set === b.set && sameLook(a.look, b.look));
 
 export type Glyph = 'boost' | 'discourage' | 'stun' | 'tied';
 
