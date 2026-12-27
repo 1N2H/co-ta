@@ -7,7 +7,7 @@ export const usePwa = () => useSyncExternalStore(pwa.subscribe, pwa.get);
 
 const S = {
   vi: {
-    install: '📲 Cài ứng dụng',
+    install: 'Cài ứng dụng',
     iosTitle: 'Cài Cờ Ta lên iPhone/iPad',
     iosSteps: 'Mở trang này bằng Safari, bấm nút Chia sẻ (ô vuông có mũi tên lên), rồi chọn “Thêm vào MH chính”.',
     close: 'Đóng',
@@ -17,7 +17,7 @@ const S = {
     later: 'Để sau',
   },
   en: {
-    install: '📲 Install the app',
+    install: 'Install the app',
     iosTitle: 'Install Cờ Ta on iPhone/iPad',
     iosSteps: 'Open this page in Safari, tap the Share button (square with an up arrow), then “Add to Home Screen”.',
     close: 'Close',
@@ -36,14 +36,14 @@ export function InstallButton({ lang }: { lang: Lang }) {
   if (st.installed) return null;
   if (st.canInstall)
     return (
-      <button className="big install-btn" onClick={() => void pwa.install()}>
+      <button className="ghost" onClick={() => void pwa.install()}>
         {t.install}
       </button>
     );
   if (!isIos()) return null;
   return (
     <>
-      <button className="big install-btn" onClick={() => setIosHelp(true)}>
+      <button className="ghost" onClick={() => setIosHelp(true)}>
         {t.install}
       </button>
       {iosHelp && (

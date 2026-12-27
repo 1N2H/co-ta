@@ -4,7 +4,7 @@ import type { Lang } from '../i18n';
 
 const S = {
   vi: {
-    title: '🎤 Thử micro (HURRAH)',
+    title: 'Thử micro (HURRAH)',
     hint: 'Bấm Bắt đầu rồi hét “HURRAAAH!!” thật to như khi chơi. Phải là tiếng hét thật, kéo dài một chút: thì thầm, gõ hay thổi vào micro không được tính. Vạch đậm là ngưỡng cần đạt, vạch đỏ là mức to nhất. Con số “to nhất” cho biết máy bạn ghi được tới đâu; gửi con số này cho đội làm game nếu hét hết cỡ mà vẫn không qua.',
     start: 'Bắt đầu',
     stop: 'Dừng',
@@ -16,7 +16,7 @@ const S = {
     noMic: 'Không dùng được micro (không có micro hoặc chưa cho phép).',
   },
   en: {
-    title: '🎤 Test microphone (HURRAH)',
+    title: 'Test microphone (HURRAH)',
     hint: 'Press Start and shout “HURRAAAH!!” as you would in a game. It must be a real shout, held for a moment: whispering, tapping or blowing does not count. The dark mark is the threshold, the red one your loudest. “Loudest” shows what your device records; send that number to the game team if your loudest shout still fails.',
     start: 'Start',
     stop: 'Stop',

@@ -33,9 +33,9 @@ export function RatingChart({ points, start, lang }: { points: RatingPoint[]; st
             </text>
           </g>
         ))}
-        <path d={path} fill="none" stroke="#c98d1c" strokeWidth={2.5} strokeLinejoin="round" />
+        <path d={path} fill="none" stroke="#c23b27" strokeWidth={2.5} strokeLinejoin="round" />
         {data.map((d, i) => (
-          <circle key={i} cx={x(i)} cy={y(d.rating)} r={data.length > 40 ? 0 : 3} fill="#c98d1c" />
+          <circle key={i} cx={x(i)} cy={y(d.rating)} r={data.length > 40 ? 0 : 3} fill="#c23b27" />
         ))}
         {w > 320 && (
           <>

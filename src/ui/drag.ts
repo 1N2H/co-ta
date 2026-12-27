@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { TILE, tileAt } from './Board';
+import { TILE, tileAt, tileXY } from './Board';
 
 /** What the game screen tells the drag: asked at the moment it matters, so always up to date. */
 export interface DragApi {
@@ -51,11 +51,9 @@ export function useDrag(api: DragApi) {
     const lit = tile !== null && now.current.isTarget(tile);
     over.current.style.opacity = lit ? '1' : '0';
     if (lit) {
-      // The tile under the finger, found again from the point itself: no need to know the board's margins here.
-      const col = Math.round((g.x - box.left) / size - box.width / size / 2);
-      const row = Math.round((g.y - box.top) / size - box.height / size / 2 - 0.5);
+      const [x, y] = tileXY(tile, now.current.flipped);
       over.current.style.width = over.current.style.height = `${size}px`;
-      over.current.style.transform = `translate(${box.left + box.width / 2 + (col - 0.5) * size}px, ${box.top + box.height / 2 + row * size}px)`;
+      over.current.style.transform = `translate(${box.left + (x - 0.5) * size}px, ${box.top + (y - 0.5) * size}px)`;
     }
   }, []);
 

@@ -1,4 +1,6 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
+import boatGreen from './art/boat-green.svg';
+import boatRed from './art/boat-red.svg';
 import { Game, type GameConfig } from './ui/Game';
 import { Rules } from './ui/Rules';
 import { reportsGames } from './ui/aiProfile';
@@ -69,6 +71,14 @@ const load = <T,>(k: string, d: T): T => {
   }
 };
 
+const save = (k: string, v: unknown) => {
+  try {
+    localStorage.setItem(k, JSON.stringify(v));
+  } catch {
+    /* storage unavailable */
+  }
+};
+
 export default function App() {
   const [iconSets, setIconSets] = useState<IconSets>(() => {
     const old = load<IconSet>('cota.icons', 'vn');
@@ -94,6 +104,7 @@ function Screens({ iconSets, setIconSets }: { iconSets: IconSets; setIconSets: (
   const [level, setLevel] = useState<BotLevel>(() => load<BotLevel>('cota.level', 'normal'));
   const [variant, setVariant] = useState<Variant>(() => load<Variant>('cota.variant', 'standard'));
   const [rotate, setRotate] = useState(rotates);
+  const [dialog, setDialog] = useState<'bot' | 'pvp' | 'options' | null>(null);
   const t = strings(lang);
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -106,11 +117,7 @@ function Screens({ iconSets, setIconSets }: { iconSets: IconSets; setIconSets: (
   const setIconSet = (side: Side, s: IconSet) => {
     const next = { ...iconSets, [side]: s };
     setIconSets(next);
-    try {
-      localStorage.setItem('cota.iconSets', JSON.stringify(next));
-    } catch {
-      /* storage unavailable */
-    }
+    save('cota.iconSets', next);
   };
 
   if (screen.kind === 'game')
@@ -146,7 +153,7 @@ function Screens({ iconSets, setIconSets }: { iconSets: IconSets; setIconSets: (
     );
   if (screen.kind === 'archive')
     return (
-      <Suspense fallback={<div className="loading">…</div>}>
+      <Suspense fallback={<div className="online-page loading">…</div>}>
         <ArchivePage lang={lang} iconSets={iconSets} onBack={() => setScreen({ kind: 'menu' })} />
       </Suspense>
     );
@@ -177,158 +184,197 @@ function Screens({ iconSets, setIconSets }: { iconSets: IconSets; setIconSets: (
     );
   if (screen.kind === 'rules') return <Rules lang={lang} iconSet={iconSets.red} onBack={() => setScreen({ kind: 'menu' })} />;
 
-  const start = (config: GameConfig) => setScreen({ kind: 'game', config, key: Date.now() });
+  const start = (config: GameConfig) => {
+    setDialog(null);
+    setScreen({ kind: 'game', config, key: Date.now() });
+  };
   const pz = puzzleBadge();
   const current = loadCurrent();
   const { online } = pwaState;
 
+  const vi = lang === 'vi';
+  const modeSelect = (
+    <>
+      <label>
+        {vi ? 'Chế độ' : 'Mode'}
+        <select
+          value={variant}
+          onChange={(e) => {
+            const v = e.target.value as Variant;
+            setVariant(v);
+            save('cota.variant', v);
+          }}
+        >
+          <option value="standard">{vi ? 'Tiêu chuẩn (đầy đủ luật)' : 'Standard (full rules)'}</option>
+          <option value="beginner">{vi ? 'Nhập môn (ít quân, luật đơn giản)' : 'Beginner (fewer pieces, simpler rules)'}</option>
+        </select>
+      </label>
+      {variant === 'beginner' && (
+        <p className="muted small">
+          {vi
+            ? 'Không có Gián điệp, Quân nhạc, Bồ câu, Biệt kích và Hiến tế; mỗi bên bớt Ngựa, Xe bên phải và Pháo bên trái. Hợp cho người mới, nhất là người đã biết cờ tướng.'
+            : 'No Spy, Band, Pigeon, Rangers or sacrifice, and each side plays without its right Horse and Chariot and left Gun. Good for newcomers, especially xiangqi players.'}
+        </p>
+      )}
+    </>
+  );
+  const go = (
+    <button className="primary big" onClick={() => start({ mode: dialog === 'bot' ? 'bot' : 'pvp', humanSide: dialog === 'bot' ? humanSide : 'red', level, variant })}>
+      {vi ? 'Vào trận' : 'To battle'}
+    </button>
+  );
+
   return (
     <div className="menu">
-      <div className="logo">
-        {(['L', 'M', 'K'] as const).map((p, i) => (
-          <svg key={p} viewBox="-0.5 -0.5 1 1" width={72} height={72}>
-            <PieceSvg look={{ type: p, side: i === 1 ? 'green' : 'red' }} set={iconSets[i === 1 ? 'green' : 'red']} />
-          </svg>
+      <div className="lang-switch" role="group" aria-label={t.language}>
+        {(['en', 'vi'] as Lang[]).map((l) => (
+          <button key={l} className={l === lang ? 'on' : ''} aria-pressed={l === lang} onClick={() => setLang(l)}>
+            {l === 'en' ? 'English' : 'Tiếng Việt'}
+          </button>
         ))}
       </div>
-      <h1>{t.title}</h1>
-      <p className="subtitle">{t.subtitle}</p>
-      <PlayedCounter lang={lang} />
+      {/* The two words of the name stand on the two banks of the river. */}
+      <header className="masthead">
+        <p className="subtitle">{t.subtitle}</p>
+        <h1 aria-label={t.title}>
+          <span>Cờ</span>
+          <i className="water">
+            <img src={boatGreen} alt="" />
+            <img src={boatRed} alt="" />
+          </i>
+          <span>Ta</span>
+        </h1>
+      </header>
 
       <div className="menu-buttons">
         {current && (
           <button className="primary big resume-btn" onClick={() => setScreen({ kind: 'game', config: current.config, resume: current, key: Date.now() })}>
-            ▶ {lang === 'vi' ? 'Chơi tiếp ván dở' : 'Continue your game'}
+            {vi ? 'Chơi tiếp ván dở' : 'Continue your game'}
             <small>
               {localSheet(current.config, lang, current.startedAt).event} · {t.plies(current.state.history.length)}
             </small>
           </button>
         )}
         {ONLINE && (
-          <button className="primary big online-btn" disabled={!online} onClick={() => setScreen({ kind: 'online' })}>
-            🌐 {lang === 'vi' ? 'Chơi online' : 'Play online'}
+          <button className={`big online-btn ${current ? '' : 'primary'}`} disabled={!online} onClick={() => setScreen({ kind: 'online' })}>
+            {vi ? 'Chơi online' : 'Play online'}
           </button>
         )}
-        <button className="big puzzle-btn" onClick={() => setScreen({ kind: 'puzzle' })}>
-          🧩 {lang === 'vi' ? 'Đố hôm nay' : 'Daily puzzle'}
-          {pz.solved ? ' ✓' : ''}
-          {pz.streak > 0 ? ` · 🔥${pz.streak}` : ''}
-        </button>
-        <div className="bot-row">
-          <button className="primary big" onClick={() => start({ mode: 'pvp', humanSide: 'red', level, variant })}>
-            {t.passPlay}
-          </button>
-          <div className="opts">
-            <label>
-              {t.rotate}
-              <select
-                value={rotate ? 'on' : 'off'}
-                onChange={(e) => {
-                  setRotate(e.target.value === 'on');
-                  setRotates(e.target.value === 'on');
-                }}
-              >
-                <option value="off">{t.rotateOff}</option>
-                <option value="on">{t.rotateOn}</option>
-              </select>
-            </label>
-          </div>
-        </div>
-        <div className="bot-row">
-          <button className="primary big" onClick={() => start({ mode: 'bot', humanSide, level, variant })}>
+        <div className="pair">
+          <button className="big" onClick={() => setDialog('bot')}>
             {t.vsBot}
           </button>
-          <div className="opts">
-            <label>
-              {t.youPlay}
-              <select value={humanSide} onChange={(e) => setHumanSide(e.target.value as Side)}>
-                <option value="red">{t.red}</option>
-                <option value="green">{t.green}</option>
-              </select>
-            </label>
-            <label>
-              {t.level}
-              <select
-                value={level}
-                onChange={(e) => {
-                  const v = e.target.value as BotLevel;
-                  setLevel(v);
-                  try {
-                    localStorage.setItem('cota.level', JSON.stringify(v));
-                  } catch {
-                    /* storage unavailable */
-                  }
-                }}
-              >
-                <option value="easy">{t.easy}</option>
-                <option value="normal">{t.normal}</option>
-                <option value="hard">{lang === 'vi' ? 'Khó' : 'Hard'}</option>
-                <option value="expert">{lang === 'vi' ? 'Cao thủ' : 'Expert'}</option>
-              </select>
-            </label>
-          </div>
+          <button className="big" onClick={() => setDialog('pvp')}>
+            {t.passPlay}
+          </button>
         </div>
-        <label className="variant">
-          {lang === 'vi' ? 'Chế độ' : 'Mode'}
-          <select
-            value={variant}
-            onChange={(e) => {
-              const v = e.target.value as Variant;
-              setVariant(v);
-              try {
-                localStorage.setItem('cota.variant', JSON.stringify(v));
-              } catch {
-                /* storage unavailable */
-              }
-            }}
-          >
-            <option value="standard">{lang === 'vi' ? 'Tiêu chuẩn (đầy đủ luật)' : 'Standard (full rules)'}</option>
-            <option value="beginner">{lang === 'vi' ? 'Nhập môn (ít quân, luật đơn giản)' : 'Beginner (fewer pieces, simpler rules)'}</option>
-          </select>
-        </label>
-        {variant === 'beginner' && (
-          <p className="variant-hint">
-            {lang === 'vi'
-              ? 'Không có Gián điệp, Quân nhạc, Bồ câu, Biệt kích và Hiến tế; mỗi bên bớt Ngựa, Xe bên phải và Pháo bên trái — hợp cho người mới, nhất là người đã biết cờ tướng.'
-              : 'No Spy, Band, Pigeon, Rangers or sacrifice, and each side plays without its right Horse and Chariot and left Gun — ideal for newcomers, especially xiangqi players.'}
-          </p>
-        )}
-        <button className="big" onClick={() => setScreen({ kind: 'archive' })}>
-          📜 {lang === 'vi' ? 'Ván đã chơi' : 'Played games'}
-        </button>
-        <button className="big" onClick={() => setScreen({ kind: 'help' })}>
-          ❓ {lang === 'vi' ? 'Hướng dẫn' : 'Help'}
-        </button>
-        <InstallButton lang={lang} />
+        <nav className="menu-links">
+          <button className="ghost" onClick={() => setScreen({ kind: 'help' })}>
+            {vi ? 'Học chơi' : 'Learn to play'}
+          </button>
+          <button className="ghost" onClick={() => setScreen({ kind: 'puzzle' })}>
+            {vi ? 'Đố hôm nay' : 'Daily puzzle'}
+            {pz.solved ? ' ✓' : ''}
+            {pz.streak > 0 && <em title={vi ? `Chuỗi ${pz.streak} ngày` : `${pz.streak}-day streak`}>{pz.streak}</em>}
+          </button>
+          <button className="ghost" onClick={() => setScreen({ kind: 'archive' })}>
+            {vi ? 'Ván đã chơi' : 'Played games'}
+          </button>
+          <button className="ghost" onClick={() => setDialog('options')}>
+            {vi ? 'Tuỳ chọn' : 'Options'}
+          </button>
+          <InstallButton lang={lang} />
+        </nav>
       </div>
       <OfflineNote lang={lang} />
 
-      <div className="settings">
-        {(['red', 'green'] as Side[]).map((side) => (
-          <label key={side}>
-            {t.iconSet} · {side === 'red' ? t.red : t.green}
-            <select value={iconSets[side]} onChange={(e) => setIconSet(side, e.target.value as IconSet)}>
-              <option value="vn">{t.iconVn}</option>
-              <option value="intl">{t.iconIntl}</option>
-            </select>
-          </label>
-        ))}
-        <label>
-          {t.language}
-          <select value={lang} onChange={(e) => setLang(e.target.value as Lang)}>
-            <option value="vi">Tiếng Việt</option>
-            <option value="en">English</option>
-          </select>
-        </label>
-      </div>
-      {reportsGames && (
-        <p className="muted small">
-          {lang === 'vi'
-            ? 'Ván đấu với máy và ván hai người cùng máy, khi chơi xong, được gửi lên máy chủ để đếm và để máy học: chỉ có nước đi và kết quả, không có tên. Khi app gặp lỗi, nội dung lỗi cũng được gửi, không có tên.'
-            : 'Games against the computer and on one shared device are sent to the server when they end, to be counted and for the computer to learn from: moves and result only, no names. If the app runs into an error, the error is sent too, without names.'}
-        </p>
+      <footer>
+        <PlayedCounter lang={lang} />
+        {reportsGames && (
+          <p>
+            {vi
+              ? 'Ván đấu với máy và ván hai người cùng máy, khi chơi xong, được gửi lên máy chủ để đếm và để máy học: chỉ có nước đi và kết quả, không có tên. Khi app gặp lỗi, nội dung lỗi cũng được gửi, không có tên.'
+              : 'Games against the computer and on one shared device are sent to the server when they end, to be counted and for the computer to learn from: moves and result only, no names. If the app runs into an error, the error is sent too, without names.'}
+          </p>
+        )}
+        <p>{t.prototype}</p>
+      </footer>
+
+      {dialog && (
+        <div className="modal-bg" onClick={() => setDialog(null)}>
+          <div className="modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+            <h3>{dialog === 'bot' ? t.vsBot : dialog === 'pvp' ? t.passPlay : vi ? 'Tuỳ chọn' : 'Options'}</h3>
+            {dialog === 'bot' && (
+              <>
+                <label>
+                  {t.youPlay}
+                  <select value={humanSide} onChange={(e) => setHumanSide(e.target.value as Side)}>
+                    <option value="red">{t.red}</option>
+                    <option value="green">{t.green}</option>
+                  </select>
+                </label>
+                <label>
+                  {t.level}
+                  <select
+                    value={level}
+                    onChange={(e) => {
+                      const v = e.target.value as BotLevel;
+                      setLevel(v);
+                      save('cota.level', v);
+                    }}
+                  >
+                    <option value="easy">{t.easy}</option>
+                    <option value="normal">{t.normal}</option>
+                    <option value="hard">{vi ? 'Khó' : 'Hard'}</option>
+                    <option value="expert">{vi ? 'Cao thủ' : 'Expert'}</option>
+                  </select>
+                </label>
+                {modeSelect}
+                {go}
+              </>
+            )}
+            {dialog === 'pvp' && (
+              <>
+                <label>
+                  {t.rotate}
+                  <select
+                    value={rotate ? 'on' : 'off'}
+                    onChange={(e) => {
+                      setRotate(e.target.value === 'on');
+                      setRotates(e.target.value === 'on');
+                    }}
+                  >
+                    <option value="off">{t.rotateOff}</option>
+                    <option value="on">{t.rotateOn}</option>
+                  </select>
+                </label>
+                {modeSelect}
+                {go}
+              </>
+            )}
+            {dialog === 'options' &&
+              (['red', 'green'] as Side[]).map((side) => (
+                <label key={side} className="icon-choice">
+                  {t.iconSet} · {side === 'red' ? t.red : t.green}
+                  <span className="logo">
+                    {(['L', 'M', 'K', 'T'] as const).map((p) => (
+                      <svg key={p} viewBox="-0.5 -0.5 1 1" width={48} height={48} aria-hidden="true">
+                        <PieceSvg look={{ type: p, side }} set={iconSets[side]} />
+                      </svg>
+                    ))}
+                  </span>
+                  <select value={iconSets[side]} onChange={(e) => setIconSet(side, e.target.value as IconSet)}>
+                    <option value="vn">{t.iconVn}</option>
+                    <option value="intl">{t.iconIntl}</option>
+                  </select>
+                </label>
+              ))}
+            <button className="ghost" onClick={() => setDialog(null)}>
+              {vi ? 'Đóng' : 'Close'}
+            </button>
+          </div>
+        </div>
       )}
-      <p className="muted small">{t.prototype}</p>
     </div>
   );
 }

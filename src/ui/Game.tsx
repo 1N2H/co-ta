@@ -34,6 +34,7 @@ import { graveOf, lossesOf, walksIntoSurround } from './losses';
 import { play, setSound, soundOn } from './sound';
 import { useDrag } from './drag';
 import { MoveList } from './MoveList';
+import { SoundIcon, TurnIcon } from './icons';
 import { rotates } from './rotate';
 
 export type { GameConfig } from './useLocalController';
@@ -64,8 +65,10 @@ interface ViewProps {
   lang: Lang;
   iconSets: IconSets;
   onExit: () => void;
-  /** Extra content above the board (players and clocks in online games). */
+  /** Extra content above the board (the invitation to an online game). */
   top?: ReactNode;
+  /** Who plays a side, with the clock (online games). */
+  seat?: (side: Side) => ReactNode;
 }
 
 /** A local game: two players on one device, or one player against the computer. */
@@ -74,7 +77,7 @@ export function Game({ config, resume, lang, iconSets, onExit, onNew }: { config
   return <GameView c={{ ...c, newGame: onNew }} lang={lang} iconSets={iconSets} onExit={onExit} />;
 }
 
-export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
+export function GameView({ c, lang, iconSets, onExit, top, seat }: ViewProps) {
   const t = strings(lang);
   const names = PIECE_NAMES[lang];
   const sideName = (s: Side) => (s === 'red' ? t.red : t.green);
@@ -427,27 +430,27 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
     return () => clearTimeout(timer);
   }, [turning, facing, game.result, phase.kind]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const pips = (side: Side) => (
-    <span className="pips" role="img" aria-label={`${t.charges}: ${game.charges[side]}/3`}>
+  /** War drums: one for each charge that is left. */
+  const drums = (side: Side) => (
+    <span className="drums" role="img" title={t.charges} aria-label={`${t.charges}: ${game.charges[side]}/3`}>
       {[0, 1, 2].map((i) => (
         <i key={i} className={i < game.charges[side] ? 'on' : ''} />
       ))}
+      <small>{t.charges}</small>
     </span>
   );
+  const acting = phase.kind === 'setup' ? phase.side : actor;
   const dais = (side: Side) => {
     const waiting = game.pieces.filter((p) => p.side === side && p.zone === 'dais');
     const grave = graveOf(game, side);
     return (
-      <div className={`dais dais-${side}`}>
-        <div className="dais-title dais-head">
-          <span>
-            {sideName(side)} · {t.dais}
-          </span>
-          <span className={`dais-charges charge-row ${side}`} title={t.charges}>
-            <small>{t.charges}</small>
-            {pips(side)}
-          </span>
+      <div className={`dais dais-${side} ${!game.result && acting === side ? 'now' : ''}`}>
+        <div className="house">
+          <b>{t.house[side]}</b>
+          <small>{t.land[side]}</small>
         </div>
+        {drums(side)}
+        {seat?.(side)}
         <div className="dais-slots">
           {waiting.map((p) => (
             <button
@@ -469,7 +472,7 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
             {t.sacHere}
           </button>
         ) : (
-          <div className="dais-title small">{t.graveyard}</div>
+          <div className="grave-title">{t.graveyard}</div>
         )}
         <div className="grave">
           {grave.map((p) => (
@@ -520,10 +523,10 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
               setSoundOn(!sound);
             }}
           >
-            {sound ? '🔊' : '🔇'}
+            <SoundIcon on={sound} />
           </button>
           <button className="ghost" onClick={() => setFlipped((f) => !f)} aria-label={t.flip}>
-            ⟲ <span className="wide-only">{t.flip}</span>
+            <TurnIcon /> <span className="wide-only">{t.flip}</span>
           </button>
         </div>
       </header>
@@ -576,6 +579,15 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
           )}
           {dais(bottomSide)}
           <div className="panel">
+            <section className="log">
+              <h3>{t.moves}</h3>
+              <MoveList history={game.history} />
+              {c.sheet && game.history.length > 0 && <ScoresheetActions meta={c.sheet} history={game.history} result={game.result} lang={lang} />}
+            </section>
+            <button className={`hurrah-btn ${charging ? 'on' : ''}`} onClick={toggleCharging} disabled={!humanTurn || !!sac.offer || !!express || chargers.size === 0} aria-pressed={charging} title={t.chargeHowTo}>
+              <b>HURRAH!</b>
+            </button>
+            <section className="orders">
             {/* Beside the board (under it on a phone held upright), never over it: the last move must stay visible. */}
             {modal?.kind === 'over' && game.result && (
               <section className="over-card" role="status">
@@ -583,7 +595,7 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
                   ✕
                 </button>
                 <h3 className="over-title">
-                  {game.result.winner === null ? '🤝' : c.shared || c.controls(game.result.winner) ? '🏆' : '🏳️'} {game.result.winner ? t.winner(sideName(game.result.winner)) : t.draw}
+                  {game.result.winner ? t.winner(sideName(game.result.winner)) : t.draw}
                 </h3>
                 <p className="muted">
                   {t.reasons[game.result.reason]} · {t.plies(game.history.length)}
@@ -626,9 +638,6 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
                   <span className="nowrap">{hint === 'thinking' ? '…' : t.hint}</span>
                 </button>
               )}
-              <button className={`hurrah-btn ${charging ? 'on' : ''}`} onClick={toggleCharging} disabled={!humanTurn || !!sac.offer || !!express || chargers.size === 0} aria-pressed={charging} title={t.chargeHowTo}>
-                HURRAH!
-              </button>
             </div>
             <div className="actions minor">
               <button
@@ -649,26 +658,16 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
                 {t.resign}
               </button>
             </div>
-            {charging && <p className="hint-line">📣 {[...shownTargets.values()].includes('charge') ? t.chargeHere : t.chargePick}</p>}
-            {/* Only on an upright phone, where the other side's box is far down the page. */}
-            <div className="charges">
-              <h3 style={{ margin: '0 0 4px' }}>{t.charges}</h3>
-              {(['red', 'green'] as Side[]).map((side) => (
-                <div key={side} className={`charge-row ${side}`}>
-                  <span>{sideName(side)}</span>
-                  {pips(side)}
-                </div>
-              ))}
-            </div>
+            {charging && <p className="hint-line">{[...shownTargets.values()].includes('charge') ? t.chargeHere : t.chargePick}</p>}
             {hinted && (
               <p className="hint-line">
-                💡 {t.hintIs} <b>{hintSan}</b> — {hinted.piece >= 0 ? names[game.pieces[hinted.piece].type] : t.skip}
+                {t.hintIs} <b>{hintSan}</b> — {hinted.piece >= 0 ? names[game.pieces[hinted.piece].type] : t.skip}
                 {hinted.piece >= 0 && ` → ${tileName(hinted.to)}`}
               </p>
             )}
             {fallen.some((f) => f.surround) && (
               <p className="hint-line surround-note" role="status">
-                ⚠ {lang === 'vi' ? 'Bị vây' : 'Surrounded'}:{' '}
+                {lang === 'vi' ? 'Bị vây' : 'Surrounded'}:{' '}
                 {fallen
                   .filter((f) => f.surround)
                   .map((f) => `${names[f.look.ranger ? 'R' : f.look.type]} ${tileName(f.tile)} ${f.captured ? (lang === 'vi' ? 'bị bắt sống' : 'captured') : lang === 'vi' ? 'bị hạ' : 'destroyed'}`)
@@ -715,9 +714,6 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
               </span>
               <span className="muted">{lang === 'vi' ? 'màu = phe gây ra' : 'colour = side that caused it'}</span>
             </div>
-            <h3>{t.moves}</h3>
-            <MoveList history={game.history} />
-            {c.sheet && game.history.length > 0 && <ScoresheetActions meta={c.sheet} history={game.history} result={game.result} lang={lang} />}
             {selected !== null && (
               <p className="hint">
                 {names[game.pieces[selected].type === 'T' && game.pieces[selected].ranger && game.pieces[selected].revealed ? 'R' : game.pieces[selected].type]}
@@ -730,6 +726,7 @@ export function GameView({ c, lang, iconSets, onExit, top }: ViewProps) {
                 {[...shownTargets.values()].includes('charge') ? t.chargeHere : t.chargeHowTo}
               </p>
             )}
+            </section>
           </div>
         </aside>
       </div>

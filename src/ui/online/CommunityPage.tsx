@@ -163,7 +163,7 @@ function Friends({ uid, c, s, onProfile, setTab, setChatWith }: Props) {
       {blocked.length > 0 && (
         <div className="card">
           <h3>
-            🚫 {c.blockedList} ({blocked.length})
+            {c.blockedList} ({blocked.length})
           </h3>
           <ul className="people">
             {blocked.map((x) => (
@@ -333,7 +333,7 @@ function News(p: Props) {
     <>
       {isStaff(profile.role) && !writing && (
         <button className="primary" onClick={() => setWriting(true)}>
-          ✎ {c.write}
+          {c.write}
         </button>
       )}
       {writing && <Editor {...p} onDone={() => setWriting(false)} />}
@@ -345,13 +345,13 @@ function News(p: Props) {
             <li key={a.id}>
               <button onClick={() => setOpen(a.id)}>
                 <span className="news-meta muted small">
-                  {a.pinned ? `📌 ${c.pinned} · ` : ''}
+                  {a.pinned ? `${c.pinned} · ` : ''}
                   {c.sections[a.section] ?? a.section} · {new Date(a.createdAt).toLocaleDateString(p.lang)}
                 </span>
                 <b>{a.title}</b>
                 <span className="muted small">
                   {a.authorName}
-                  {a.authorRole ? ` · ${c.staff[a.authorRole]}` : ''} · 💬 {a.comments}
+                  {a.authorRole ? ` · ${c.staff[a.authorRole]}` : ''} · {c.comments} ({a.comments})
                   {a.poll ? ' · 📊' : ''}
                 </span>
               </button>
@@ -409,7 +409,7 @@ function ArticleView({ uid, lang, c, s, a, onBack, onProfile }: Props & { a: Art
       <div className="article-body">{a.body}</div>
       {a.poll && (
         <div className="poll">
-          <b>📊 {a.poll.question}</b>
+          <b>{a.poll.question}</b>
           {a.poll.options.map((o, i) => {
             const pct = total ? Math.round((100 * o.votes) / total) : 0;
             return (

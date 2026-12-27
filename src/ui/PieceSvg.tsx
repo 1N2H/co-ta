@@ -6,7 +6,7 @@ export type IconSet = 'vn' | 'intl';
 /** Each side may use its own symbol set (Asian vs European version); only colour marks the side. */
 export type IconSets = Record<Side, IconSet>;
 
-export const SIDE_COLOR: Record<Side, string> = { red: '#d8232a', green: '#1d8a3c' };
+export const SIDE_COLOR: Record<Side, string> = { red: '#c23b27', green: '#236846' };
 
 const ICON_TYPES: (PieceType | 'R')[] = ['L', 'A', 'M', 'S', 'B', 'P', 'E', 'K', 'H', 'G', 'C', 'T', 'R'];
 
@@ -84,11 +84,11 @@ export const PieceSvg = memo(function PieceSvg({ look, set }: { look: PieceLook;
   const scale = commander ? 1.04 : soldier ? 0.9 : 1;
   return (
     <g transform={`scale(${scale})`} opacity={look.dim ? 0.45 : 1}>
-      {/* Drop shadow drawn as two plain shapes: an SVG blur filter on every piece is slow on phones. */}
-      <path d={TOKEN} transform="translate(0.03 0.065)" stroke="#000" strokeWidth={0.14} strokeLinejoin="round" opacity={0.13} />
-      <path d={TOKEN} transform="translate(0.02 0.04)" stroke="#000" strokeWidth={0.12} strokeLinejoin="round" opacity={0.22} />
-      <path d={TOKEN} fill="#fbf8ea" stroke="#fbf8ea" strokeWidth={0.12} strokeLinejoin="round" />
-      <path d={TOKEN} fill="none" stroke={commander ? '#8a7b52' : '#c9c0a0'} strokeWidth={commander ? 0.03 : 0.015} strokeLinejoin="round" />
+      {/* A printed block: ink underneath, paper on top, one ink line around. */}
+      <path d={TOKEN} transform="translate(0 0.075)" fill="#1b1512" stroke="#1b1512" strokeWidth={0.125} strokeLinejoin="round" />
+      <path d={TOKEN} fill="#f9f0da" stroke="#1b1512" strokeWidth={0.125} strokeLinejoin="round" />
+      <path d={TOKEN} fill="#f9f0da" stroke="#f9f0da" strokeWidth={0.06} strokeLinejoin="round" />
+      {commander && <path d={TOKEN} transform="scale(0.93)" fill="none" stroke={SIDE_COLOR[look.side]} strokeWidth={0.022} />}
       <rect x={-0.4} y={-0.4} width={0.8} height={0.8} fill={SIDE_COLOR[look.side]} mask={`url(#ico-${set}-${icon})`} />
       {look.ranger && <circle cx={0} cy={0.22} r={0.06} fill="#f2e85a" stroke="#9c8f00" strokeWidth={0.012} />}
       {look.secretRanger && (

@@ -28,7 +28,7 @@ export function ErrorsCard({ lang }: { lang: Lang }) {
   return (
     <div className="card errors-card">
       <h3>
-        🛠 {t.title} ({list.length})
+        {t.title} ({list.length})
       </h3>
       <p className="muted small">{t.hint}</p>
       {list.length === 0 && <p className="muted">{t.none}</p>}

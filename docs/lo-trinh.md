@@ -28,6 +28,8 @@ Phần dành cho người chơi thường (Regular), không tính các gói tr�
 
 **Đã có thêm trong đợt này:** đi quân bằng kéo thả hoặc bấm (cả thả quân từ hậu cứ); bàn cờ xoay 180° sau mỗi nước khi hai người chơi chung máy; hai cách Bồ câu chuyển quân (đưa Bồ câu trước, hoặc đưa thẳng quân được chuyển); Hiến tế bằng cách đưa Diều hoặc Bồ câu vào nghĩa địa.
 
+**Giao diện:** tranh khắc gỗ, cả màn hình là bản đồ Trịnh – Nguyễn với con sông chạy ngang. Hình vẽ tạo bằng `scripts/art/make.cjs`; biểu tượng app và ảnh chia sẻ link tạo bằng `scripts/art/share.cjs`.
+
 **Chưa có:**
 
 - Đăng nhập bằng Facebook và Apple.

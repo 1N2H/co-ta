@@ -10,7 +10,7 @@ export function PlayedCounter({ lang }: { lang: Lang }) {
   const n = played.toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US');
   return (
     <p className="played-counter">
-      ⚔️ <b>{n}</b> {lang === 'vi' ? 'ván đã được chơi' : played === 1 ? 'game played' : 'games played'}
+      <b>{n}</b> {lang === 'vi' ? 'ván đã được chơi' : played === 1 ? 'game played' : 'games played'}
     </p>
   );
 }

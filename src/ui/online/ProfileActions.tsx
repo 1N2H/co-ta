@@ -54,12 +54,12 @@ export function ProfileActions({ me, uid, name, limited, c, s, onMessage }: Prop
     <div className="card profile-actions">
       {blocked && (
         <div className="acts-row">
-          <span className="muted">🚫 {c.youBlocked}</span>
+          <span className="muted">{c.youBlocked}</span>
           <button disabled={busy} onClick={() => run(call('block', { uid, block: false }))}>
             {c.unblock}
           </button>
           <button className="ghost danger" onClick={() => setDialog('report')}>
-            ⚑ {c.report}
+            {c.report}
           </button>
         </div>
       )}
@@ -76,25 +76,25 @@ export function ProfileActions({ me, uid, name, limited, c, s, onMessage }: Prop
               </button>
             )}
             <button disabled={busy} onClick={() => run(call('follow', { uid, follow: !following }))}>
-              {following ? c.unfollow : `★ ${c.follow}`}
+              {following ? c.unfollow : `${c.follow}`}
             </button>
-            <button onClick={() => onMessage(uid)}>✉ {c.message}</button>
-            <button onClick={() => setDialog('challenge')}>⚔ {c.challenge}</button>
+            <button onClick={() => onMessage(uid)}>{c.message}</button>
+            <button onClick={() => setDialog('challenge')}>{c.challenge}</button>
           </>
         )}
         <button className="ghost danger" onClick={() => setDialog('report')}>
-          ⚑ {c.report}
+          {c.report}
         </button>
         {!limited && (
           <button className="ghost danger" onClick={() => setDialog('block')}>
-            🚫 {c.block}
+            {c.block}
           </button>
         )}
       </div>
       {dialog === 'block' && (
         <div className="modal-bg" onClick={() => setDialog(null)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <h3>🚫 {c.block}</h3>
+            <h3>{c.block}</h3>
             <p>{c.blockConfirm(name)}</p>
             <button
               className="primary"
@@ -133,7 +133,7 @@ function ChallengeDialog({ c, s, onClose, onSend }: { c: CommunityStrings; s: On
   return (
     <div className="modal-bg" onClick={onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
-        <h3>⚔ {c.challengeTitle}</h3>
+        <h3>{c.challengeTitle}</h3>
         <p className="muted">{c.challengeHint}</p>
         <select value={preset} onChange={(e) => setPreset(e.target.value)}>
           {CLOCK_PRESETS.map((p) => (
@@ -166,7 +166,7 @@ function ReportDialog({ c, name, onClose, onSend }: { c: CommunityStrings; name:
   return (
     <div className="modal-bg" onClick={onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
-        <h3>⚑ {c.reportTitle}</h3>
+        <h3>{c.reportTitle}</h3>
         {step === 1 ? (
           <>
             <label>

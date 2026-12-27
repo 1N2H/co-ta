@@ -15,7 +15,7 @@ const T = {
     red: 'Đỏ',
     green: 'Xanh',
     wrong: 'Chưa đúng, thử lại nhé.',
-    solved: 'Chính xác! 🎉',
+    solved: 'Chính xác!',
     attempts: (n: number) => `Lần thử: ${n}`,
     hint: 'Gợi ý',
     hintText: 'Quân cần đi đang được tô sáng.',
@@ -23,7 +23,7 @@ const T = {
     share: 'Chia sẻ kết quả',
     copied: 'Đã chép, dán vào Zalo hoặc Facebook nhé!',
     next: 'Bài luyện tập khác',
-    streak: (n: number, b: number) => `🔥 Chuỗi ${n} ngày · Kỷ lục ${b}`,
+    streak: (n: number, b: number) => `Chuỗi ${n} ngày · Kỷ lục ${b}`,
     tomorrow: 'Bài mới lúc 0 giờ mỗi ngày.',
     back: '← Menu',
     doneToday: 'Bạn đã giải bài hôm nay.',
@@ -36,7 +36,7 @@ const T = {
     red: 'Red',
     green: 'Green',
     wrong: 'Not quite, try again.',
-    solved: 'Correct! 🎉',
+    solved: 'Correct!',
     attempts: (n: number) => `Attempts: ${n}`,
     hint: 'Hint',
     hintText: 'The piece to move is highlighted.',
@@ -44,7 +44,7 @@ const T = {
     share: 'Share result',
     copied: 'Copied — paste it anywhere!',
     next: 'Another practice puzzle',
-    streak: (n: number, b: number) => `🔥 ${n}-day streak · Best ${b}`,
+    streak: (n: number, b: number) => `${n}-day streak · Best ${b}`,
     tomorrow: 'A new puzzle every day at midnight (Vietnam time).',
     back: '← Menu',
     doneToday: 'You solved today’s puzzle.',
@@ -188,7 +188,7 @@ export function PuzzlePage({ lang, iconSets, onExit }: { lang: Lang; iconSets: I
               <p className="muted small">{t.attempts(attempts)}</p>
               <div className="lesson-actions">
                 <button onClick={() => setHint(true)} disabled={hint}>
-                  💡 {t.hint}
+                  {t.hint}
                 </button>
                 {attempts >= 3 && <button onClick={reveal}>{t.reveal}</button>}
               </div>
@@ -198,7 +198,7 @@ export function PuzzlePage({ lang, iconSets, onExit }: { lang: Lang; iconSets: I
           {mode === 'daily' && stats.days[today]?.solved && (
             <>
               <button className="primary big" onClick={share}>
-                📤 {t.share}
+                {t.share}
               </button>
               {copied && <p className="ok">{t.copied}</p>}
               <p className="muted small">{t.tomorrow}</p>
@@ -206,7 +206,7 @@ export function PuzzlePage({ lang, iconSets, onExit }: { lang: Lang; iconSets: I
           )}
           <div className="lesson-nav">
             {mode !== 'daily' && <button onClick={() => setMode('daily')}>{t.daily(today)}</button>}
-            <button onClick={() => setMode(Math.floor(Math.random() * PUZZLES.length))}>🧩 {t.next}</button>
+            <button onClick={() => setMode(Math.floor(Math.random() * PUZZLES.length))}>{t.next}</button>
           </div>
         </aside>
       </div>

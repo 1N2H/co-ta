@@ -64,7 +64,7 @@ export function HurrahModal({ t, charge, extra, onSuccess, onFail, onCancel }: P
           <p className="muted">{shouts === 3 ? t.hurrahMic3 : t.hurrahMic1}</p>
           {mic === false ? <p className="warn">{t.hurrahNoMicWarn}</p> : <p className="muted small">{t.hurrahAllowNote}</p>}
           <button className="primary big" onClick={listen}>
-            🎤 {t.hurrahStart}
+            {t.hurrahStart}
           </button>
         </>
       )}

@@ -59,8 +59,8 @@ export function splitLeft(pub: PublicGame, pending: PendingSacrifice | null, act
   return [spare, Math.max(0, total - spare)];
 }
 
-/** Both players' names, ratings and running clocks. Ticks on its own, so the board is not redrawn. */
-function Players({ c, lang, s }: { c: OnlineCtrl; lang: Lang; s: OnlineStrings }) {
+/** A player's name, rating and running clock. Ticks on its own, so the board is not redrawn. */
+function Seat({ side, c, lang, s }: { side: Side; c: OnlineCtrl; lang: Lang; s: OnlineStrings }) {
   const [now, setNow] = useState(serverNow);
   const claimed = useRef({ version: -1, at: 0 });
   useEffect(() => {
@@ -74,41 +74,32 @@ function Players({ c, lang, s }: { c: OnlineCtrl; lang: Lang; s: OnlineStrings }
 
   // Ask the server to rule on an expired clock (it checks with its own time); ask again if it disagreed.
   useEffect(() => {
-    if (!pub || pub.status !== 'active' || pub.result || left[actor] >= -1500) return;
+    // (the seat of the side whose clock it is does so)
+    if (side !== actor || !pub || pub.status !== 'active' || pub.result || left[actor] >= -1500) return;
     if (claimed.current.version === pub.version && now - claimed.current.at < 4000) return;
     claimed.current = { version: pub.version, at: now };
     c.claimTimeout();
-  }, [pub, left, actor, c, now]);
+  }, [pub, left, actor, side, c, now]);
 
-  const player = (side: Side) => {
-    const p = pub?.players[side];
-    const active = pub?.status === 'active' && !pub.result && actor === side;
-    const delta = pub?.ratingDelta?.[side];
-    const split = active && pub ? splitLeft(pub, c.game.pending, side, now) : null;
-    return (
-      <div className={`player ${side} ${active ? 'active' : ''}`}>
-        <span className="pname">
-          {p ? p.name : '…'}
-          {c.mySide === side ? ` (${s.you})` : ''}
-        </span>
-        <span className="prating">{p ? (p.guest ? s.guestTag : p.rating) : ''}</span>
-        {delta !== undefined && <span className={`pdelta ${delta >= 0 ? 'up' : 'down'}`}>{delta >= 0 ? `+${delta}` : delta}</span>}
-        <span className={`clock ${left[side] < 10_000 && active ? 'low' : ''}`}>
-          {pub && pub.clock.config.kind !== 'match' && !active
-            ? `${fmt(moveLimitMs(pub.clock.config)!, lang)} ${s.perTurn}`
-            : split && split[0] > 0
-              ? `${fmt(split[0], lang)} + ${fmt(split[1], lang)}`
-              : fmt(left[side], lang)}
-        </span>
-      </div>
-    );
-  };
-
-  const topSide: Side = c.mySide === 'green' ? 'red' : 'green';
+  const p = pub?.players[side];
+  const active = pub?.status === 'active' && !pub.result && actor === side;
+  const delta = pub?.ratingDelta?.[side];
+  const split = active && pub ? splitLeft(pub, c.game.pending, side, now) : null;
   return (
-    <div className="players">
-      {player(topSide)}
-      {player(topSide === 'red' ? 'green' : 'red')}
+    <div className={`player ${side} ${active ? 'active' : ''}`}>
+      <span className="pname">
+        {p ? p.name : '…'}
+        {c.mySide === side ? ` (${s.you})` : ''}
+      </span>
+      <span className="prating">{p ? (p.guest ? s.guestTag : p.rating) : ''}</span>
+      {delta !== undefined && <span className={`pdelta ${delta >= 0 ? 'up' : 'down'}`}>{delta >= 0 ? `+${delta}` : delta}</span>}
+      <span className={`clock ${left[side] < 10_000 && active ? 'low' : ''}`}>
+        {pub && pub.clock.config.kind !== 'match' && !active
+          ? `${fmt(moveLimitMs(pub.clock.config)!, lang)} ${s.perTurn}`
+          : split && split[0] > 0
+            ? `${fmt(split[0], lang)} + ${fmt(split[1], lang)}`
+            : fmt(left[side], lang)}
+      </span>
     </div>
   );
 }
@@ -141,7 +132,7 @@ export function OnlineGame({ gameId, uid, lang, iconSets, onExit, onOpen }: Prop
 
   const link = `${location.origin}${location.pathname}?game=${gameId}`;
 
-  const top = (
+  const top = (pub?.status === 'waiting' || c.cancel) && (
     <div className="online-top">
       {pub?.status === 'waiting' && (
         <div className="invite">
@@ -162,7 +153,6 @@ export function OnlineGame({ gameId, uid, lang, iconSets, onExit, onOpen }: Prop
           </div>
         </div>
       )}
-      <Players c={c} lang={lang} s={s} />
       {c.cancel && (
         <button className="small cancel-game" onClick={c.cancel}>
           {s.cancelGame}
@@ -182,5 +172,5 @@ export function OnlineGame({ gameId, uid, lang, iconSets, onExit, onOpen }: Prop
         </div>
       </div>
     );
-  return <GameView c={c} lang={lang} iconSets={iconSets} onExit={onExit} top={top} />;
+  return <GameView c={c} lang={lang} iconSets={iconSets} onExit={onExit} top={top} seat={(side) => <Seat side={side} c={c} lang={lang} s={s} />} />;
 }

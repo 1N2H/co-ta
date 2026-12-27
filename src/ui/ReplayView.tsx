@@ -4,6 +4,7 @@ import { Board } from './Board';
 import { BoardZoom } from './BoardZoom';
 import { strings, type Lang } from './i18n';
 import { profileStrings } from './online/profileStrings';
+import { TurnIcon } from './icons';
 import { PieceSvg, lookOf, type IconSets } from './PieceSvg';
 import { graveOf, lossesOf } from './losses';
 import { ScoresheetActions } from './Scoresheet';
@@ -107,7 +108,7 @@ export function ReplayView({ final: last, result, meta, lang, iconSets, initialF
         </button>
         <div className="status over">{result ? resultText(result, lang) : p.replayTitle}</div>
         <button className="ghost" onClick={() => setFlipped((f) => !f)}>
-          ⟲ {t.flip}
+          <TurnIcon /> {t.flip}
         </button>
       </header>
       <div className="game-body replay-body">
