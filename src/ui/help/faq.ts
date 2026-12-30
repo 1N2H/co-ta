@@ -166,8 +166,8 @@ const TOPICS: Faq[] = [
     keys: ['vây', 'bị vây', 'bao vây', 'surround', 'surrounded', 'surrounding', 'bắt sống', 'capture', 'captured'],
     q: { vi: 'Vây quân thế nào?', en: 'How does surrounding work?' },
     a: {
-      vi: '4 quân đứng quanh một quân địch thành hình vuông, quân địch ở chính giữa, đường ở giữa trống. Hình vuông nghiêng cũng tính và không bị che chắn, nhưng không dùng được ở biên và góc. Cách 1 ô: bắt sống; 2 ô: tiêu diệt; 3 ô: choáng. Ở biên cần 3 quân, ở góc cần 2.',
-      en: 'Four pieces around an enemy make a square with the enemy right in the middle and empty lines between. A tilted square counts too and cannot be blocked, but does not work on an edge or in a corner. 1 tile: captured; 2: destroyed; 3: stunned. On an edge 3 pieces are enough, in a corner 2.',
+      vi: '4 quân đứng quanh một quân địch thành hình vuông, đường ở giữa trống. Hình vuông nghiêng không thể bị che chắn, nhưng không dùng được ở biên. Cách 1 ô: bắt sống; 2 ô: tiêu diệt; 3 ô: choáng. Ở biên cần 3 quân, ở góc cần 2.',
+      en: 'Four pieces make a square around an enemy, with empty lines between. A tilted square cannot be blocked, but fails on an edge. 1 tile: captured; 2: destroyed; 3: stunned. On an edge 3 pieces are enough, in a corner 2.',
     },
     related: ['stun', 'win'],
   },
