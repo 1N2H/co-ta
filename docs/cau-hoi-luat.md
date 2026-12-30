@@ -105,11 +105,10 @@ Bản thử nghiệm hiện tại đã cài toàn bộ luật trong sách luật
 
 - **"Moral effect" là "Morale"**, và ví dụ hoá thân là `36…Ad2>H+`. → **Đã sửa** cả sách trong app.
 - **Quân điều khiển Diều không được đang bị choáng.** → **Đã sửa.** Quân bị choáng vẫn chắn tầm nhìn của Diều.
-- **Vây bằng hình vuông nghiêng:** feedback cho ví dụ Tc6-f7-g4-Hd3 (2 ô) và d8-h6-Lf2-b4 (3 ô) quanh e5. Trước đây app chỉ tính kiểu trên–dưới–trái–phải và 4 góc chéo. → **Đã thêm vào luật trong app**: khoảng cách là cạnh dài hơn của độ lệch, ở biên vẫn chỉ tính kiểu trên–dưới–trái–phải. **Tác giả đã xác nhận** (ở biên cần đúng 3 quân nên chỉ kiểu đó có tác dụng).
+- **Vây bằng hình vuông nghiêng:** feedback cho ví dụ Tc6-f7-g4-Hd3 (2 ô) và d8-h6-Lf2-b4 (3 ô) quanh e5. Trước đây app chỉ tính kiểu trên–dưới–trái–phải và 4 góc chéo. → **Đã thêm vào luật trong app**: khoảng cách là cạnh dài hơn của độ lệch, ở biên vẫn chỉ tính kiểu trên–dưới–trái–phải. **Tác giả đã xác nhận** (ở biên cần đúng 3 quân nên chỉ kiểu đó có tác dụng). Bù lại, vây nghiêng **không thể bị che chắn** (tác giả nói rõ thêm; app đã đúng từ đầu).
 - Ván bắt đầu trước ngày này vẫn chơi tiếp và xem lại theo luật cũ (`rules` trong `GameState`).
 - **Bàn cờ:** đất hai bên màu nâu; bớt đất thừa cạnh sông nên đường chéo qua sông thẳng đúng 45°; quân đổi hướng (Ngựa, Gián điệp, qua sông) trượt theo đúng đường đi; choáng nét mảnh hơn; trói là hình nút thắt số 8 nằm ngang; phù hiệu Biệt kích nằm ở cái đầu (bộ Á) hoặc miếng chữ nhật cạnh thanh kiếm (bộ Âu).
 - **Hướng dẫn:** gộp trang nên còn 124 trang của sách, cộng trang cuối. Chủ đề 3 còn 16 trang, chủ đề 4 còn 6, chủ đề 6 còn 4; từ chủ đề 7 trở đi số trang giữ nguyên.
-
 - **Pháo vừa là quân bộ vừa là quân bay**, tuỳ tình huống. → **Đã thêm** Pháo vào danh sách hình ở trang Quân bộ.
 - Câu thêm về quân điều khiển Diều: tác giả đồng ý, sẽ gửi bản luật mới khi có nhiều chỗ sửa hơn.
 - Lỗi F11 mất chữ trên Firefox: máy tác giả hiện không còn bị.
