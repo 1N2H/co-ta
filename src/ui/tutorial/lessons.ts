@@ -301,7 +301,7 @@ export const CHAPTERS: Chapter[] = [
         },
         pieces: [...LORDS, 'rC b3', 'rT e3', 'rT b5'],
         showMoves: 'b3',
-        show: [{ icons: ['L', 'M', 'A', 'S', 'E', 'H', 'C', 'T', 'R'] }],
+        show: [{ icons: ['L', 'M', 'A', 'S', 'E', 'H', 'C', 'G', 'T', 'R'] }],
       },
       {
         id: 'dais',
