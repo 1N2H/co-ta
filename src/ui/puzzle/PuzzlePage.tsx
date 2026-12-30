@@ -67,6 +67,7 @@ export function PuzzlePage({ lang, iconSets, onExit }: { lang: Lang; iconSets: I
   const [hint, setHint] = useState(false);
   const [status, setStatus] = useState<'play' | 'wrong' | 'solved' | 'revealed'>('play');
   const [last, setLast] = useState<Move | null>(null);
+  const lastMove = useMemo(() => (last ? { from: last.from, to: last.to, path: last.path, extra: last.express?.to } : null), [last]);
   const [stats, setStats] = useState(loadStats);
   const [copied, setCopied] = useState(false);
   const doneToday = mode === 'daily' && !!stats.days[today]?.solved;
@@ -171,7 +172,7 @@ export function PuzzlePage({ lang, iconSets, onExit }: { lang: Lang; iconSets: I
             flipped={puzzle.turn === 'green'}
             selectedTile={selected !== null ? state.pieces[selected].pos : hintTile}
             targets={targets}
-            lastMove={last ? { from: last.from, to: last.to, extra: last.express?.to } : null}
+            lastMove={lastMove}
             secretSide={null}
             spotlight={hint && status !== 'solved' ? [hintTile!] : undefined}
             onTileClick={onTile}

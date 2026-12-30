@@ -144,6 +144,8 @@ export interface GameState {
   pending: PendingSacrifice | null;
   /** 'beginner' (basic): fewer pieces, no Spy, Band, Pigeon or Rangers, and no sacrifice. */
   variant?: Variant;
+  /** Rules the game started under (see RULES in board.ts); older games lack it. They are replayed as they were played. */
+  rules?: number;
 }
 
 export type Variant = 'standard' | 'beginner';

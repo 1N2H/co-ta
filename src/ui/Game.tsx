@@ -421,7 +421,7 @@ export function GameView({ c, lang, iconSets, onExit, top, seat }: ViewProps) {
 
   // ---- rendering -----------------------------------------------------------------------
   const last = game.history.at(-1)?.move;
-  const lastMove = useMemo(() => (last && last.kind !== 'skip' ? { from: last.from, to: last.to, extra: c.lastExtra } : null), [last, c.lastExtra]);
+  const lastMove = useMemo(() => (last && last.kind !== 'skip' ? { from: last.from, to: last.to, path: last.path, extra: c.lastExtra } : null), [last, c.lastExtra]);
 
   // The board gets the same function every time, so that it is not drawn again for nothing.
   const clickNow = useRef(onTileClick);

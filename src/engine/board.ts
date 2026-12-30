@@ -87,7 +87,12 @@ export interface SetupOptions {
   /** Columns (0..8) of the Troops that are secretly Rangers, per side (see RANGER_COUNT). */
   rangers?: Record<Side, number[]>;
   variant?: Variant;
+  /** For replaying a saved game: the rules it was played under. Today's when the key is left out. */
+  rules?: number;
 }
+
+/** 2 (30 December 2026): a surround may be a tilted square, and a stunned piece cannot control a Kite. */
+export const RULES = 2;
 
 /** Pieces left out of the beginner variant (the dais pieces). */
 export const BEGINNER_OMITS: PieceType[] = ['S', 'B', 'P'];
@@ -152,6 +157,7 @@ export function initialState(opts: SetupOptions = {}): GameState {
     history: [],
     pending: null,
     ...(beginner ? { variant: 'beginner' as const } : {}),
+    ...('rules' in opts ? (opts.rules ? { rules: opts.rules } : {}) : { rules: RULES }),
   };
 }
 

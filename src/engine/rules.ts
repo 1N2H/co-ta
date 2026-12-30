@@ -54,6 +54,21 @@ const at = (s: GameState, t: number): Piece | null => {
 const RAYS: number[][][] = Array.from({ length: COLS * ROWS }, (_, t) =>
   ALL_DIRS.map(([dc, dr]) => [1, 2, 3].map((n) => step(t, dc, dr, n)).filter((x): x is number => x !== null)),
 );
+/**
+ * SQUARES[tile]: the four corners of each tilted square around a tile (a knight's move away and
+ * the like), with its distance: the longer of the two offsets. No tile lies exactly on the lines
+ * from its centre to its corners, so nothing can stand in the way.
+ */
+const SQUARES: { ks: (2 | 3)[]; corners: number[] }[] = Array.from({ length: COLS * ROWS }, (_, t) => {
+  const out: { ks: (2 | 3)[]; corners: number[] } = { ks: [], corners: [] };
+  for (const [a, b] of [[1, 2], [2, 1], [1, 3], [3, 1], [2, 3], [3, 2]]) {
+    const corners = [[a, b], [b, -a], [-a, -b], [-b, a]].map(([dc, dr]) => step(t, dc, dr)).filter((x): x is number => x !== null);
+    if (corners.length < 4) continue;
+    out.ks.push(Math.max(a, b) as 2 | 3);
+    out.corners.push(...corners);
+  }
+  return out;
+});
 const NEIGHBOURS: number[][] = RAYS.map((rays) => rays.flatMap((r) => r.slice(0, 1)));
 const neighbours = (t: number): number[] => NEIGHBOURS[t];
 
@@ -73,7 +88,8 @@ function enemyOnRay(s: GameState, ray: number[], side: Side): number {
 /**
  * Surround (author-confirmed): 4 enemies symmetric around the piece at the same
  * distance k (1, 2 or 3) with clear lines to it, either orthogonally
- * (up/down/left/right) or diagonally (the four diagonal corners). On the board
+ * (up/down/left/right), diagonally (the four diagonal corners) or, since
+ * feedback 1 (30 December 2026: "Tc6-f7-g4-Hd3" around e5), on any tilted square. On the board
  * edge only the orthogonal formation applies, and the edge replaces the missing
  * enemy (3 needed on an edge, 2 in a corner).
  * A clear line means the enemy is the first piece met on that ray, so all rays
@@ -96,7 +112,25 @@ function formationLevel(s: GameState, p: Piece): 0 | 1 | 2 | 3 {
   };
   const a = agree(0, true);
   const b = agree(4, false);
-  return (a && b ? Math.min(a, b) : a || b) as 0 | 1 | 2 | 3;
+  let k = a && b ? Math.min(a, b) : a || b;
+  if (k !== 1 && k !== 2 && s.rules) {
+    // The squares at distance 2 come first. Written out: the computer asks this millions of times.
+    const { board, pieces } = s;
+    const { side } = p;
+    const { ks, corners } = SQUARES[p.pos!];
+    for (let i = 0, c = 0; i < ks.length; i++, c += 4) {
+      let n = 0;
+      while (n < 4) {
+        const id = board[corners[c + n]];
+        if (id === null || pieces[id].side === side) break;
+        n++;
+      }
+      if (n < 4) continue;
+      if (k === 0 || ks[i] < k) k = ks[i];
+      break;
+    }
+  }
+  return k as 0 | 1 | 2 | 3;
 }
 
 /**
@@ -581,7 +615,8 @@ function kiteMoves(s: GameState, a: Analysis, p: Piece): Move[] {
       if (t === null) break;
       const q = at(s, t);
       if (!q) continue;
-      if (q.side === p.side) distances.add(n);
+      // A stunned piece cannot control the Kite, but still blocks the view (author).
+      if (q.side === p.side && !(s.rules && a.stunned[q.id])) distances.add(n);
       break;
     }
   }

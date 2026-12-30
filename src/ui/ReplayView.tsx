@@ -115,7 +115,7 @@ export function ReplayView({ final: last, result, meta, lang, iconSets, initialF
   // The same objects from one ply of the review to the next: the board need not be drawn again.
   const lastMove = useMemo(() => {
     const m = better ?? (i > 0 ? states[i]?.history[i - 1]?.move : null);
-    return m && m.kind !== 'skip' ? { from: m.from, to: m.to, extra: m.express?.to } : null;
+    return m && m.kind !== 'skip' ? { from: m.from, to: m.to, path: m.path, extra: m.express?.to } : null;
   }, [better, states, i]);
   const fallen = useMemo(() => (state ? lossesOf(states[i - 1], state, null) : []), [states, i, state]);
 

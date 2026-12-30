@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { analyze, parseTile, type GameState, type Move } from '../../engine';
 import { Board, type TargetKind } from '../Board';
 import { PIECE_NAMES, type Lang } from '../i18n';
 import { FxIcon, PieceSvg, type Glyph, type IconSets } from '../PieceSvg';
 import { lossesOf, walksIntoSurround } from '../losses';
 import { CHAPTERS, LESSONS, type Icon } from './lessons';
-import { lessonFrames, lessonMoves, pieceAt } from './play';
+import { lessonFrames, lessonMoves } from './play';
+import { Exhibit } from './Exhibit';
 import { ChapterIcon, PieceIcon } from './ChapterIcon';
 import { BoardZoom } from '../BoardZoom';
 
@@ -31,8 +32,8 @@ const store = {
 };
 
 const T = {
-  vi: { prev: '‹ Trước', next: 'Tiếp ›', finish: 'Bắt đầu chơi', skip: 'Bỏ qua hướng dẫn', page: 'Trang', topics: 'Các chủ đề', language: 'Ngôn ngữ' },
-  en: { prev: '‹ Back', next: 'Next ›', finish: 'Start playing', skip: 'Skip tutorial', page: 'Page', topics: 'Topics', language: 'Language' },
+  vi: { prev: '‹ Trước', next: 'Tiếp ›', finish: 'Bắt đầu chơi', skip: 'Bỏ qua hướng dẫn', page: 'Trang', topics: 'Các chủ đề', language: 'Ngôn ngữ', keys: 'Bấm phím ↑ và ↓ để cuộn nếu chữ dài. Bấm phím → để đọc trang tiếp theo, ← để quay lại. Bấm PgUp và PgDn để nhảy sang chủ đề khác.' },
+  en: { prev: '‹ Back', next: 'Next ›', finish: 'Start playing', skip: 'Skip tutorial', page: 'Page', topics: 'Topics', language: 'Language', keys: 'Press keys ↑ and ↓ to scroll if the text is long. Press key → to read the next instruction, ← to go back. Press PgUp and PgDn to jump to other sections.' },
 };
 
 const FX_NAMES: Record<Lang, Record<Glyph, string>> = {
@@ -88,18 +89,18 @@ export function Tutorial({ lang, setLang, iconSets, at: asked, onExit }: Props) 
   useEffect(() => {
     if (frames.length < 2) return;
     const lastPicture = at === frames.length - 1;
-    const wait = lastPicture ? LAST_MS : at === 0 ? FIRST_MS : STEP_MS;
+    const wait = lastPicture ? LAST_MS : frames[at].shown !== undefined || at === 0 ? FIRST_MS : STEP_MS;
     const timer = setTimeout(() => setShow((s) => (lastPicture ? { ...s, loop: s.loop + 1, at: 0 } : { ...s, at: s.at + 1 })), wait);
     return () => clearTimeout(timer);
   }, [frames, loop, at]);
 
-  const { state, move } = frames[at];
+  const { state, move, illegal, shown = null } = frames[at];
   const before = at > 0 ? frames[at - 1].state : null;
   const analysis = useMemo(() => analyze(state), [state]);
-  const fallen = useMemo(() => (move ? lossesOf(before, state, null) : []), [before, state, move]);
+  const lastMove = useMemo(() => (move ? { from: move.from, to: move.to, path: move.path, extra: move.express?.to } : null), [move]);
+  const fallen = useMemo(() => (move && !illegal ? lossesOf(before, state, null) : []), [before, state, move, illegal]);
 
   // Where the lesson's piece can go, before the film starts.
-  const shown = lesson.showMoves && at === 0 ? pieceAt(state, lesson.showMoves) : null;
   const moves = useMemo(() => (shown === null ? [] : lessonMoves(state, shown)), [state, shown]);
   const charging = !!lesson.demo?.some((d) => d.charge);
   const targets = useMemo(() => {
@@ -125,6 +126,32 @@ export function Tutorial({ lang, setLang, iconSets, at: asked, onExit }: Props) 
     leave(true);
   };
   const firstOf = (c: number) => LESSONS.findIndex((l) => l.chapter === c);
+
+  // Keys (author): the arrows turn the page or scroll the text, PgUp and PgDn go to another topic.
+  const reading = useRef<HTMLDivElement>(null);
+  const keys = useRef<(e: KeyboardEvent) => void>(() => {});
+  useLayoutEffect(() => {
+    if (reading.current) reading.current.scrollTop = 0;
+  }, [lesson]);
+  useLayoutEffect(() => {
+    keys.current = (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+      const text = reading.current;
+      if (e.key === 'ArrowRight') setI(Math.min(i + 1, LESSONS.length - 1));
+      else if (e.key === 'ArrowLeft') setI(Math.max(i - 1, 0));
+      else if (e.key === 'PageDown') setI(firstOf(Math.min(lesson.chapter + 1, CHAPTERS.length - 1)));
+      else if (e.key === 'PageUp') setI(firstOf(Math.max(lesson.chapter - 1, 0)));
+      // On a narrow window the page itself scrolls, by itself.
+      else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && text && text.scrollHeight > text.clientHeight + 1) text.scrollBy({ top: e.key === 'ArrowDown' ? 60 : -60, behavior: 'smooth' });
+      else return;
+      e.preventDefault();
+    };
+  });
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => keys.current(e);
+    window.addEventListener('keydown', on);
+    return () => window.removeEventListener('keydown', on);
+  }, []);
   const place = (k: number, here: number) => (k === here ? 'on' : k < here ? 'done' : '');
   const dais = lesson.pieces === 'full' ? [] : state.pieces.filter((p) => p.zone === 'dais');
 
@@ -144,6 +171,9 @@ export function Tutorial({ lang, setLang, iconSets, at: asked, onExit }: Props) 
       </header>
       <div className="tutorial-body">
         <main className="board-wrap">
+          {lesson.exhibit ? (
+            <Exhibit show={lesson.exhibit} lang={lang} sets={iconSets} />
+          ) : (
           <Board
             // Another lesson, a new showing or another set of pieces is a hard cut: no piece slides back.
             key={`${lesson.id}-${loop}-${lesson.then ? at : ''}`}
@@ -155,12 +185,15 @@ export function Tutorial({ lang, setLang, iconSets, at: asked, onExit }: Props) 
             targets={targets}
             targetSide={shown !== null ? state.pieces[shown].side : 'red'}
             labels={labels}
-            lastMove={move ? { from: move.from, to: move.to, extra: move.express?.to } : null}
+            lastMove={lastMove}
             secretSide={lesson.secret ? 'red' : null}
             fallen={fallen}
             traps={traps}
-            spotlight={lesson.spotlight?.map(parseTile)}
+            spotlight={(at === frames.length - 1 ? lesson.after : undefined)?.map(parseTile) ?? lesson.spotlight?.map(parseTile)}
+            area={lesson.area}
+            crossed={illegal && lesson.illegal ? parseTile(lesson.illegal.cross) : undefined}
           />
+          )}
           <BoardZoom lang={lang} />
         </main>
         <aside className="lesson">
@@ -179,7 +212,7 @@ export function Tutorial({ lang, setLang, iconSets, at: asked, onExit }: Props) 
               ))}
             </span>
           </div>
-          <div className="lesson-text">
+          <div className="lesson-text" ref={reading}>
             {lesson.title && <h2>{lesson.title[lang]}</h2>}
             {lesson.under && <p className="narration under">{lesson.under[lang]}</p>}
             {lesson.text[lang].split('\n').map((line, k) => (
@@ -187,6 +220,7 @@ export function Tutorial({ lang, setLang, iconSets, at: asked, onExit }: Props) 
                 <Marked text={line} />
               </p>
             ))}
+            {lesson.keys && <p className="narration keys-hint">{t.keys}</p>}
             {dais.length > 0 && (
               <div className="lesson-dais">
                 {dais.map((p) => (

@@ -90,22 +90,30 @@ export const PieceSvg = memo(function PieceSvg({ look, set }: { look: PieceLook;
       <path d={TOKEN} fill="#f9f0da" stroke="#f9f0da" strokeWidth={0.06} strokeLinejoin="round" />
       {commander && <path d={TOKEN} transform="scale(0.93)" fill="none" stroke={SIDE_COLOR[look.side]} strokeWidth={0.022} />}
       <rect x={-0.4} y={-0.4} width={0.8} height={0.8} fill={SIDE_COLOR[look.side]} mask={`url(#ico-${set}-${icon})`} />
-      {look.ranger && <circle cx={0} cy={0.22} r={0.06} fill="#f2e85a" stroke="#9c8f00" strokeWidth={0.012} />}
-      {look.secretRanger && (
-        <circle cx={0} cy={0.22} r={0.06} fill="#f2e85a" stroke="#9c8f00" strokeWidth={0.015} strokeDasharray="0.03 0.02" />
-      )}
+      {look.ranger && <Insignia set={set} />}
+      {look.secretRanger && <Insignia set={set} secret />}
       {look.stunned && <path d={TOKEN} fill="#5b5b7a" opacity={0.45} />}
       {look.fx && <FxBadges fx={look.fx} />}
     </g>
   );
 }, (a, b) => a.set === b.set && sameLook(a.look, b.look));
 
+/**
+ * A Ranger's insignia sits in the hollow of the piece, as in the author's artwork: the head of the
+ * Asian soldier, a block beside the European sword. A secret one (seen by its owner only) is smaller.
+ */
+function Insignia({ set, secret }: { set: IconSet; secret?: boolean }) {
+  const look = { fill: '#f2e85a', stroke: secret ? '#1b1512' : '#9c8f00', strokeWidth: secret ? 0.014 : 0.012 };
+  if (set === 'vn') return <circle cx={-0.029} cy={-0.063} r={secret ? 0.062 : 0.087} {...look} />;
+  return <rect x={secret ? -0.28 : -0.293} y={secret ? 0.055 : 0.032} width={secret ? 0.1 : 0.129} height={secret ? 0.13 : 0.169} {...look} />;
+}
+
 export type Glyph = 'boost' | 'discourage' | 'stun' | 'tied';
 
 /** From the bottom up: what stops the piece first, then what changes its reach. */
 const FX_ORDER: Glyph[] = ['stun', 'tied', 'discourage', 'boost'];
 const BADGE_R = 0.115;
-/** The handcuffs need room between the two rings, or they look like binoculars. */
+/** The knot is longer than it is high. */
 const badgeWidth = (g: Glyph) => (g === 'tied' ? 0.42 : 2 * BADGE_R);
 
 /** All effects sit on the lower left edge of the piece, stacked upwards (author's request). */
@@ -126,15 +134,8 @@ export function FxBadge({ x = 0, y = 0, color, glyph }: { x?: number; y?: number
       <rect x={-w / 2} y={-BADGE_R} width={w} height={2 * BADGE_R} rx={BADGE_R} fill={color} stroke="#fff" strokeWidth={0.022} />
       {glyph === 'boost' && <path d="M -0.06 0 H 0.06 M 0 -0.06 V 0.06" {...line} />}
       {glyph === 'discourage' && <path d="M -0.06 0 H 0.06" {...line} />}
-      {glyph === 'stun' && <path d={SPIRAL} {...line} strokeWidth={0.026} />}
-      {glyph === 'tied' && (
-        <>
-          <circle cx={-0.108} r={0.056} {...line} strokeWidth={0.03} />
-          <circle cx={0.108} r={0.056} {...line} strokeWidth={0.03} />
-          <ellipse cx={-0.026} rx={0.03} ry={0.02} {...line} strokeWidth={0.016} />
-          <ellipse cx={0.026} rx={0.03} ry={0.02} {...line} strokeWidth={0.016} />
-        </>
-      )}
+      {glyph === 'stun' && <path d={SPIRAL} {...line} strokeWidth={0.016} />}
+      {glyph === 'tied' && <path d={KNOT} transform="rotate(45) scale(0.0006) translate(-237 -243)" {...line} strokeWidth={28} strokeLinecap="butt" />}
     </g>
   );
 }
@@ -149,6 +150,12 @@ export function FxIcon({ glyph }: { glyph: Glyph }) {
     </svg>
   );
 }
+
+/** A figure-eight knot (the author's picture for "tied", which stands on a slant: it is laid on its side when drawn). */
+const KNOT =
+  'M 452 27 L 420 60 M 391 94 C 345 148 318 200 302 255 C 288 310 284 352 246 390 C 206 430 150 438 102 407 ' +
+  'M 206 196 C 218 150 220 105 250 70 C 290 22 365 30 407 75 C 452 122 460 185 420 226 C 393 253 360 256 334 253 ' +
+  'M 276 238 C 230 224 180 206 137 207 C 85 210 48 245 46 295 C 45 328 55 355 70 374 M 189 236 C 165 298 125 352 22 458';
 
 /** Dizzy swirl of a stunned piece. */
 const SPIRAL = 'M 0.006 0.000 L 0.007 0.003 L 0.008 0.006 L 0.006 0.010 L 0.003 0.014 L -0.002 0.016 L -0.008 0.017 L -0.014 0.015 L -0.020 0.010 L -0.024 0.003 L -0.026 -0.005 L -0.025 -0.014 L -0.020 -0.023 L -0.012 -0.030 L -0.001 -0.035 L 0.011 -0.035 L 0.023 -0.031 L 0.034 -0.023 L 0.041 -0.012 L 0.045 0.003 L 0.044 0.018 L 0.037 0.033 L 0.025 0.045 L 0.009 0.053 L -0.009 0.055 L -0.027 0.051 L -0.044 0.040 L -0.056 0.025 L -0.064 0.005 L -0.064 -0.017 L -0.056 -0.038 L -0.042 -0.056 L -0.022 -0.068';

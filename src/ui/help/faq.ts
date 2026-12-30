@@ -107,7 +107,7 @@ const TOPICS: Faq[] = [
   },
   {
     id: 'river',
-    lesson: 'common',
+    lesson: 'river-law',
     keys: ['sông', 'qua sông', 'luật sông', 'river', 'river law', 'cross', 'crossing'],
     q: { vi: 'Luật Sông là gì?', en: 'What is the River Law?' },
     a: {
@@ -141,11 +141,11 @@ const TOPICS: Faq[] = [
   {
     id: 'tied',
     lesson: 'tied',
-    keys: ['trói', 'bị trói', 'còng', 'còng tay', 'tied', 'handcuffs', 'không ăn được', 'cannot kill', 'can t kill'],
+    keys: ['trói', 'bị trói', 'còng', 'còng tay', 'tied', 'nút thắt', 'knot', 'handcuffs', 'không ăn được', 'cannot kill', 'can t kill'],
     q: { vi: 'Trói là gì?', en: 'What does tied mean?' },
     a: {
-      vi: 'Quân bị trói (hình còng tay) vẫn đi được nhưng không ăn quân được. Thường là do Gián điệp địch đứng cạnh, hoặc Quân nhạc địch đứng cạnh một quân chỉ có 1 bước.',
-      en: 'A tied piece (handcuffs) can move but cannot kill. Usually an enemy Spy stands next to it, or an enemy Band next to a piece that has only 1 step.',
+      vi: 'Quân bị trói (hình nút thắt) vẫn đi được nhưng không ăn quân được. Thường là do Gián điệp địch đứng cạnh, hoặc Quân nhạc địch đứng cạnh một quân chỉ có 1 bước.',
+      en: 'A tied piece (the knot) can move but cannot kill. Usually an enemy Spy stands next to it, or an enemy Band next to a piece that has only 1 step.',
     },
     related: ['stun', 'piece-S', 'piece-B'],
   },
@@ -166,8 +166,8 @@ const TOPICS: Faq[] = [
     keys: ['vây', 'bị vây', 'bao vây', 'surround', 'surrounded', 'surrounding', 'bắt sống', 'capture', 'captured'],
     q: { vi: 'Vây quân thế nào?', en: 'How does surrounding work?' },
     a: {
-      vi: '4 quân đứng quanh một quân địch, cách đều nhau, đường ở giữa trống: trên–dưới–trái–phải hoặc 4 góc chéo. Cách 1 ô: bắt sống; 2 ô: tiêu diệt; 3 ô: choáng. Ở biên cần 3 quân, ở góc cần 2.',
-      en: 'Four pieces around an enemy at the same distance with empty lines between: up, down, left and right, or the four diagonal corners. 1 tile: captured; 2: destroyed; 3: stunned. On an edge 3 pieces are enough, in a corner 2.',
+      vi: '4 quân đứng quanh một quân địch thành hình vuông, kể cả hình vuông nghiêng, quân địch ở chính giữa, đường ở giữa trống. Cách 1 ô: bắt sống; 2 ô: tiêu diệt; 3 ô: choáng. Ở biên cần 3 quân, ở góc cần 2.',
+      en: 'Four pieces around an enemy make a square, tilted or not, with the enemy right in the middle and empty lines between. 1 tile: captured; 2: destroyed; 3: stunned. On an edge 3 pieces are enough, in a corner 2.',
     },
     related: ['stun', 'win'],
   },
@@ -527,8 +527,8 @@ const PIECE_FAQ: Record<PieceType, Pick<Faq, 'keys' | 'a' | 'lesson' | 'related'
   K: {
     keys: ['diều', 'kite'],
     a: {
-      vi: 'Nhìn thẳng tới một quân ta, đếm xem cách mấy ô, rồi bay đúng bấy nhiêu ô theo một hướng khác. Nó bay qua được mọi quân. Khi ăn quân, ô ngay trước và ngay sau cũng bị trúng.',
-      en: 'Look along a clear line to a friend and count the tiles. The Kite flies exactly that far in another direction, over any piece. When it kills, the tiles just before and after are hit too.',
+      vi: 'Nhìn thẳng tới một quân ta không bị choáng, đếm xem cách mấy ô, rồi bay đúng bấy nhiêu ô theo một hướng khác. Nó bay qua được mọi quân. Khi ăn quân, ô ngay trước và ngay sau cũng bị trúng.',
+      en: 'Look along a clear line to a friend that is not stunned and count the tiles. The Kite flies exactly that far in another direction, over any piece. When it kills, the tiles just before and after are hit too.',
     },
     lesson: 'kite',
     related: ['collateral', 'sacrifice'],

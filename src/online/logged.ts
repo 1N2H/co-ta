@@ -2,7 +2,7 @@
 // from them, and they count towards how often it may play itself (author: any game with a
 // person in it counts). No names. The server plays every game again and trusts nothing else.
 
-import { RANGER_COUNT, TROOP_COLS, applyMove, initialState, legalMoves, other, replayEntry, resign, type GameResult, type GameState, type HistoryEntry, type Move, type PieceType, type Placement, type Side, type Variant } from '../engine';
+import { RANGER_COUNT, RULES, TROOP_COLS, applyMove, initialState, legalMoves, other, replayEntry, resign, type GameResult, type GameState, type HistoryEntry, type Move, type PieceType, type Placement, type Side, type Variant } from '../engine';
 import { MIN_PLIES } from './played';
 import { moveKey, sameKey, type MoveKey } from './protocol';
 
@@ -15,6 +15,7 @@ export interface Sacrifice {
 export interface Report {
   id: string;
   beginner?: true;
+  rules?: number;
   rangers: Record<Side, number[]>;
   /** Needed when a side resigned; otherwise the last position tells. */
   winner: Side | null;
@@ -24,6 +25,7 @@ export interface Report {
 interface Finished {
   id: string;
   variant?: Variant;
+  rules?: number;
   rangers: Record<Side, number[]>;
   history: HistoryEntry[];
   result: GameResult | null;
@@ -37,6 +39,7 @@ export function reportOf(g: Finished): Report {
   return {
     id: g.id,
     ...(g.variant === 'beginner' ? { beginner: true as const } : {}),
+    ...(g.rules ? { rules: g.rules } : {}),
     rangers: g.rangers,
     winner: g.result?.winner ?? null,
     moves: g.history.map(({ move, morph }) => {
@@ -82,7 +85,8 @@ export function checkReport(raw: unknown): GameState | null {
   try {
     const r = raw as Report;
     if (!Array.isArray(r.moves) || r.moves.length < MIN_PLIES || r.moves.length > MAX_PLIES) return null;
-    let s = r.beginner === true ? initialState({ variant: 'beginner' }) : initialState({ rangers: { red: columns(r.rangers?.red, 'red'), green: columns(r.rangers?.green, 'green') } });
+    const rules = r.rules === RULES ? RULES : undefined;
+    let s = r.beginner === true ? initialState({ variant: 'beginner', rules }) : initialState({ rules, rangers: { red: columns(r.rangers?.red, 'red'), green: columns(r.rangers?.green, 'green') } });
     for (const x of r.moves) {
       if (s.result) return null; // it went on after the end
       const ply = s.ply;
@@ -108,19 +112,20 @@ export function checkReport(raw: unknown): GameState | null {
 
 interface Kept {
   beginner?: true;
+  rules?: number;
   rangers: Record<Side, number[]>;
   moves: { move: Move; morph?: PieceType }[];
   result: GameResult;
 }
 
 export function pack(s: GameState, rangers: Record<Side, number[]>): string {
-  const k: Kept = { ...(s.variant === 'beginner' ? { beginner: true as const } : {}), rangers, moves: s.history.map(({ move, morph }) => ({ move, ...(morph ? { morph } : {}) })), result: s.result! };
+  const k: Kept = { ...(s.variant === 'beginner' ? { beginner: true as const } : {}), ...(s.rules ? { rules: s.rules } : {}), rangers, moves: s.history.map(({ move, morph }) => ({ move, ...(morph ? { morph } : {}) })), result: s.result! };
   return JSON.stringify(k);
 }
 
 /** Enough of the game to replay it: the first position with the whole history and the result. */
 export function unpack(json: string): GameState {
   const k = JSON.parse(json) as Kept;
-  const s = initialState(k.beginner ? { variant: 'beginner' } : { rangers: k.rangers });
+  const s = initialState(k.beginner ? { variant: 'beginner', rules: k.rules } : { rangers: k.rangers, rules: k.rules });
   return { ...s, result: k.result, history: k.moves.map((x, ply) => ({ ...x, ply, side: ply % 2 ? 'green' : 'red', san: '' })) };
 }

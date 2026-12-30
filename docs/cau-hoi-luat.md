@@ -101,11 +101,16 @@ Bản thử nghiệm hiện tại đã cài toàn bộ luật trong sách luật
 - **Bỏ** ba bài tập cũ vì sách không có.
 - **Sửa một chỗ sót** tác giả đã xác nhận: Quân nhạc thả ở hàng 1–4 (Đỏ), 7–10 (Xanh), không phải 1–7 và 4–10.
 
+## Đợt 12 (30/12/2026): feedback 1 (Hướng dẫn chủ đề 1–6)
+
+- **"Moral effect" là "Morale"**, và ví dụ hoá thân là `36…Ad2>H+`. → **Đã sửa** cả sách trong app.
+- **Quân điều khiển Diều không được đang bị choáng.** → **Đã sửa.** Quân bị choáng vẫn chắn tầm nhìn của Diều.
+- **Vây bằng hình vuông nghiêng:** feedback cho ví dụ Tc6-f7-g4-Hd3 (2 ô) và d8-h6-Lf2-b4 (3 ô) quanh e5. Trước đây app chỉ tính kiểu trên–dưới–trái–phải và 4 góc chéo. → **Đã thêm vào luật trong app**: khoảng cách là cạnh dài hơn của độ lệch, ở biên vẫn chỉ tính kiểu trên–dưới–trái–phải. **Chờ tác giả xác nhận.**
+- Ván bắt đầu trước ngày này vẫn chơi tiếp và xem lại theo luật cũ (`rules` trong `GameState`).
+- **Bàn cờ:** đất hai bên màu nâu; bớt đất thừa cạnh sông nên đường chéo qua sông thẳng đúng 45°; quân đổi hướng (Ngựa, Gián điệp, qua sông) trượt theo đúng đường đi; choáng nét mảnh hơn; trói là hình nút thắt số 8 nằm ngang; phù hiệu Biệt kích nằm ở cái đầu (bộ Á) hoặc miếng chữ nhật cạnh thanh kiếm (bộ Âu).
+- **Hướng dẫn:** gộp trang nên còn 124 trang của sách, cộng trang cuối. Chủ đề 3 còn 16 trang, chủ đề 4 còn 6, chủ đề 6 còn 4; từ chủ đề 7 trở đi số trang giữ nguyên.
+
 ## Còn chờ xác nhận
 
-Hai chỗ chữ trong sách luật, app đang giữ nguyên văn:
-
-- "Moral effect" (Quân nhạc): có phải "Morale" không?
-- Ví dụ ghi Quân sư hoá thân "36…Ac2>H+": ô c2 nằm ngoài thành (thành là cột d–f), có phải d2 không?
-
-Chờ tác giả xem màn Xem lại ván và Hướng dẫn mới.
+- Vây bằng hình vuông nghiêng (đợt 12).
+- Phần feedback từ chủ đề 7 trở đi, màn Xem lại ván.

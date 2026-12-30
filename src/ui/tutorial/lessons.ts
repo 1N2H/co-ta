@@ -41,20 +41,30 @@ export interface Lesson {
    * Ranger), "rT? c4" (secret Ranger), "rB dais", "rC dead".
    */
   pieces: 'full' | string[];
+  /** No board: only these pieces, big, Green's above and Red's below; or examples of placing a piece. */
+  exhibit?: { green: Icon[]; red: Icon[] } | 'placing';
   /** Shown after `pieces` instead of a demo move (a sacrifice changes several pieces at once). */
   then?: string[];
   spotlight?: string[];
-  /** Show where the piece on this tile (or "dais:B") can go before the demo starts. */
-  showMoves?: string;
+  /** Light only the walls, the castles or the river. */
+  area?: 'walls' | 'castles' | 'river';
+  /** Tiles lit on the last picture. */
+  after?: string[];
+  /** Show where the piece on this tile (or "dais:B") can go before the demo starts; several pieces take turns. */
+  showMoves?: string | string[];
   /** Step numbers written on tiles, like "a4:3": they show the path of the move. */
   labels?: string[];
   demo?: DemoMove[];
+  /** A move against the rules, shown and crossed out: the tiles it goes through, and where the cross is drawn. */
+  illegal?: { path: string[]; cross: string };
   /** Pieces pictured with their names under the text, in rows. */
   show?: IconGroup[];
   /** "Give these, get those", pictured under the text. */
   trade?: { give: Icon[]; get: Icon[] };
   /** Effect badges pictured under the text. */
   effects?: Glyph[];
+  /** On a computer: explain the keys under the text. */
+  keys?: true;
   /** Show Red's secret Rangers. */
   secret?: boolean;
 }
@@ -68,10 +78,7 @@ export interface Chapter {
 }
 
 const LORDS = ['rL e1', 'gL e10'];
-const castle = ['d1', 'e1', 'f1', 'd2', 'e2', 'f2', 'd3', 'e3', 'f3', 'd8', 'e8', 'f8', 'd9', 'e9', 'f9', 'd10', 'e10', 'f10'];
-const castleEdge = castle.filter((t) => t !== 'e2' && t !== 'e9');
 const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'];
-const banks = FILES.flatMap((f) => [`${f}5`, `${f}6`]);
 const rowAndColumn = [...new Set([...FILES.map((f) => `${f}4`), ...Array.from({ length: 10 }, (_, r) => `c${r + 1}`)])];
 const heavyLosses = ['rC dead', 'rG dead', 'rH dead', 'rK dead', 'rE dead', 'rS dead'];
 const WIN_BY = { vi: 'Thắng do', en: 'A win by' };
@@ -94,6 +101,7 @@ export const CHAPTERS: Chapter[] = [
           en: 'Welcome to Cota! What you’re reading is the player’s manual.',
         },
         pieces: 'full',
+        keys: true,
       },
     ],
   },
@@ -117,8 +125,8 @@ export const CHAPTERS: Chapter[] = [
           vi: 'Các ô có màu đen và trắng xen kẽ, nên khi nói một quân đi *chéo* thì nó sang một ô mới cùng màu với ô nó đang đứng.',
           en: 'The tiles’ colors are black and white, alternately arranged in a way so that when we say a piece moves *diagonally*, it’s going to a new tile of the same color as the tile it was standing on.',
         },
-        pieces: [...LORDS, 'rM b3'],
-        demo: [{ from: 'b3', to: 'd5' }, { from: 'd5', to: 'f3' }],
+        pieces: [...LORDS, 'rM b3', 'gE c10'],
+        demo: [{ from: 'b3', to: 'd5' }, { from: 'c10', to: 'f7' }, { from: 'd5', to: 'f3' }],
       },
       {
         id: 'orthogonal',
@@ -126,8 +134,8 @@ export const CHAPTERS: Chapter[] = [
           vi: 'Khi một quân đi *thẳng* (ngang hoặc dọc), nó vẫn ở trong cùng một hàng hoặc một cột.',
           en: 'When a piece moves *orthogonally*, it’s staying in the same row or column.',
         },
-        pieces: [...LORDS, 'rM b3'],
-        demo: [{ from: 'b3', to: 'd3' }, { from: 'd3', to: 'd5' }],
+        pieces: [...LORDS, 'rM b3', 'gC i10'],
+        demo: [{ from: 'b3', to: 'd3' }, { from: 'i10', to: 'i7' }, { from: 'd3', to: 'd5' }, { from: 'i7', to: 'f7' }],
       },
       {
         id: 'walls',
@@ -135,8 +143,8 @@ export const CHAPTERS: Chapter[] = [
           vi: 'Đường viền đỏ và xanh là *tường* (thành) của đạo quân tương ứng.',
           en: 'The red and green outlines are the *walls* (of the castle) of the corresponding armies.',
         },
-        pieces: [...LORDS],
-        spotlight: castleEdge,
+        pieces: [],
+        area: 'walls',
       },
       {
         id: 'castle',
@@ -145,7 +153,7 @@ export const CHAPTERS: Chapter[] = [
           en: 'The area of 9 tiles inside the wall is the *castle* area.',
         },
         pieces: [...LORDS],
-        spotlight: castle,
+        area: 'castles',
       },
       {
         id: 'river',
@@ -153,8 +161,8 @@ export const CHAPTERS: Chapter[] = [
           vi: 'Dải màu xanh dương là *sông*. Địa hình này đặt ra Luật Sông mà một số quân phải tuân theo.',
           en: 'The blue strip is the *river*. This terrain imposes the River Law that some pieces must respect.',
         },
-        pieces: [...LORDS],
-        spotlight: banks,
+        pieces: [],
+        area: 'river',
       },
       {
         id: 'cover',
@@ -162,7 +170,8 @@ export const CHAPTERS: Chapter[] = [
           vi: 'Trong ván, mỗi quân được đặt trên bàn sao cho che kín 1 hình tròn.',
           en: 'During the match, each piece should be placed on the board in a way that fully covers 1 circle.',
         },
-        pieces: 'full',
+        pieces: [],
+        exhibit: 'placing',
       },
     ],
   },
@@ -188,7 +197,7 @@ export const CHAPTERS: Chapter[] = [
         },
         pieces: [...LORDS, 'rC a3'],
         labels: ['b3:1', 'c3:2', 'd3:3', 'e3:4', 'f3:5', 'g3:6', 'h3:7'],
-        demo: [{ from: 'a3', to: 'h3' }],
+        demo: [{ from: 'a3', to: 'g3' }],
       },
       {
         id: 'unique',
@@ -196,10 +205,7 @@ export const CHAPTERS: Chapter[] = [
           vi: 'Có vài cách phân loại quân cờ. Nếu đếm số quân mỗi loại trong một đạo quân lúc bắt đầu trận, ta có:\nQuân *độc nhất* là loại mà mỗi bên chỉ có 1 quân. Chúng không chịu Luật Sông và coi sông như địa hình bình thường.',
           en: 'There are some ways to classify pieces. If you count how many of each type of piece is within an army when the battle begins, then we have:\n*Unique* pieces are those that each army has only 1. They ignore the River Law altogether and see the river just as normal terrain.',
         },
-        pieces: [...LORDS, 'rM e5'],
-        labels: ['e6:1', 'e7:2'],
-        demo: [{ from: 'e5', to: 'e7' }],
-        show: [{ icons: ['L', 'A', 'M', 'B', 'S', 'E', 'K', 'P'] }],
+        pieces: [...LORDS, 'rA d1', 'rM f1', 'rK c1', 'rE g1', 'rB b4', 'rS f6', 'rP h3', 'gA f10', 'gM d10', 'gK g10', 'gE c10', 'gB h7', 'gS i5', 'gP a8'],
       },
       {
         id: 'unique-more',
@@ -207,23 +213,24 @@ export const CHAPTERS: Chapter[] = [
           vi: 'Lưu ý: nếu trong trận, vì lý do nào đó, một bên có thêm một quân độc nhất, thành 2 quân trở lên, thì chúng vẫn được coi là độc nhất.',
           en: 'Note: if during the battle, for some reason, an army has more of a unique piece, elevating their count to 2+, they are still considered unique.',
         },
-        pieces: [...LORDS, 'rM c5', 'rM g5'],
-        demo: [{ from: 'c5', to: 'c7' }, { from: 'g5', to: 'g7' }],
+        pieces: [...LORDS, 'rP b2', 'gP e5', 'rT d4', 'rE d6', 'rM f6', 'rC i4'],
+        demo: [{ from: 'i4', to: 'f4' }],
+        after: ['b2', 'e5'],
       },
       {
         id: 'common',
         text: {
-          vi: 'Quân *thường* là loại có từ 2 quân trở lên, gồm Xe, Ngựa, Pháo và Lính. Chúng phải tuân theo *Luật Sông*, như sau:',
-          en: '*Common* pieces are those numbering 2 or more. They include Chariots, Horses, Guns and Troops. They must obey the *River Law*, which states:',
+          vi: 'Quân *thường* là loại có từ 2 quân trở lên, gồm Xe, Ngựa, Pháo và Lính.',
+          en: '*Common* pieces are those numbering 2 or more. They include Chariots, Horses, Guns and Troops.',
         },
-        pieces: 'full',
-        show: [{ icons: ['C', 'H', 'G', 'T'] }],
+        pieces: [],
+        exhibit: { green: ['C', 'H', 'G', 'T'], red: ['C', 'H', 'G', 'T'] },
       },
       {
         id: 'river-law',
         text: {
-          vi: '**Qua sông tốn 2 bước.**',
-          en: '**Crossing the river costs 2 steps.**',
+          vi: 'Quân thường phải tuân theo *Luật Sông*, như sau:\n**Qua sông tốn 2 bước.**',
+          en: 'Common pieces must obey the *River Law*, which states:\n**Crossing the river costs 2 steps.**',
         },
         pieces: [...LORDS, 'rC a1'],
         labels: ['a2:1', 'a3:2', 'a4:3', 'a5:4', 'a6:6', 'a7:7'],
@@ -235,9 +242,9 @@ export const CHAPTERS: Chapter[] = [
           vi: '**Nếu một quân chỉ còn 1 bước khi tới bờ sông, nó vẫn qua được nếu ô đến đang trống.**',
           en: '**In case a piece has only 1 step left at the river bank, it can cross if the destination tile is vacant.**',
         },
-        pieces: [...LORDS, 'rH b3'],
+        pieces: [...LORDS, 'rH b3', 'gT h6', 'rT g5'],
         labels: ['c4:1', 'c5:2', 'd6:3'],
-        demo: [{ from: 'b3', to: 'd6' }],
+        demo: [{ from: 'b3', to: 'd6' }, { from: 'h6', to: 'i5' }],
       },
       {
         id: 'common-one',
@@ -245,18 +252,18 @@ export const CHAPTERS: Chapter[] = [
           vi: 'Lưu ý: nếu trong ván, một loại quân thường chỉ còn 1 quân, nó vẫn là quân thường và vẫn phải theo Luật Sông. Một vài ví dụ về Luật Sông sẽ có ở phần của từng quân.',
           en: 'Note: if during the match, some common pieces are reduced to only 1 in its army, it still counts as common and must follow the River Law. Some examples of the River Law will be shown when we come to individual pieces.',
         },
-        pieces: [...LORDS, 'rC c3'],
-        labels: ['c4:1', 'c5:2', 'c6:4', 'c7:5'],
-        demo: [{ from: 'c3', to: 'c7' }],
+        pieces: [...LORDS, 'rC c3', 'rC g3', 'gC g8'],
+        demo: [{ from: 'g8', to: 'g3' }],
+        after: ['c3'],
       },
       {
         id: 'ranks',
         text: {
-          vi: 'Một cách phân loại khác:\n*Chỉ huy*: Chúa (viết tắt là **L** trong ký hiệu), Thống chế (**M**) và Quân sư (**A**). Quân chỉ huy dày hơn các cấp thấp hơn; bạn có thể sờ thấy.',
-          en: 'Another way to categorize the pieces is:\n*Commanders*: Lord (shortened as **L** in notation), Marshall (**M**) and Advisor (**A**). Commander pieces are thicker than lower ranks; you can feel it with your fingers.',
+          vi: 'Một cách phân loại khác:\n*Chỉ huy*: Chúa (viết tắt là **L** trong ký hiệu), Thống chế (**M**) và Quân sư (**A**). Quân chỉ huy dày hơn các cấp thấp hơn; bạn có thể sờ thấy nếu chơi bản Cờ Ta ngoài đời.',
+          en: 'Another way to categorize the pieces is:\n*Commanders*: Lord (shortened as **L** in notation), Marshall (**M**) and Advisor (**A**). Commander pieces are thicker than lower ranks; you can feel it with your fingers if you play the physical version of Cota.',
         },
-        pieces: 'full',
-        show: [{ icons: ['L', 'M', 'A'] }],
+        pieces: [],
+        exhibit: { green: ['L', 'M', 'A'], red: ['L', 'M', 'A'] },
       },
       {
         id: 'officers',
@@ -264,8 +271,8 @@ export const CHAPTERS: Chapter[] = [
           vi: '*Sĩ quan*: Gián điệp (**S**), Quân nhạc (**B**), Bồ câu (**P**), Voi (**E**), Diều (**K**), Ngựa (**H**), Pháo (**G**) và Xe (**C**).',
           en: '*Officers*: Spy (**S**), Band (**B**), Pigeon (**P**), Elephant (**E**), Kite (**K**), Horse (**H**), Gun (**G**) and Chariot (**C**).',
         },
-        pieces: 'full',
-        show: [{ icons: ['S', 'B', 'P', 'E', 'K', 'H', 'G', 'C'] }],
+        pieces: [],
+        exhibit: { green: ['S', 'B', 'P', 'E', 'K', 'H', 'G', 'C'], red: ['S', 'B', 'P', 'E', 'K', 'H', 'G', 'C'] },
       },
       {
         id: 'soldiers',
@@ -273,8 +280,8 @@ export const CHAPTERS: Chapter[] = [
           vi: '*Lính*: Lính thường (**T**) và Biệt kích (**R**) đặc biệt. Quân lính nhỏ hơn các cấp cao hơn và có phần lõm ở cả hai mặt để gắn phù hiệu.',
           en: '*Soldiers*: normal Troop (**T**) and special Ranger (**R**). Soldier pieces are smaller than higher ranks and have hollow parts on both faces to hold the insignia.',
         },
-        pieces: 'full',
-        show: [{ icons: ['T', 'R'] }],
+        pieces: [],
+        exhibit: { green: ['T', 'T', 'T', 'T', 'R', 'R', 'R'], red: ['T', 'T', 'T', 'T', 'T', 'R', 'R'] },
       },
       {
         id: 'flyers',
@@ -282,7 +289,7 @@ export const CHAPTERS: Chapter[] = [
           vi: 'Hoặc bạn có thể phân biệt các quân theo cách di chuyển:\n*Quân bay* (Diều, Bồ câu, Quân nhạc và nước bắn của Pháo) không bị cản và không bị sông ảnh hưởng.',
           en: 'Or you can differentiate the pieces by their methods of moving:\n*Flyers* (Kite, Pigeon, Band, and Gun’s firing move) can’t be blocked or affected by river.',
         },
-        pieces: [...LORDS, 'rK c5', 'rT c3', 'gT c6'],
+        pieces: [...LORDS, 'rK c5', 'rH e3', 'gT c6'],
         demo: [{ from: 'c5', to: 'c7' }],
         show: [{ icons: ['K', 'P', 'B', 'G'] }],
       },
@@ -294,6 +301,7 @@ export const CHAPTERS: Chapter[] = [
         },
         pieces: [...LORDS, 'rC b3', 'rT e3', 'rT b5'],
         showMoves: 'b3',
+        show: [{ icons: ['L', 'M', 'A', 'S', 'E', 'H', 'C', 'T', 'R'] }],
       },
       {
         id: 'dais',
@@ -301,22 +309,15 @@ export const CHAPTERS: Chapter[] = [
           vi: 'Một cách phân loại ít gặp hơn:\n*Quân không tham chiến* là Gián điệp, Quân nhạc và Bồ câu. Nói chung, chúng không ăn quân được.',
           en: 'A less common classification is:\n*Noncombatants* are Spy, Band, and Pigeon. In general, they can’t kill.',
         },
-        pieces: 'full',
+        pieces: ['rB c4', 'gT c6', 'gH e5', 'rS g3', 'gC g5', 'gT i3', 'rP a2', 'gT a5', 'rT b7', 'gG a7'],
+        showMoves: ['c4', 'g3', 'a2'],
         show: [{ icons: ['S', 'B', 'P'] }],
-      },
-      {
-        id: 'waiting',
-        text: {
-          vi: 'Lúc bắt đầu ván, chúng không ở trên bàn mà ở hậu cứ bên cạnh, chờ tới lượt vào trận.',
-          en: 'They aren’t on the board at the start of a game, but on the side dais waiting for their turn to join the fray.',
-        },
-        pieces: [...LORDS, 'rS dais', 'rB dais', 'rP dais'],
       },
       {
         id: 'deploying',
         text: {
-          vi: 'Thả một quân trong số này vào trận là trọn một nước đi, và nước của người chơi kết thúc ngay sau đó.',
-          en: 'The act of deploying any of them on the field is a full move, and the player’s ply will end right afterwards.',
+          vi: 'Lúc bắt đầu ván, chúng không ở trên bàn mà ở hậu cứ bên cạnh, chờ tới lượt vào trận. Thả một quân trong số này vào trận là trọn một nước đi, và nước của người chơi kết thúc ngay sau đó.',
+          en: 'They aren’t on the board at the start of a game, but on the side dais waiting for their turn to join the fray. The act of deploying any of them on the field is a full move, and the player’s ply will end right afterwards.',
         },
         pieces: [...LORDS, 'rS dais', 'rB dais', 'rP dais'],
         demo: [{ from: 'dais:B', to: 'c3' }],
@@ -343,8 +344,9 @@ export const CHAPTERS: Chapter[] = [
           vi: 'Đây là vài từ bạn sẽ thường gặp khi chơi Cờ Ta:\nTình trạng *choáng* là khi một quân mất hiệu ứng lan toả của nó và hoàn toàn không đi được.',
           en: 'Here are some buzzwords that you may encounter frequently when playing Cota:\nA condition called *stunned* is when a piece loses active aural effects and can’t move at all.',
         },
-        pieces: [...LORDS, 'rS b7', 'gT c8'],
-        effects: ['stun'],
+        pieces: [...LORDS, 'rS b7', 'gT c8', 'rG g3', 'rT g5', 'gE g8', 'gB h9', 'gT i8'],
+        demo: [{ from: 'g3', to: 'g8', kind: 'fire' }],
+        effects: ['stun', 'boost'],
       },
       {
         id: 'tied',
@@ -359,20 +361,11 @@ export const CHAPTERS: Chapter[] = [
       {
         id: 'collateral',
         text: {
-          vi: 'Sát thương *nổ lan*, sinh ra khi Pháo hoặc Diều ăn quân, ảnh hưởng tới cả ta lẫn địch, nhưng khác nhau tuỳ cấp bậc.',
-          en: 'The *collateral* damage, generated by the Gun’s and Kite’s killing move, affects both ally and enemy, but differently according to ranks.',
+          vi: 'Sát thương *nổ lan*, sinh ra khi Pháo hoặc Diều ăn quân, ảnh hưởng tới cả ta lẫn địch, nhưng khác nhau tuỳ cấp bậc. Lính trong vùng ảnh hưởng thì chết, còn chỉ huy và sĩ quan chỉ bị choáng trong 1 lượt đầy đủ (nước kế tiếp và nước sau đó).',
+          en: 'The *collateral* damage, generated by the Gun’s and Kite’s killing move, affects both ally and enemy, but differently according to ranks. While soldiers are killed within the area of effect, commanders and officers are only stunned for 1 full turn (the next ply and the ply after that).',
         },
-        pieces: [...LORDS, 'rG b3', 'rT b5', 'gH b8', 'gT b9', 'gC a9'],
-        demo: [{ from: 'b3', to: 'b8', kind: 'fire' }],
-      },
-      {
-        id: 'collateral-ranks',
-        text: {
-          vi: 'Lính trong vùng ảnh hưởng thì chết, còn chỉ huy và sĩ quan chỉ bị choáng trong 1 lượt đầy đủ (nước kế tiếp và nước sau đó).',
-          en: 'While soldiers are killed within the area of effect, commanders and officers are only stunned for 1 full turn (the next ply and the ply after that).',
-        },
-        pieces: [...LORDS, 'rG g3', 'rT g5', 'gH g8', 'gT g9', 'gC h9', 'gM i9'],
-        demo: [{ from: 'g3', to: 'g8', kind: 'fire' }],
+        pieces: [...LORDS, 'rG b3', 'rT b5', 'gH b8', 'gC a9', 'rT b9', 'gT c9', 'rG g3', 'rT g5', 'gG g8', 'rH g9', 'gT h9'],
+        demo: [{ from: 'b3', to: 'b8', kind: 'fire' }, { from: 'g3', to: 'g8', kind: 'fire' }],
         effects: ['stun'],
       },
       {
@@ -381,8 +374,8 @@ export const CHAPTERS: Chapter[] = [
           vi: 'Tường thành chặn nổ lan và bảo vệ mọi quân ở phía bên kia tường.',
           en: 'The castle wall blocks collateral and protects any pieces on the other side of the wall.',
         },
-        pieces: [...LORDS, 'rG c3', 'rT c5', 'gH c8', 'gT c9', 'gA d9'],
-        demo: [{ from: 'c3', to: 'c8', kind: 'fire' }],
+        pieces: [...LORDS, 'rK a9', 'rC a7', 'gT b9', 'gH c9', 'gA d9'],
+        demo: [{ from: 'a9', to: 'c9' }],
       },
       {
         id: 'crossing',
@@ -390,9 +383,9 @@ export const CHAPTERS: Chapter[] = [
           vi: 'Có *thế qua sông* dành cho Pháo và Lính (cả Biệt kích). Nói chung chúng đi thẳng, nhưng hễ qua sông thì phải đi chéo.',
           en: 'There’s the *crossing maneuver*, which is done by Gun and Troop (and Ranger). In general, they move orthogonally, but whenever crossing the river, they must move diagonally.',
         },
-        pieces: [...LORDS, 'rT c5'],
+        pieces: [...LORDS, 'rT c5', 'gG g7'],
         showMoves: 'c5',
-        demo: [{ from: 'c5', to: 'd6' }],
+        demo: [{ from: 'c5', to: 'd6' }, { from: 'g7', to: 'h5' }],
         show: [{ icons: ['G', 'T'] }],
       },
       {
@@ -424,8 +417,8 @@ export const CHAPTERS: Chapter[] = [
       {
         id: 'captured',
         text: {
-          vi: '1 ô: nó bị bắt sống, thành quân của phe địch. (chỉ cần lật mặt quân lại là xong!)',
-          en: '1 tile: it’s captured, becoming an enemy piece. (flipping it over will do the trick!)',
+          vi: '1 ô: nó bị bắt sống, thành quân của phe địch.',
+          en: '1 tile: it’s captured, becoming an enemy piece.',
         },
         pieces: [...LORDS, 'gH e5', 'rT e4', 'rC d5', 'rM f5', 'rC h6'],
         demo: [{ from: 'h6', to: 'e6' }],
@@ -436,8 +429,8 @@ export const CHAPTERS: Chapter[] = [
           vi: '2 ô: nó bị tiêu diệt và bị loại khỏi bàn, gần giống như bị ăn bình thường.',
           en: '2 tiles: it’s destroyed and removed from the board, somewhat like a normal kill.',
         },
-        pieces: [...LORDS, 'gH e5', 'rT c3', 'rE g3', 'rH c7', 'rC g9'],
-        demo: [{ from: 'g9', to: 'g7' }],
+        pieces: [...LORDS, 'gH e5', 'rT c6', 'rC f7', 'rM g4', 'rH b2'],
+        demo: [{ from: 'b2', to: 'd3' }],
       },
       {
         id: 'far',
@@ -445,8 +438,8 @@ export const CHAPTERS: Chapter[] = [
           vi: '3 ô: nó bị choáng chừng nào thế cờ chưa thay đổi.',
           en: '3 tiles: it’s stunned as long as there’s no change to the situation.',
         },
-        pieces: [...LORDS, 'gH e5', 'rT e2', 'rC b5', 'rH h5', 'rC i8'],
-        demo: [{ from: 'i8', to: 'e8' }],
+        pieces: ['rL e2', 'gL e10', 'gH e5', 'rC d8', 'rE h6', 'rT b4'],
+        demo: [{ from: 'e2', to: 'f2' }],
         effects: ['stun'],
       },
       {
@@ -455,8 +448,8 @@ export const CHAPTERS: Chapter[] = [
           vi: 'Khi quân địch ở biên bàn cờ, chỉ cần 3 quân để vây. Tương tự, nếu nó ở góc thì 2 quân là đủ.',
           en: 'When an enemy piece is on the edge of the board, only 3 pieces are needed to surround it. Likewise, if it’s in the corner then 2 pieces will do.',
         },
-        pieces: [...LORDS, 'gH a4', 'rT a3', 'rC a5', 'rC g4', 'gG i1', 'rH h1', 'rM i4'],
-        demo: [{ from: 'g4', to: 'b4' }, { from: 'i4', to: 'i2' }],
+        pieces: [...LORDS, 'gH a4', 'rT a2', 'rC a6', 'rC g4', 'gG i1', 'rH h1', 'rM i4', 'gE c10'],
+        demo: [{ from: 'i4', to: 'i2' }, { from: 'c10', to: 'f7' }, { from: 'g4', to: 'c4' }],
       },
       {
         id: 'trap',
@@ -478,25 +471,16 @@ export const CHAPTERS: Chapter[] = [
       {
         id: 'factions',
         text: {
-          vi: 'Cuối cùng, hãy nói về cách bày quân trước khi bắt đầu ván!\nCờ Ta hợp nhất cho 2 người chơi, ở hai phe đối địch Đỏ và Xanh, đại diện cho hai thế lực Trịnh và Nguyễn.',
-          en: 'Finally, let’s talk about the setup before getting the game started!\nCota is best suitable for 2 players, taking opposing sides of Red and Green, representing the Trịnh and Nguyễn factions.',
+          vi: 'Cuối cùng, hãy nói về cách bày quân trước khi bắt đầu ván!\nCờ Ta hợp nhất cho 2 người chơi, ở hai phe đối địch Đỏ và Xanh, đại diện cho hai thế lực Trịnh và Nguyễn. Đầu ván, các quân được xếp như trong hình.',
+          en: 'Finally, let’s talk about the setup before getting the game started!\nCota is best suitable for 2 players, taking opposing sides of Red and Green, representing the Trịnh and Nguyễn factions. At the beginning of the match, the pieces are arranged as shown in the diagram.',
         },
         pieces: 'full',
-      },
-      {
-        id: 'setup',
-        text: {
-          vi: 'Đầu ván, các quân được xếp như trong hình. Đỏ đi trước, rồi hai bên thay phiên nhau đi.',
-          en: 'At the beginning of the match, the pieces are arranged as shown in the diagram. Red moves first, then players alternate moves.',
-        },
-        pieces: 'full',
-        demo: [{ from: 'e4', to: 'e5' }, { from: 'c7', to: 'c6' }],
       },
       {
         id: 'ply',
         text: {
-          vi: 'Hành động của một bên, Đỏ hoặc Xanh, gọi là một *nước*, và 2 nước của hai bên gộp lại gọi là một *lượt*.',
-          en: 'Action(s) of a single side, Red or Green, is called a *ply*, and their 2 moves combined is called a *turn*.',
+          vi: 'Đỏ đi trước, rồi hai bên thay phiên nhau đi. Hành động của một bên, Đỏ hoặc Xanh, gọi là một *nước*, và 2 nước của hai bên gộp lại gọi là một *lượt*.',
+          en: 'Red moves first, then players alternate moves. Action(s) of a single side, Red or Green, is called a *ply*, and their 2 moves combined is called a *turn*.',
         },
         pieces: 'full',
         demo: [{ from: 'e4', to: 'e5' }, { from: 'c7', to: 'c6' }],
@@ -507,27 +491,19 @@ export const CHAPTERS: Chapter[] = [
           vi: 'Một nước chỉ hợp lệ nếu sau đó có gì thay đổi. Người chơi được phép bỏ nước (nhưng không được 3 lần liên tiếp), và nếu cả hai bên cùng bỏ 2 lượt thì ván cờ hoà.',
           en: 'A ply is only legal if there’s some change after the play. It’s possible for a player to skip ply (but not thrice-in-a-row), and if both opponents skip 2 turns, the game is declared a draw.',
         },
-        pieces: 'full',
-      },
-      {
-        id: 'move',
-        text: {
-          vi: 'Mỗi loại quân Cờ Ta có cách đi riêng, nhưng đều theo một quy tắc đơn giản:\n**Quân đi tới ô trống, trừ khi ăn quân địch.**',
-          en: 'Each type of Cota piece has its own method of movement, but they follow the simple rule that says:\n**A piece moves to a vacant tile except when killing an enemy.**',
-        },
-        pieces: [...LORDS, 'rC a3', 'gH g3'],
-        showMoves: 'a3',
-        demo: [{ from: 'a3', to: 'd3' }],
+        pieces: ['rS c3', 'rB b3'],
+        illegal: { path: ['c3', 'd4', 'e3', 'd2', 'c3'], cross: 'd3' },
+        effects: ['boost'],
       },
       {
         id: 'kill',
         text: {
-          vi: '**Khi đó, quân của đối phương bị loại khỏi bàn, và quân tấn công thế vào vị trí đó, không đi thêm nữa.**',
-          en: '**In that case, the opponent’s piece is removed from the board, and the attacking piece replaces it in that position without moving any further.**',
+          vi: 'Mỗi loại quân Cờ Ta có cách đi riêng, nhưng đều theo một quy tắc đơn giản:\n**Quân đi tới ô trống, trừ khi ăn quân địch. Khi đó, quân của đối phương bị loại khỏi bàn, và quân tấn công thế vào vị trí đó, không đi thêm nữa.**',
+          en: 'Each type of Cota piece has its own method of movement, but they follow the simple rule that says:\n**A piece moves to a vacant tile except when killing an enemy. In that case, the opponent’s piece is removed from the board, and the attacking piece replaces it in that position without moving any further.**',
         },
-        pieces: [...LORDS, 'rC a3', 'gH g3'],
+        pieces: [...LORDS, 'rC a3', 'gH d3'],
         showMoves: 'a3',
-        demo: [{ from: 'a3', to: 'g3' }],
+        demo: [{ from: 'a3', to: 'd3' }],
       },
     ],
   },
@@ -658,7 +634,7 @@ export const CHAPTERS: Chapter[] = [
         id: 'morale',
         text: {
           vi: 'Hiệu ứng *khí thế*: mọi quân ta trong phạm vi 1 ô quanh Quân nhạc được +1 vào số bước tối đa; quân địch thì bị -1.',
-          en: '*Moral* effect: all ally pieces within Band’s 1-tile radius get +1 to their maximum step limit; and enemy pieces get -1 to theirs.',
+          en: '*Morale* effect: all ally pieces within Band’s 1-tile radius get +1 to their maximum step limit; and enemy pieces get -1 to theirs.',
         },
         pieces: [...LORDS, 'rB c5', 'rH b4', 'gC d6'],
         spotlight: ['b4', 'c4', 'd4', 'b5', 'c5', 'd5', 'b6', 'c6', 'd6'],
@@ -884,8 +860,8 @@ export const CHAPTERS: Chapter[] = [
       {
         id: 'kite',
         text: {
-          vi: 'Diều {?-?}: khi Diều nhìn thẳng (ngang, dọc hoặc chéo) tới một quân ta (‘quân điều khiển’) ở khoảng cách bất kỳ, nó bay được tới một ô ở 7 hướng còn lại, miễn là khoảng cách (số ô) từ Diều tới đích bằng khoảng cách từ Diều tới quân điều khiển.',
-          en: 'Kite {?-?}: whenever Kite has clear orthogonal or diagonal line of sight to an ally piece (the ‘controller’) of any distance, it can fly to another tile in the 7 remaining directions, provided that the distance (number of tiles) from Kite to its target equals to that from Kite to controller.',
+          vi: 'Diều {?-?}: khi Diều nhìn thẳng (ngang, dọc hoặc chéo) tới một quân ta (‘quân điều khiển’, không đang bị choáng) ở khoảng cách bất kỳ, nó bay được tới một ô ở 7 hướng còn lại, miễn là khoảng cách (số ô) từ Diều tới đích bằng khoảng cách từ Diều tới quân điều khiển.',
+          en: 'Kite {?-?}: whenever Kite has clear orthogonal or diagonal line of sight to an ally piece (the ‘controller’, which must not be stunned) of any distance, it can fly to another tile in the 7 remaining directions, provided that the distance (number of tiles) from Kite to its target equals to that from Kite to controller.',
         },
         pieces: [...LORDS, 'rK c5', 'rT c3'],
         showMoves: 'c5',
@@ -1312,8 +1288,8 @@ export const CHAPTERS: Chapter[] = [
       {
         id: 'notation-morph',
         text: {
-          vi: 'Quân sư hoá thân và Biệt kích lộ diện đều dùng ký hiệu >. Ví dụ: 36…Ac2>H+, hoặc 5. T>R×f6!',
-          en: 'Advisor morphing and Ranger revelation both use the symbol > to depict. Example: 36…Ac2>H+, or 5. T>R×f6!',
+          vi: 'Quân sư hoá thân và Biệt kích lộ diện đều dùng ký hiệu >. Ví dụ: 36…Ad2>H+, hoặc 5. T>R×f6!',
+          en: 'Advisor morphing and Ranger revelation both use the symbol > to depict. Example: 36…Ad2>H+, or 5. T>R×f6!',
         },
         pieces: [...LORDS, 'rT? f5', 'gH f6'],
         secret: true,

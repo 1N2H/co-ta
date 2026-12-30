@@ -209,6 +209,20 @@ describe('pieces', () => {
     expect(d).toEqual(['c3', 'c5', 'c7', 'e7', 'g3', 'g5', 'g7'].sort());
   });
 
+  it('a stunned piece does not control the Kite, and still blocks its view', () => {
+    const s = empty();
+    const k = place(s, 'K', 'red', 'e5');
+    const near = place(s, 'H', 'red', 'e4');
+    place(s, 'C', 'red', 'e2');
+    expect(dests(s, k)).toContain('e6');
+    s.pieces[near].stunUntil = 5;
+    expect(dests(s, k)).toEqual([]);
+    place(s, 'M', 'red', 'g5');
+    expect(dests(s, k)).toEqual(['c3', 'c5', 'c7', 'e3', 'e7', 'g3', 'g7']); // over the stunned Horse
+    delete s.rules; // a game begun before the author added this
+    expect(dests(s, k)).toContain('e6');
+  });
+
   it('spy must zigzag', () => {
     const s = empty();
     const sp = place(s, 'S', 'red', 'e4');
@@ -447,6 +461,32 @@ describe('author-confirmed rules', () => {
     expect(surroundLevel(s, s.pieces[victim])).toBe(2);
     place(s, 'T', 'green', 'd7');
     expect(surroundLevel(s, s.pieces[victim])).toBe(0);
+  });
+
+  it('a tilted square surrounds too (feedback 1: Tc6-f7-g4-Hd3, d8-h6-Lf2-b4)', () => {
+    const at = (tiles: string[], rules = true) => {
+      const s = empty();
+      s.pieces = [];
+      s.board.fill(null);
+      if (!rules) delete s.rules;
+      const victim = place(s, 'H', 'green', 'e5');
+      for (const t of tiles) place(s, 'C', 'red', t);
+      return { s, lvl: surroundLevel(s, s.pieces[victim]) };
+    };
+    expect(at(['c6', 'f7', 'g4', 'd3']).lvl).toBe(2);
+    expect(at(['d7', 'g6', 'f3', 'c4']).lvl).toBe(2);
+    expect(at(['d8', 'h6', 'f2', 'b4']).lvl).toBe(3);
+    expect(at(['c8', 'h7', 'g2', 'b3']).lvl).toBe(3);
+    expect(at(['c6', 'f7', 'g4']).lvl).toBe(0);
+    expect(at(['c6', 'f7', 'g4', 'd2']).lvl).toBe(0);
+    // The nearest of two squares counts, and nothing between the lines can block.
+    expect(at(['d8', 'h6', 'f2', 'b4', 'c6', 'f7', 'g4', 'd3']).lvl).toBe(2);
+    const { s } = at(['c6', 'f7', 'g4', 'd3']);
+    place(s, 'T', 'green', 'd5');
+    place(s, 'T', 'green', 'd6');
+    expect(surroundLevel(s, s.pieces[0])).toBe(2);
+    // Games begun before are played on, and replayed, as they were.
+    expect(at(['c6', 'f7', 'g4', 'd3'], false).lvl).toBe(0);
   });
 
   it('on the edge only the orthogonal formation applies (3 pieces)', () => {

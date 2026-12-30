@@ -1,7 +1,7 @@
 // The woodcut drawings of the app (src/art/*.svg). Runs in a browser page: `node scripts/art/make.cjs`.
 // Every line is cut into short steps and pushed a little off its course, like a knife in wood. That is
 // done here, once: the app shows plain paths and needs no (slow) SVG filters.
-const INK = '#1b1512', PAPER = '#f6ecd4', GREEN = '#2c6e4c', LEAF = '#7fae7c', RED = '#c23b27', CLAY = '#e08a5c', GOLD = '#f0b52e', BLUE = '#1d4f91', FOAM = '#8fc0dc';
+const INK = '#1b1512', PAPER = '#f6ecd4', GREEN = '#2c6e4c', LEAF = '#7fae7c', RED = '#c23b27', CLAY = '#e08a5c', GOLD = '#f0b52e', BLUE = '#1d4f91', WOOD = '#cc9a65', FOAM = '#8fc0dc';
 let seed = 11;
 const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
@@ -122,10 +122,11 @@ files.burst = burst(GOLD);
 files['burst-rest'] = burst('#cdbb92'); // no Troop can charge now
 
 // ---- one half of the board, castle at the top; the app turns it for the side at the bottom -----
-// 60 units to a tile, 9 units (BLEED in Board.tsx) around for the walls that stick out.
-for (const [side, land, wall] of [['red', CLAY, RED], ['green', LEAF, GREEN]]) {
-  const U = 60, B = 9, a = sheet(9 * U + 2 * B, 5 * U + 2 * B, 1.1, 14), x = (n) => B + n * U;
-  a.p(`M${x(0) - 3} ${x(0) - 3}L${x(9) + 3} ${x(0) - 3}L${x(9) + 3} ${x(5)}L${x(0) - 3} ${x(5)}Z`, land, INK, 4.5);
+// 60 units to a tile, 9 units (BLEED in Board.tsx) around for the walls that stick out. The land is brown
+// on both sides, as on the author's board, and ends just past the last row (LAND in Board.tsx).
+for (const [side, wall] of [['red', RED], ['green', GREEN]]) {
+  const U = 60, B = 9, LAND = 4.72, a = sheet(9 * U + 2 * B, Math.ceil(LAND * U) + 2 * B, 1.1, 14), x = (n) => B + n * U;
+  a.p(`M${x(0) - 3} ${x(0) - 3}L${x(9) + 3} ${x(0) - 3}L${x(9) + 3} ${x(LAND)}L${x(0) - 3} ${x(LAND)}Z`, WOOD, INK, 4.5);
   for (let i = 0; i < 9; i++) a.p(`M${x(i + 0.5)} ${x(0.5)}L${x(i + 0.5)} ${x(4.5)}`, 'none', INK, 1.7, ' opacity="0.6"');
   for (let i = 0; i < 5; i++) a.p(`M${x(0.5)} ${x(i + 0.5)}L${x(8.5)} ${x(i + 0.5)}`, 'none', INK, 1.7, ' opacity="0.6"');
   // Citadel wall with a bastion on each side, as on old maps.

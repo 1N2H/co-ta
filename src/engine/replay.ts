@@ -35,7 +35,7 @@ export function replayEntry(s: GameState, h: HistoryEntry): GameState {
  * counters of a replay can differ slightly; the pieces are exact.
  */
 export function replayStates(final: GameState): GameState[] {
-  let s = initialState({ rangers: rangersOf(final), variant: final.variant });
+  let s = initialState({ rangers: rangersOf(final), variant: final.variant, rules: final.rules });
   const out = [s];
   for (const h of final.history) {
     s = replayEntry(s, h);

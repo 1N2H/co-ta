@@ -52,17 +52,26 @@ export function demoMove(s: GameState, d: DemoMove): { state: GameState; move: M
 
 export interface Frame {
   state: GameState;
-  move: Move | null;
+  move: Pick<Move, 'from' | 'to' | 'path' | 'express'> | null;
+  /** The piece whose moves are shown. */
+  shown?: number;
+  illegal?: true;
 }
 
-/** What a lesson shows, picture by picture: the start, then the position after each demo move. */
+/** What a lesson shows, picture by picture: the start (once for each piece whose moves are shown), then the position after each demo move. */
 export function lessonFrames(l: Lesson): Frame[] {
-  const frames: Frame[] = [{ state: lessonState(l.pieces), move: null }];
+  const state = lessonState(l.pieces);
+  const shown = [l.showMoves ?? []].flat();
+  const frames: Frame[] = shown.length ? shown.map((from) => ({ state, move: null, shown: pieceAt(state, from)! })) : [{ state, move: null }];
   for (const d of l.demo ?? []) {
     const r = demoMove(frames.at(-1)!.state, d);
     if (!r) break;
     frames.push(r);
   }
   if (l.then) frames.push({ state: lessonState(l.then), move: null });
+  if (l.illegal) {
+    const path = l.illegal.path.map(parseTile);
+    frames.push({ state, move: { from: path[0], to: path.at(-1)!, path: path.slice(1) }, illegal: true });
+  }
   return frames;
 }

@@ -5,7 +5,7 @@ import { checkReport, pack, reportOf, unpack, type Report } from './logged';
 import { randomGame } from './testgame';
 
 const ID = 'mjg0a1b2-aaaaaa';
-const report = (s: GameState) => JSON.parse(JSON.stringify(reportOf({ id: ID, variant: s.variant, rangers: rangersOf(s), history: s.history, result: s.result }))) as Report;
+const report = (s: GameState) => JSON.parse(JSON.stringify(reportOf({ id: ID, variant: s.variant, rules: s.rules, rangers: rangersOf(s), history: s.history, result: s.result }))) as Report;
 const games = [...Array.from({ length: 60 }, (_, i) => randomGame(i)), ...Array.from({ length: 15 }, (_, i) => randomGame(i, 'beginner'))];
 
 describe('games reported by a device', () => {

@@ -12,6 +12,7 @@ export interface SavedGame {
   id: string;
   meta: SheetMeta;
   variant?: Variant;
+  rules?: number;
   rangers: Record<Side, number[]>;
   history: HistoryEntry[];
   result: GameResult | null;
@@ -86,6 +87,7 @@ export function saveGame(id: string, state: GameState, meta: SheetMeta, view: Si
       id,
       meta,
       variant: state.variant,
+      rules: state.rules,
       rangers: rangersOf(state),
       history: state.history,
       result: state.result,
@@ -133,7 +135,7 @@ export function loadCurrent(): CurrentGame | null {
 
 /** Rebuild the last position of a saved game (pieces and history), for the replay viewer. */
 export function rebuild(g: SavedGame): GameState {
-  let s = initialState({ rangers: g.rangers, variant: g.variant });
+  let s = initialState({ rangers: g.rangers, variant: g.variant, rules: g.rules });
   for (const h of g.history) s = replayEntry(s, h);
   return { ...s, history: g.history, result: g.result ?? s.result };
 }

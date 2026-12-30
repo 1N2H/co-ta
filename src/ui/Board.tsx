@@ -1,4 +1,4 @@
-import { memo, type CSSProperties, type MouseEvent } from 'react';
+import { memo, useLayoutEffect, useRef, type CSSProperties, type MouseEvent } from 'react';
 import { COLS, FILES, ROWS, colOf, idx, isWhiteTile, rowOf } from '../engine';
 import type { Analysis } from '../engine/rules';
 import type { GameState, Side } from '../engine';
@@ -22,7 +22,8 @@ interface Props {
   targetSide?: Side;
   /** Tutorial: step numbers on empty tiles, in the colour of `targetSide`. */
   labels?: Map<number, string>;
-  lastMove: { from: number | null; to: number; extra?: number } | null;
+  /** `path`: the tiles on the way, for a piece that turns (Horse, Spy, crossing the river). */
+  lastMove: { from: number | null; to: number; path?: number[]; extra?: number } | null;
   secretSide: Side | null;
   setupPick?: Set<number>;
   /** Pieces highlighted for a sacrifice offer. */
@@ -39,6 +40,10 @@ interface Props {
   danger?: number[];
   /** Tutorial: darken everything except these tiles. */
   spotlight?: number[];
+  /** Tutorial: the same for the walls, the castles or the river. */
+  area?: 'walls' | 'castles' | 'river';
+  /** Tutorial: the last move is not allowed; a cross is drawn through it, over this tile. */
+  crossed?: number;
   /** Piece being dragged: only a faint copy stays on its tile. */
   lifted?: number | null;
   /** Piece just dropped, or a Pigeon that has landed but not yet expressed: drawn on this tile, at once unless `slide`. */
@@ -57,31 +62,32 @@ const TARGET_COLOR: Record<Side, string> = { red: '#f0523d', green: '#35b56a' };
 
 const MX = 0.5; // margins for the coordinates
 const MY = 0.46;
-const RIVER = 0.6; // open water between ranks 5 and 6
+const LAND = 4.72; // depth of each side's land: it ends just past the tiles of its last row, so that diagonals over the river stay straight
+const RIVER = ROWS - 2 * LAND; // open water between rows 5 and 6
 const W = COLS + 2 * MX;
-const H = ROWS + RIVER + 2 * MY;
+const H = ROWS + 2 * MY;
 
 export function tileXY(t: number, flipped: boolean): [number, number] {
   const c = colOf(t);
   const r = rowOf(t);
   const x = flipped ? COLS - 1 - c : c;
   const y = flipped ? r : ROWS - 1 - r;
-  return [MX + x + 0.5, MY + y + 0.5 + (y >= ROWS / 2 ? RIVER : 0)];
+  return [MX + x + 0.5, MY + y + 0.5];
 }
 
-/** The tile under a point of the screen, or null outside the tiles (the river is not a tile). */
+/** The tile under a point of the screen, or null outside the board. */
 export function tileAt(svg: Element, clientX: number, clientY: number, flipped: boolean): number | null {
   const box = svg.getBoundingClientRect();
   const x = Math.floor(((clientX - box.left) / box.width) * W - MX);
-  let v = ((clientY - box.top) / box.height) * H - MY;
-  if (v >= ROWS / 2) {
-    if (v < ROWS / 2 + RIVER) return null;
-    v -= RIVER;
-  }
-  const y = Math.floor(v);
+  const y = Math.floor(((clientY - box.top) / box.height) * H - MY);
   if (!(x >= 0 && x < COLS && y >= 0 && y < ROWS)) return null;
   return idx(flipped ? COLS - 1 - x : x, flipped ? y : ROWS - 1 - y);
 }
+
+/** The river's upper bank and width, as shares of the board's height. */
+export const RIVER_AT = { at: (MY + LAND) / H, depth: RIVER / H };
+/** Size of the drawing, in tiles. */
+export const FIELD = { w: W, h: H };
 
 /** Width of a tile as a share of the board's width. */
 export const TILE = 1 / W;
@@ -97,7 +103,7 @@ const Ground = memo(function Ground({ flipped }: { flipped: boolean }) {
       x={MX - BLEED}
       y={MY - BLEED}
       width={COLS + 2 * BLEED}
-      height={ROWS / 2 + 2 * BLEED}
+      height={LAND + 2 * BLEED}
       transform={atTop ? undefined : `rotate(180 ${W / 2} ${H / 2})`}
     />
   );
@@ -119,8 +125,8 @@ const Ground = memo(function Ground({ flipped }: { flipped: boolean }) {
       </defs>
       {half(flipped ? halfRed : halfGreen, true)}
       {half(flipped ? halfGreen : halfRed, false)}
-      <rect x={MX} y={MY} width={COLS} height={ROWS / 2} fill="url(#wood)" />
-      <rect x={MX} y={H - MY - ROWS / 2} width={COLS} height={ROWS / 2} fill="url(#wood)" />
+      <rect x={MX} y={MY} width={COLS} height={LAND} fill="url(#wood)" />
+      <rect x={MX} y={H - MY - LAND} width={COLS} height={LAND} fill="url(#wood)" />
       {coords}
     </>
   );
@@ -137,9 +143,71 @@ const Tiles = memo(function Tiles({ flipped }: { flipped: boolean }) {
   return <>{tiles}</>;
 });
 
+/** Outline of a castle's wall, bastions included (drawn in scripts/art/draw.js), around its middle tile. */
+const wall = (cy: number) => {
+  const cx = MX + 4.5;
+  const r = 1.433;
+  return `M${cx - r} ${cy - r}h${r - 0.35}v-0.117h0.7v0.117h${r - 0.35}v${r - 0.35}h0.117v0.7h-0.117v${r - 0.35}h${0.35 - r}v0.117h-0.7v-0.117h${0.35 - r}v${0.35 - r}h-0.117v-0.7h0.117Z`;
+};
+
+type LastMove = Props['lastMove'];
+
+/** Where a move starts, turns and ends. */
+export function route(from: number, m: { to: number; path?: number[] }): number[] {
+  const all = [from, ...(m.path?.length ? m.path : [m.to])];
+  const way = (i: number) => `${Math.sign(colOf(all[i + 1]) - colOf(all[i]))},${Math.sign(rowOf(all[i + 1]) - rowOf(all[i]))}`;
+  return all.filter((_, i) => i === 0 || i === all.length - 1 || way(i - 1) !== way(i));
+}
+
+/** A slide takes this long (index.css), and a little more for every turn on the way. */
+const SLIDE_MS = 280;
+const slideMs = (m: LastMove) => SLIDE_MS + (m && m.from !== null && m.from >= 0 ? (route(m.from, m).length - 2) * 130 : 0);
+
+/**
+ * A piece that turns on its way is shown going that way (author): a Horse diagonally, straight,
+ * diagonally. Other pieces just slide (index.css). Nothing happens when the piece is there
+ * already, dropped by hand.
+ */
+function useTurns(svg: { current: SVGSVGElement | null }, state: GameState, held: Props['held'], lastMove: LastMove, flipped: boolean) {
+  const seen = useRef<{ at: Map<number, number>; move: LastMove }>({ at: new Map(), move: null });
+  const film = useRef<Animation[]>([]);
+  useLayoutEffect(() => {
+    const was = seen.current;
+    const at = new Map(state.pieces.filter((p) => p.zone === 'board').map((p) => [p.id, held?.piece === p.id ? held.tile : p.pos!]));
+    seen.current = { at, move: lastMove };
+    if (was.move === lastMove) return;
+    for (const a of film.current) a.finish();
+    film.current = [];
+    if (!lastMove || lastMove.from === null || lastMove.from < 0 || !svg.current?.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const way = route(lastMove.from, lastMove);
+    if (way.length < 3) return;
+    const steps = way.slice(1).map((t, i) => Math.max(Math.abs(colOf(t) - colOf(way[i])), Math.abs(rowOf(t) - rowOf(way[i]))));
+    const total = steps.reduce((a, b) => a + b, 0);
+    const go = (el: SVGElement | null, x0: number, y0: number) => {
+      if (!el) return;
+      let gone = 0;
+      const frames = way.map((t, i) => {
+        gone += i ? steps[i - 1] : 0;
+        const [x, y] = tileXY(t, flipped);
+        return { transform: `translate(${x - x0}px, ${y - y0}px)`, offset: gone / total };
+      });
+      el.style.transition = 'none';
+      const a = el.animate(frames, { duration: slideMs(lastMove), easing: 'ease-in-out' });
+      a.onfinish = () => (el.style.transition = '');
+      film.current.push(a);
+    };
+    const piece = state.board[lastMove.to];
+    if (piece !== null && was.at.get(piece) === lastMove.from) go(svg.current.querySelector(`[data-piece="${piece}"]`), 0, 0);
+    // It walked into a surround: what is seen going is the piece about to die.
+    else go(svg.current.querySelector(`[data-from="${lastMove.from}"]`), ...tileXY(lastMove.to, flipped));
+  });
+}
+
 /** Drawn again only when something on it changes: callers keep their maps, sets and lists stable. */
-export const Board = memo(function Board({ state, analysis, sets, flipped, selectedTile, targets, targetSide = state.turn, labels, lastMove, secretSide, setupPick, marked, ghosts, fallen, traps, ready, danger, spotlight, lifted, held, onTileClick }: Props) {
+export const Board = memo(function Board({ state, analysis, sets, flipped, selectedTile, targets, targetSide = state.turn, labels, lastMove, secretSide, setupPick, marked, ghosts, fallen, traps, ready, danger, spotlight, lifted, held, area, crossed, onTileClick }: Props) {
   const xy = (t: number) => tileXY(t, flipped);
+  const svg = useRef<SVGSVGElement>(null);
+  useTurns(svg, state, held, lastMove, flipped);
   const click = (e: MouseEvent<SVGRectElement>) => {
     const t = tileAt(e.currentTarget.ownerSVGElement!, e.clientX, e.clientY, flipped);
     if (t !== null) onTileClick?.(t);
@@ -147,10 +215,9 @@ export const Board = memo(function Board({ state, analysis, sets, flipped, selec
   const highlight = [];
   if (lastMove) {
     // A stripe of ink from where the piece stood to where it is now.
-    const [x2, y2] = xy(lastMove.to);
     if (lastMove.from !== null && lastMove.from >= 0) {
-      const [x1, y1] = xy(lastMove.from);
-      highlight.push(<path key="trail" d={`M${x1} ${y1}L${x2} ${y2}`} stroke={GOLD} strokeWidth={0.3} strokeLinecap="round" />);
+      const way = route(lastMove.from, lastMove).map(xy);
+      highlight.push(<path key="trail" d={`M${way.map(([x, y]) => `${x} ${y}`).join('L')}`} fill="none" strokeLinejoin="round" stroke={GOLD} strokeWidth={0.3} strokeLinecap="round" />);
     }
     for (const t of [lastMove.to, lastMove.extra]) {
       if (t === undefined || t < 0) continue;
@@ -171,7 +238,7 @@ export const Board = memo(function Board({ state, analysis, sets, flipped, selec
       const look = lookOf(p, secretSide === p.side, analysis.stunned[p.id], analysis.fx[p.id]);
       const picked = setupPick?.has(p.id);
       return (
-        <g key={p.id} className={`piece ${placed && !held.slide ? 'placed' : ''} ${lifted === p.id ? 'lifted' : ''}`} style={{ transform: `translate(${x}px, ${y}px)` }}>
+        <g key={p.id} data-piece={p.id} className={`piece ${placed && !held.slide ? 'placed' : ''} ${lifted === p.id ? 'lifted' : ''}`} style={{ transform: `translate(${x}px, ${y}px)` }}>
           {marked?.has(p.id) && <rect x={-0.48} y={-0.48} width={0.96} height={0.96} rx={0.14} fill={DANGER} opacity={0.55} />}
           <PieceSvg look={{ ...look, secretRanger: look.secretRanger || picked }} set={sets[p.side]} />
         </g>
@@ -195,7 +262,7 @@ export const Board = memo(function Board({ state, analysis, sets, flipped, selec
 
   return (
     <>
-    <svg className="board" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Cota board">
+    <svg className="board" ref={svg} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Cota board" style={{ '--wait': `${(slideMs(lastMove) - SLIDE_MS) / 1000}s` } as CSSProperties}>
       <Ground flipped={flipped} />
       {highlight}
       <Tiles flipped={flipped} />
@@ -215,7 +282,7 @@ export const Board = memo(function Board({ state, analysis, sets, flipped, selec
           // Keyed by the move so the effect replays each time: the piece stays while the mover
           // slides in, then dies (author: only after the moving piece has settled).
           <g key={`f${f.tile}-${state.history.length}`} transform={`translate(${x} ${y})`} className="mark fallen">
-            <g className={f.from === null ? undefined : 'fall-slide'} style={slide}>
+            <g className={f.from === null ? undefined : 'fall-slide'} data-from={f.from ?? undefined} style={slide}>
               <g className="fall-body">
                 <PieceSvg look={f.look} set={sets[f.look.side]} />
               </g>
@@ -232,16 +299,18 @@ export const Board = memo(function Board({ state, analysis, sets, flipped, selec
           </g>
         );
       })}
-      {spotlight && spotlight.length > 0 && (
+      {((spotlight && spotlight.length > 0) || area) && (
         <g className="spotlight" pointerEvents="none">
           <mask id="spot-mask" maskUnits="userSpaceOnUse" x={0} y={0} width={W} height={H}>
             <rect x={0} y={0} width={W} height={H} fill="#fff" />
-            {spotlight.map((t) => {
+            {area === 'river' && <rect x={0} y={MY + LAND} width={W} height={RIVER} fill="#000" />}
+            {(area === 'walls' || area === 'castles') && [MY + 1.5, H - MY - 1.5].map((y) => <path key={y} d={wall(y)} fill={area === 'castles' ? '#000' : 'none'} stroke="#000" strokeWidth={0.22} />)}
+            {spotlight?.map((t) => {
               const [x, y] = xy(t);
               return <rect key={t} x={x - 0.505} y={y - 0.505} width={1.01} height={1.01} fill="#000" />;
             })}
           </mask>
-          <rect x={MX - 0.05} y={MY - 0.05} width={COLS + 0.1} height={ROWS + RIVER + 0.1} fill={INK} opacity={0.66} mask="url(#spot-mask)" />
+          <rect x={MX - 0.05} y={MY - 0.05} width={COLS + 0.1} height={ROWS + 0.1} fill={INK} opacity={0.66} mask="url(#spot-mask)" />
         </g>
       )}
       {danger && danger.length > 0 &&
@@ -269,6 +338,11 @@ export const Board = memo(function Board({ state, analysis, sets, flipped, selec
           </g>
         );
       })}
+      {crossed !== undefined && lastMove && (
+        <g transform={`translate(${xy(crossed).join(' ')})`} className="mark fallen">
+          <path key={state.history.length} className="fall-x" d="M -0.7 -0.7 L 0.7 0.7 M 0.7 -0.7 L -0.7 0.7" stroke={DANGER} strokeWidth={0.2} strokeLinecap="round" />
+        </g>
+      )}
       {traps && [...traps].map((t) => {
         const [x, y] = xy(t);
         return (
@@ -278,9 +352,9 @@ export const Board = memo(function Board({ state, analysis, sets, flipped, selec
           </g>
         );
       })}
-      {onTileClick && <rect className="clicks" x={MX} y={MY} width={COLS} height={ROWS + RIVER} fill="transparent" onClick={click} />}
+      {onTileClick && <rect className="clicks" x={MX} y={MY} width={COLS} height={ROWS} fill="transparent" onClick={click} />}
     </svg>
-    <Land top={flipped ? 'red' : 'green'} at={(MY + ROWS / 2) / H} depth={RIVER / H} />
+    <Land top={flipped ? 'red' : 'green'} {...RIVER_AT} />
     </>
   );
 });

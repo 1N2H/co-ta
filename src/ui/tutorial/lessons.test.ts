@@ -9,13 +9,15 @@ const last = (id: string) => lessonFrames(byId[id]).at(-1)!;
 /** The piece of this type and side in a lesson's last picture. */
 const end = (id: string, type: string, side: string) => last(id).state.pieces.find((p) => p.type === type && p.side === side);
 const start = (l: Lesson) => lessonState(l.pieces);
-const reach = (id: string) => lessonMoves(start(byId[id]), pieceAt(start(byId[id]), byId[id].showMoves!)!).filter((m) => !m.charge).map((m) => m.to);
+const shows = (l: Lesson) => [l.showMoves ?? []].flat();
+const reach = (id: string, from = shows(byId[id])[0]) => lessonMoves(start(byId[id]), pieceAt(start(byId[id]), from)!).filter((m) => !m.charge).map((m) => m.to);
 
 describe('tutorial lessons', () => {
   it.each(LESSONS.map((l) => [l.id, l] as const))('%s: everything it shows is legal', (_, l) => {
-    expect(lessonFrames(l)).toHaveLength(1 + (l.demo?.length ?? 0) + (l.then ? 1 : 0));
-    if (l.showMoves) expect(lessonMoves(start(l), pieceAt(start(l), l.showMoves)!).length).toBeGreaterThan(0);
-    for (const t of [...(l.spotlight ?? []), ...(l.labels ?? []).map((x) => x.split(':')[0])]) expect(() => parseTile(t)).not.toThrow();
+    expect(lessonFrames(l)).toHaveLength(Math.max(1, shows(l).length) + (l.demo?.length ?? 0) + (l.then ? 1 : 0) + (l.illegal ? 1 : 0));
+    for (const from of shows(l)) expect(lessonMoves(start(l), pieceAt(start(l), from)!).length).toBeGreaterThan(0);
+    if (l.exhibit) expect(l.pieces, 'a cleared board').toEqual([]);
+    for (const t of [...(l.spotlight ?? []), ...(l.after ?? []), ...(l.illegal?.path ?? []), ...(l.labels ?? []).map((x) => x.split(':')[0])]) expect(() => parseTile(t)).not.toThrow();
   });
 
   it('is the rule book, word for word and in its order', () => {
@@ -39,7 +41,8 @@ describe('tutorial lessons', () => {
   });
 
   it('numbers the steps up to where the piece ends', () => {
-    for (const l of LESSONS.filter((x) => x.labels)) expect([l.demo![0].to, undefined], l.id).toContain(l.id === 'spy' ? undefined : l.labels!.at(-1)!.split(':')[0]);
+    for (const l of LESSONS.filter((x) => x.labels && x.id !== 'spy' && x.id !== 'range')) expect(l.demo![0].to, l.id).toBe( l.labels!.at(-1)!.split(':')[0]);
+    expect(byId.range.labels![5]).toBe(`${byId.range.demo![0].to}:6`);
   });
 
   it('shows what the text says', () => {
@@ -48,6 +51,9 @@ describe('tutorial lessons', () => {
     const stunned = (id: string, type: string, side = 'green') => analyze(last(id).state).stunned[end(id, type, side)!.id];
     // Effects that are simply there.
     expect(now('stunned').stunned[3]).toBe(true);
+    // The shot stuns the Band, and its Troop loses the boost.
+    const shot = analyze(last('stunned').state);
+    expect([now('stunned').fx[8].boost, shot.stunned[7], shot.fx[8].boost]).toEqual([1, true, 0]);
     expect(now('tied').tied[3]).toBe(true);
     expect(now('band').tied[2]).toBe(true);
     expect([now('sabotage').tied[3], now('sabotage').stunned[4]]).toEqual([true, true]);
@@ -62,6 +68,28 @@ describe('tutorial lessons', () => {
     expect(lessonMoves(start(byId['bands-many']), 4)).toEqual([]);
     expect(now('spies').tied[4]).toBe(false);
     expect(now('spy-circle').fx[2].boost).toBe(1);
+    // The same circle, shown as a move that is not allowed: four steps of a boosted Spy, back where it was.
+    const { path } = byId.skip.illegal!;
+    const spy = start(byId.skip);
+    expect([path[0], path.length, analyze(spy).fx[0].boost]).toEqual([path.at(-1), 5, 1]);
+    expect(lessonMoves(spy, pieceAt(spy, path[0])!).map((m) => m.to)).not.toContain(parseTile(path[0]));
+    // Noncombatants: each enemy stands where one of them could go if the tile were empty.
+    const field = start(byId.dais);
+    for (const [from, enemies] of [['c4', ['c6', 'e5']], ['g3', ['g5', 'i3']], ['a2', ['a7']]] as const) {
+      expect(reach('dais', from).length, from).toBeGreaterThan(0);
+      for (const t of enemies) {
+        const id = field.board[parseTile(t)]!;
+        expect([field.pieces[id].side, reach('dais', from).includes(parseTile(t))], t).toEqual(['green', false]);
+        const free = { ...field, board: field.board.map((x) => (x === id ? null : x)), pieces: field.pieces.map((p) => (p.id === id ? { ...p, zone: 'dead' as const, pos: null } : p)) };
+        expect(lessonMoves(free, pieceAt(free, from)!).map((m) => m.to), `${from} to ${t}`).toContain(parseTile(t));
+      }
+    }
+    // A surrounded Pigeon: Red has two, both still unique.
+    expect(last('unique-more').state.pieces.filter((p) => p.type === 'P' && p.side === 'red' && p.zone === 'board')).toHaveLength(2);
+    expect(last('common-one').state.pieces.filter((p) => p.type === 'C' && p.side === 'red' && p.zone === 'board')).toHaveLength(1);
+    // The Troop that may not kill across the river goes the other way.
+    const bank = lessonFrames(byId['river-last'])[1].state;
+    expect(lessonMoves(bank, pieceAt(bank, 'h6')!).filter((m) => !m.charge).map((m) => m.to)).toEqual([parseTile('i5')]);
     expect(reach('spy-circle')).not.toContain(parseTile('c3'));
     // Tiles that cannot be reached.
     expect(reach('band')).not.toContain(parseTile('c6'));
@@ -76,11 +104,13 @@ describe('tutorial lessons', () => {
       expect(lessonMoves(s, pieceAt(s, from)!).filter((m) => m.to === parseTile(to) && m.express), id).toEqual([]);
     }
     // Collateral, and the wall that stops it.
-    for (const id of ['collateral', 'collateral-ranks', 'shrapnel']) {
-      expect(end(id, 'H', 'green')!.zone).toBe('dead');
-      expect(end(id, 'T', 'green')!.zone).toBe('dead');
-      expect(stunned(id, 'C')).toBe(true);
-    }
+    const first = lessonFrames(byId.collateral)[1].state;
+    const where = (t: string, s = first) => analyze(s).stunned[s.board[parseTile(t)]!];
+    expect([first.board[parseTile('b9')], first.board[parseTile('c9')], where('a9')]).toEqual([null, null, true]); // an ally and an enemy soldier die
+    expect([last('collateral').state.board[parseTile('h9')], where('g9', last('collateral').state)]).toEqual([null, true]); // an ally officer is stunned
+    expect(end('shrapnel', 'H', 'green')!.zone).toBe('dead');
+    expect(end('shrapnel', 'T', 'green')!.zone).toBe('dead');
+    expect(stunned('shrapnel', 'C')).toBe(true);
     expect(end('wall', 'T', 'green')!.zone).toBe('dead');
     expect(stunned('wall', 'A')).toBe(false);
     expect(end('kite-kill', 'T', 'green')!.zone).toBe('dead');
@@ -91,8 +121,8 @@ describe('tutorial lessons', () => {
     expect(end('destroyed', 'H', 'green')!.zone).toBe('dead');
     expect(end('notation-surround', 'H', 'red')!.zone).toBe('dead');
     expect(stunned('far', 'H')).toBe(true);
-    expect(end('edge', 'H', 'green')).toBeUndefined();
-    expect(last('edge').state.pieces.filter((p) => p.side === 'green').map((p) => p.type)).toEqual(['L']);
+    expect(end('edge', 'G', 'red')!.zone).toBe('board');
+    expect(end('edge', 'H', 'green')!.zone).toBe('dead');
     expect(end('trap', 'M', 'green')!.zone).toBe('board');
     // The rest.
     expect(last('morph').state.pieces.some((p) => p.type === 'C' && p.pos === parseTile('f8'))).toBe(true);
