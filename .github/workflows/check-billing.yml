@@ -19,6 +19,4 @@ jobs:
           gcloud auth activate-service-account --key-file="$RUNNER_TEMP/sa.json" --quiet 2>/dev/null
           rm -f "$RUNNER_TEMP/sa.json"
           q() { echo "## $1"; shift; timeout 60 "$@" 2>&1 | head -c 3500; echo; }
-          L=asia-southeast1
-          q repo gcloud artifacts repositories describe gcf-artifacts --project $P --location $L --format=json
           TOKEN=$(gcloud auth print-access-token) python3 .github/usage.py
