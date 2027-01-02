@@ -19,14 +19,6 @@ jobs:
           gcloud auth activate-service-account --key-file="$RUNNER_TEMP/sa.json" --quiet 2>/dev/null
           rm -f "$RUNNER_TEMP/sa.json"
           q() { echo "## $1"; shift; timeout 60 "$@" 2>&1 | head -c 3500; echo; }
-          gcloud billing projects describe $P --format='value(billingEnabled,billingAccountName)' > out.txt 2>&1 || true
-          echo "BILLING enabled=$(cut -f1 out.txt | head -c 200) account-ends=$(cut -f2 out.txt | tail -c 7)"
-          q services gcloud services list --enabled --project $P --format='value(config.name)'
-          q artifacts gcloud artifacts repositories list --project $P --format='table(name,location,format,sizeBytes)'
-          q buckets gcloud storage buckets list --project $P --format='table(name,location,default_storage_class)'
-          q scheduler gcloud scheduler jobs list --project $P --location asia-southeast1 --format='table(name.basename(),schedule,state)'
-          q run gcloud run services list --project $P --format='table(metadata.name,spec.template.spec.containers[0].resources.limits.cpu,spec.template.spec.containers[0].resources.limits.memory,spec.template.metadata.annotations["autoscaling.knative.dev/minScale"])'
-          q databases gcloud firestore databases list --project $P --format='table(name.basename(),locationId,type,freeTier,pointInTimeRecoveryEnablement)'
-          q secrets gcloud secrets list --project $P --format='value(name.basename())'
-          q builds gcloud builds list --project $P --region asia-southeast1 --limit 500 --format='csv[no-heading](createTime.date("%Y-%m"),duration().slice(0:8))'
+          L=asia-southeast1
+          q repo gcloud artifacts repositories describe gcf-artifacts --project $P --location $L --format=json
           TOKEN=$(gcloud auth print-access-token) python3 .github/usage.py
